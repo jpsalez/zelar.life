@@ -1,0 +1,42 @@
+.track {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  background: var(--mist);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.option {
+  flex: 1;
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.option[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+@media (min-width: 600px) {
+  .track {
+    width: fit-content;
+  }
+
+  .option {
+    flex: none;
+    padding: 0 1rem;
+  }
+}

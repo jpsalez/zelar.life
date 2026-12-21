@@ -1,31 +1,46 @@
 import { Ellipsis, LogOut } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Navigate, Outlet, useNavigate } from 'react-router'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { getCurrentUser, signOut } from '../../api/auth.ts'
-import { getPatients, getSummary, ROLE_LABELS } from '../../api/care.ts'
+import { getPatients, ROLE_LABELS } from '../../api/care.ts'
 import Logo from '../../components/Logo.tsx'
 import styles from './AppLayout.module.css'
 import NavItem from './NavItem.tsx'
 import PatientSwitcher from './PatientSwitcher.tsx'
 import { NAV_BY_ROLE, SCREENS } from './navigation.ts'
 import ShiftControl from './ShiftControl.tsx'
+import type { AppContext } from './useAppContext.ts'
+import { useShifts } from './useShifts.ts'
+import { useSummary } from './useSummary.ts'
 
 const MOBILE_TABS = 4
 
 export default function AppLayout() {
   const navigate = useNavigate()
+  const location = useLocation()
   const user = getCurrentUser()
   const patients = getPatients()
   const [patientId, setPatientId] = useState(patients[0].id)
+  const { summary, refresh: refreshSummary } = useSummary(patientId)
+  const { shift, startShift, endShift } = useShifts(patientId)
   const more = useRef<HTMLDivElement>(null)
 
-  if (!user) return <Navigate to="/entrar" replace />
+  if (!user) return <Navigate to="/entrar" state={{ from: location }} replace />
 
   const patient = patients.find(({ id }) => id === patientId) ?? patients[0]
-  const summary = getSummary(patient.id)
   const nav = NAV_BY_ROLE[patient.role]
   const badgeFor = (to: string) =>
     to === SCREENS.inbox.to ? summary.unread : 0
+
+  const context: AppContext = {
+    user,
+    patient,
+    summary,
+    shift,
+    startShift,
+    endShift,
+    refreshSummary,
+  }
 
   function handleSignOut() {
     signOut()
@@ -68,11 +83,11 @@ export default function AppLayout() {
           current={patient}
           onSelect={setPatientId}
         />
-        <ShiftControl key={patient.id} />
+        <ShiftControl shift={shift} onStart={startShift} onEnd={endShift} />
       </header>
 
       <main className={styles.content}>
-        <Outlet key={patient.id} context={{ user, patient, summary }} />
+        <Outlet key={patient.id} context={context} />
       </main>
 
       <nav className={styles.tabs} aria-label="Telas">

@@ -9,6 +9,7 @@ Assistente de IA para o cuidado de idosos. Back-end C# (ASP.NET Core + EF Core),
 
 - O usuário é desenvolvedor e conduz. Planejar e combinar antes; só escrever código quando ele pedir.
 - O front-end é vibecodado pelo usuário: seguir as telas e decisões do planejamento, sem inventar funcionalidades.
+- Toda mudança de código é revisada pelo agente `code-quality` antes de ser entregue.
 
 ## Paleta (vale para todas as telas)
 

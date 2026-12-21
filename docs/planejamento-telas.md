@@ -458,6 +458,8 @@ Um registro feito pelo Assistente mostra "Registrado pelo Assistente às 08:02" 
 3. **Registro esquecido** pode ter hora anterior, dentro do turno, com a marca "registrado depois".
 4. **Valor crítico digitado** pede uma confirmação antes de disparar o "passando mal". Relato com sintomas pelo Assistente dispara direto.
 
+**Nota (20/12/2026):** a tela passou a se chamar **Tarefas** ("Agenda" lembrava "agendar algo"). Segue o modelo de lista de tarefas: só o que falta (atrasadas primeiro), círculo para marcar com um toque, "Se necessário" e "Feitas" recolhidas no fim, sem barra de progresso nem filtros. Aparece no menu de todos os papéis, com o ícone de lista com marcas (`ListChecks`). Detalhes em `docs/specs/01-tarefas-e-registros.md`.
+
 ---
 
 ## 6.5 Tela Hoje (fechada)
@@ -511,6 +513,8 @@ Um registro feito pelo Assistente mostra "Registrado pelo Assistente às 08:02" 
 2. **Meta diária de líquidos** como campo opcional no Plano de cuidados (o cartão mostra "650 de 1500 ml").
 3. Novo registro rápido **"Estado geral"**: [Animada][Normal][Abatida][Confusa][Agitada] (ajuda a IA a encontrar padrões).
 4. **Fotos** (por exemplo, da pele) só para o responsável e os cuidadores.
+
+**Nota de 20/12/2026:** o usuário escolheu o nome **Diário** (rota `/diario`) e o modelo **resumo + linha do tempo**, como o extrato de um app de banco: resumo curto, quem cuida agora e a linha do tempo, em coluna única como a Tarefas. Saem os quatro cartões, os filtros e a linha de estado geral (vira entrada da linha do tempo). Spec: `docs/specs/02-diario.md`.
 
 ---
 

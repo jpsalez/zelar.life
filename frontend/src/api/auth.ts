@@ -52,7 +52,7 @@ const invites = new Map<string, Invite>([
 ])
 
 const failedAttempts = new Map<string, number>()
-let currentUser: User | null = null
+const SESSION_KEY = 'zelar-session'
 
 const networkDelay = () => new Promise((resolve) => setTimeout(resolve, 600))
 
@@ -70,7 +70,7 @@ export async function signIn(email: string, password: string) {
   }
 
   failedAttempts.delete(email)
-  currentUser = account.user
+  saveSession(account.user)
 }
 
 export async function signUp({ password, inviteCode, ...user }: SignUpData) {
@@ -82,7 +82,7 @@ export async function signUp({ password, inviteCode, ...user }: SignUpData) {
   }
 
   accounts.set(user.email, { user, password })
-  currentUser = user
+  saveSession(user)
   if (inviteCode) invites.delete(inviteCode)
 }
 
@@ -100,10 +100,19 @@ export async function requestPasswordReset(_email: string) {
   await networkDelay()
 }
 
-export function getCurrentUser() {
-  return currentUser
+export const firstName = ({ name }: Pick<User, 'name'>) => name.split(' ')[0]
+
+const saveSession = (user: User) =>
+  localStorage.setItem(SESSION_KEY, JSON.stringify(user))
+
+export function getCurrentUser(): User | null {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
+  } catch {
+    return null
+  }
 }
 
 export function signOut() {
-  currentUser = null
+  localStorage.removeItem(SESSION_KEY)
 }

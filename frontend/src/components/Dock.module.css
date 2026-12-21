@@ -1,0 +1,13 @@
+.dock {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 1;
+  height: 0;
+  margin-top: auto;
+}
+
+@media (min-width: 960px) {
+  .dock {
+    bottom: 1.5rem;
+  }
+}

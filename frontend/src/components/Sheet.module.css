@@ -1,0 +1,138 @@
+.sheet {
+  --sheet-gutter: 1.25rem;
+  inset: auto 0 0;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--white);
+  color: var(--ink);
+  transform: translateY(100%);
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+}
+
+.sheet[open] {
+  display: flex;
+  transform: none;
+  transition-duration: 0.3s;
+  transition-timing-function: var(--ease-out);
+}
+
+@starting-style {
+  .sheet[open] {
+    transform: translateY(100%);
+  }
+}
+
+.sheet::backdrop {
+  background: rgb(29 29 31 / 0);
+  transition:
+    background-color 0.2s,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+}
+
+.sheet[open]::backdrop {
+  background: rgb(29 29 31 / 0.4);
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    background: rgb(29 29 31 / 0);
+  }
+}
+
+.handle {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 0.25rem;
+  margin: 0.5rem auto 0;
+  border-radius: 999px;
+  background: var(--rule);
+}
+
+.title {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.75rem 4rem 0.75rem var(--sheet-gutter);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding-inline: var(--sheet-gutter);
+  overflow-y: auto;
+}
+
+.close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+@media (min-width: 600px) {
+  .sheet {
+    inset: 0;
+    width: min(32rem, 100vw - 2rem);
+    max-height: 85dvh;
+    margin: auto;
+    border: 1px solid var(--rule);
+    border-radius: 1rem;
+    opacity: 0;
+    transform: scale(0.98);
+    transition:
+      opacity 0.15s,
+      transform 0.15s,
+      display 0.15s allow-discrete,
+      overlay 0.15s allow-discrete;
+  }
+
+  .sheet[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: 0.2s;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .title {
+    padding-top: 1.25rem;
+  }
+
+  .close {
+    top: 0.75rem;
+  }
+}
+
+@media (max-height: 480px) {
+  .sheet {
+    max-height: 100dvh;
+  }
+}

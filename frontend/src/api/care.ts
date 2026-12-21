@@ -20,10 +20,7 @@ const patients: Patient[] = [
   { id: 'jose', name: 'Seu José', role: 'caregiver' },
 ]
 
-const summaries: Record<string, Summary> = {
-  maria: { pending: 3, late: 1, unread: 2 },
-  jose: { pending: 2, late: 0, unread: 1 },
-}
+const unread: Record<string, number> = { maria: 2, jose: 1 }
 
 const medications = [
   'Losartana 50 mg',
@@ -37,8 +34,8 @@ export function getPatients() {
   return patients
 }
 
-export function getSummary(patientId: string) {
-  return summaries[patientId]
+export function getUnread(patientId: string) {
+  return unread[patientId]
 }
 
 export async function sendMessage(patient: Patient, text: string) {

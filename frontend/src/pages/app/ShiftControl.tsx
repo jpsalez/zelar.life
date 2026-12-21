@@ -1,25 +1,26 @@
 import { Play } from 'lucide-react'
-import { useState } from 'react'
 import styles from './AppLayout.module.css'
+import type { Shift } from './useAppContext.ts'
+
+type ShiftControlProps = {
+  shift: Shift | null
+  onStart: () => void
+  onEnd: () => void
+}
 
 // O turno ainda é local; a passagem de turno (6.6) entra quando aquela tela
 // existir.
-export default function ShiftControl() {
-  const [startedAt, setStartedAt] = useState<string | null>(null)
-
-  if (!startedAt) {
+export default function ShiftControl({
+  shift,
+  onStart,
+  onEnd,
+}: ShiftControlProps) {
+  if (!shift) {
     return (
       <button
         type="button"
         className={`button ${styles.startShift}`}
-        onClick={() =>
-          setStartedAt(
-            new Date().toLocaleTimeString('pt-BR', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-          )
-        }
+        onClick={onStart}
       >
         <Play size={16} aria-hidden />
         Iniciar turno
@@ -31,12 +32,12 @@ export default function ShiftControl() {
     <div className={styles.shift}>
       <p className={styles.shiftStatus}>
         <span>Em turno</span>
-        <strong>desde {startedAt}</strong>
+        <strong>desde {shift.startedAt}</strong>
       </p>
       <button
         type="button"
         className={`button button-secondary ${styles.startShift}`}
-        onClick={() => setStartedAt(null)}
+        onClick={onEnd}
       >
         Encerrar turno
       </button>

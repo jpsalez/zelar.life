@@ -3,7 +3,7 @@
 - **Rota:** `/passagem-de-turno` · **Arquivos:** `frontend/src/pages/app/handoff/`
 - **Quem usa:** cuidador entrega e recebe; responsável vê todas as passagens e encerra o turno de quem esqueceu; familiar não vê (tabela da seção 3)
 - **Planejamento:** seção 6.6 de `docs/planejamento-telas.md`
-- **Depende de:** `00-fundacao.md` e `01-agenda-e-registros.md` (turno no contexto, `PageHeader`, `Sheet`, `StatusMessage`, `UndoToast`). Usa `getAgenda` para as pendências.
+- **Depende de:** `00-fundacao.md` e `01-tarefas-e-registros.md` (turno no contexto, `PageHeader`, `Sheet`, `StatusMessage`, `UndoToast`). Usa `getTasks` para as pendências.
 
 ## Intenção
 
@@ -104,7 +104,7 @@ Resumo gerado pela IA (texto simulado); push e alerta de "turno não encerrado" 
 
 ## Pronto quando
 
-- "Iniciar turno" no topo leva à passagem; a faixa "Leia a passagem" aparece em outras telas e some ao confirmar; dá para registrar na Agenda antes de confirmar.
+- "Iniciar turno" no topo leva à passagem; a faixa "Leia a passagem" aparece em outras telas e some ao confirmar; dá para registrar nas Tarefas antes de confirmar.
 - "Encerrar turno" no topo não encerra; só encerra o botão da página, e uma pendência "Não será feito" sem motivo o desativa.
 - Editar o resumo mostra "editado por [nome]" e o original fica acessível ao responsável.
 - Em 1024px, "Receber/Entregar" tem a coluna direita fixa; "Anteriores" mostra lista e detalhe lado a lado.
@@ -115,7 +115,7 @@ Resumo gerado pela IA (texto simulado); push e alerta de "turno não encerrado" 
 
 1. Onde fica o "histórico de passagens"? Assumi o modo Anteriores nesta rota; confirme.
 2. Que tempo vale "o cuidador esqueceu de encerrar" para o responsável poder encerrar? Assumi: após o fim do turno escalado, sem tempo extra.
-3. A "pendência" pode ser só tarefa da Agenda e dúvida do Assistente? Há outras fontes (ocorrência aberta)?
+3. A "pendência" pode ser só tarefa das Tarefas e dúvida do Assistente? Há outras fontes (ocorrência aberta)?
 4. Quando a mesma pessoa faz turnos seguidos, ainda há "Li e assumo"? Assumi que sim, com só as mudanças.
 5. A ciência é exigida a quem assume o primeiro turno sem passagem? Assumi o botão "Assumir o turno".
 6. Depois de encerrar, o cuidador vai para onde? Assumi: fica na passagem enviada.

@@ -1,0 +1,110 @@
+/* Colunas: círculo | hora | texto. A primeira linha de texto tem 1.5rem de
+   altura, igual ao círculo, então os dois ficam centrados entre si. */
+.row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: start;
+  min-height: var(--row-height);
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.check,
+.done {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+}
+
+/* Botão de 44px: a área de toque passa da margem, o desenho não.
+   Alinha o ícone de 24px com o texto da página: (44 - 24) / 2. */
+.check {
+  box-sizing: content-box;
+  margin: -0.625rem;
+  padding: 0.625rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.check::before {
+  content: "";
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--ink-soft);
+  border-radius: 50%;
+}
+
+.check:disabled {
+  cursor: default;
+}
+
+.check:disabled::before {
+  border-color: var(--gray);
+}
+
+.done {
+  display: grid;
+  place-items: center;
+  background: var(--done);
+  color: var(--white);
+}
+
+.info {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.info:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.time,
+.title {
+  line-height: 1.5rem;
+}
+
+.time {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.late {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  color: color-mix(in srgb, var(--warning) 65%, var(--ink));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.late svg {
+  color: var(--warning);
+}
+
+.detail {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}

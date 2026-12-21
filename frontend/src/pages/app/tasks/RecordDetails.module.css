@@ -1,0 +1,28 @@
+.details {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 1.5rem;
+}
+
+.summary {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--ink-soft);
+}
+
+.heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.edits {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  list-style: none;
+}

@@ -1,5 +1,11 @@
 import { Mail } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import {
+  Link,
+  type Location,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router'
 import { acceptInvite, signIn } from '../../api/auth.ts'
 import FormError from '../../components/FormError.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
@@ -9,13 +15,14 @@ import styles from './auth.module.css'
 
 export default function SignIn() {
   const navigate = useNavigate()
+  const destination: Location | string = useLocation().state?.from ?? '/'
   const [searchParams] = useSearchParams()
   const inviteCode = searchParams.get('convite')
 
   const { handleSubmit, error, pending } = useFormSubmit(async (form) => {
     await signIn(String(form.get('email')), String(form.get('password')))
     if (inviteCode) await acceptInvite(inviteCode)
-    navigate('/')
+    navigate(destination, { replace: true })
   })
 
   return (

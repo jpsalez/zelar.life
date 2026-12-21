@@ -3,7 +3,7 @@
 - **Rota:** `/relatorio` · **Arquivos:** `frontend/src/pages/app/report/`
 - **Quem usa:** Familiar responsável e Familiar. Só o responsável pode incluir fotos. O Cuidador não vê a tela.
 - **Planejamento:** seção 6.7 de `docs/planejamento-telas.md` (e 2.6, 3)
-- **Depende de:** spec 00; peças `PageHeader`, `Segmented`, `Sheet`, `StatusMessage`; dados de pressão, glicemia, adesão e registros da spec de registros/Hoje (aqui simulados em `api/report.ts`)
+- **Depende de:** spec 00; peças `PageHeader`, `Segmented`, `Sheet`, `StatusMessage`; dados de pressão, glicemia, adesão e registros da spec de registros/Diário (aqui simulados em `api/report.ts`)
 
 ## Intenção
 

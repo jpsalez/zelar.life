@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { firstName } from '../../../api/auth.ts'
 import { type Reply, type Role, sendMessage } from '../../../api/care.ts'
 import { getShortcuts } from '../navigation.ts'
 import { useAppContext } from '../useAppContext.ts'
@@ -71,7 +72,7 @@ export default function Assistant() {
         <div className={styles.thread}>
           <header className={styles.welcome}>
             <h1>
-              {greeting()}, {user.name.split(' ')[0]}
+              {greeting()}, {firstName(user)}
               <span className={styles.accent}>.</span>
             </h1>
             <p>Como posso ajudar com {patient.name} hoje?</p>

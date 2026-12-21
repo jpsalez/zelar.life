@@ -72,10 +72,10 @@ Exemplo, coerente com 04 e 03: para Dona Maria (usuário responsável) "Joana se
 ## Interações
 
 - Filtros: Todas; Não lidas; Pendentes (só `pending`); Alertas (`alert`). O filtro de paciente vale para todos. O número em "Pendentes" não muda com os outros filtros.
-- Tocar no item: `markRead` e, no celular e tablet, navega para `link` (Agenda, Escala, Plano, Hoje...); no computador, seleciona. Botões de ação não navegam.
+- Tocar no item: `markRead` e, no celular e tablet, navega para `link` (Tarefas, Escala, Plano, Diário...); no computador, seleciona. Botões de ação não navegam.
 - Ação com um toque: `performAction`; o item vira o resultado ("Aprovado às 10:02"), sai de Pendentes e mostra Desfazer por 6 s só para ações reversíveis (Confirmar, Aprovar, Recusar). Responder: campo + enviar; vazio não envia; Enter envia.
 - "Ligar 192" é link `tel:192`. "Iniciar turno" chama a função do estado de turno do contexto (spec 01) e então resolve o item. Atraso resolvido ao registrar vira "Feito com atraso (08:40)", sem ação do usuário.
-- Vários atrasos viram um item `late_group` ("3 itens atrasados") que abre a Agenda.
+- Vários atrasos viram um item `late_group` ("3 itens atrasados") que abre as Tarefas.
 - Emergência só sai por "Resolvida" (`resolve`) e não pode ser silenciada nem marcada como lida em massa.
 - "Marcar tudo como lido" não afeta pendentes nem emergência.
 - Teclado: Tab percorre filtros, itens e ações; no computador ↑/↓ muda o item selecionado; Enter abre a tela relacionada. Marcador de não lido tem texto escondido "Não lida".
@@ -109,5 +109,5 @@ Exemplo, coerente com 04 e 03: para Dona Maria (usuário responsável) "Joana se
 1. Atrasos entram no filtro Alertas, ou só em Pendentes? A 6.2 diz que Alertas substitui a antiga tela (ocorrências, padrões, emergências) e que atrasos são pendentes.
 2. Quem marca a emergência como "Resolvida" (qualquer familiar, só o responsável)? E ela some para todos?
 3. "Aceitar" convite ou papel alterado: o que acontece aqui, já que a tela de pessoas é outra? Esta spec só marca como resolvido.
-4. "Ver" da emergência e "Ver mudança" do plano: abrem Hoje e Plano (Histórico) respectivamente?
+4. "Ver" da emergência e "Ver mudança" do plano: abrem Diário e Plano (Histórico) respectivamente?
 5. "Recusar" uma prontificação pede motivo ou só um toque?

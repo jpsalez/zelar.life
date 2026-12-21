@@ -58,7 +58,7 @@ Criadas pela primeira tela que precisar, em `frontend/src/components/`, e reutil
 
 - As telas falam com o servidor só por `frontend/src/api/`, um arquivo por assunto (`plan.ts`, `records.ts`, `schedule.ts`, `inbox.ts`...). Hoje é simulado, em memória.
 - Toda função é `async` e tem a assinatura que a API real terá: na integração só o corpo muda.
-- Os dados simulados são um conjunto só e coerente: a Agenda sai do Plano, o Hoje sai dos registros, a Caixa de entrada reflete a Escala. O que se registra numa tela aparece nas outras durante a sessão.
+- Os dados simulados são um conjunto só e coerente: as Tarefas saem do Plano, o Diário sai dos registros, a Caixa de entrada reflete a Escala. O que se registra numa tela aparece nas outras durante a sessão.
 - Pacientes de exemplo: Dona Maria (Carla é responsável) e Seu José (Carla é cuidadora), para ver os papéis.
 - Permissão vem do papel no paciente (`patient.role`) e de estar ou não em turno. O estado do turno hoje é local do `ShiftControl`: a primeira tela que precisar dele o sobe para o contexto do `AppLayout`.
 

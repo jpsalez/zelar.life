@@ -4,7 +4,7 @@ import styles from './TextField.module.css'
 
 type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string
-  icon: LucideIcon
+  icon?: LucideIcon
   hint?: string
   action?: ReactNode
 }
@@ -25,10 +25,10 @@ export default function TextField({
         {label}
       </label>
       <div className={styles.control}>
-        <Icon aria-hidden size={20} className={styles.icon} />
+        {Icon && <Icon aria-hidden size={20} className={styles.icon} />}
         <input
           id={id}
-          className={styles.input}
+          className={Icon ? styles.input : `${styles.input} ${styles.plain}`}
           aria-describedby={hint ? hintId : undefined}
           {...inputProps}
         />

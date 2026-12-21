@@ -1,0 +1,52 @@
+/* Espaço para o botão "Registrar" flutuante não cobrir a última linha. */
+.tasks {
+  padding-bottom: 5.5rem;
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.allDone {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* Mesma altura e divisória das tarefas (--row-height). */
+.summary {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.count {
+  color: var(--ink-soft);
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--ink-soft);
+  transition: rotate 0.2s var(--ease-out);
+}
+
+.section[open] .chevron {
+  rotate: 180deg;
+}
+
+@media (min-width: 960px) {
+  .tasks {
+    padding-bottom: 1rem;
+  }
+}

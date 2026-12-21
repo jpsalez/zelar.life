@@ -1,4 +1,5 @@
 :root {
+  --row-height: 3.5rem;
   /* Paleta: fundo branco, ~30% preto, ~20% cinza e ~10% azul (só destaques).
      Ver CLAUDE.md. */
   --white: #fff;

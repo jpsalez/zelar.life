@@ -75,7 +75,7 @@ export type AssistantCardKind = 'invite' | 'sounds' | 'install' | 'late'
 export function getAssistantCards(patientId: string): Promise<AssistantCardKind[]>
 ```
 
-A conversa fica em memória por paciente e sobrevive à troca de paciente. Respostas simuladas por palavra: "mude a losartana" gera `confirm` (Losartana: "1 vez ao dia (08:00)" para "2 vezes ao dia (08:00 e 20:00)", só para responsável; para os outros, `no-permission`); "dei o remédio" sem nome gera `choice` ("Qual remédio?": Losartana 50 mg, Metformina 850 mg, Sinvastatina 20 mg); "dei a losartana" em quem não está em turno gera `needs-shift`; "como foi ontem" traz `action` com fonte "Registros de ontem" apontando para `/hoje`.
+A conversa fica em memória por paciente e sobrevive à troca de paciente. Respostas simuladas por palavra: "mude a losartana" gera `confirm` (Losartana: "1 vez ao dia (08:00)" para "2 vezes ao dia (08:00 e 20:00)", só para responsável; para os outros, `no-permission`); "dei o remédio" sem nome gera `choice` ("Qual remédio?": Losartana 50 mg, Metformina 850 mg, Sinvastatina 20 mg); "dei a losartana" em quem não está em turno gera `needs-shift`; "como foi ontem" traz `action` com fonte "Registros de ontem" apontando para `/diario`.
 
 ## Interações
 

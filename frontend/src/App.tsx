@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import AppLayout from './pages/app/AppLayout.tsx'
+import Tasks from './pages/app/tasks/Tasks.tsx'
 import Assistant from './pages/app/assistant/Assistant.tsx'
 import ComingSoon from './pages/app/ComingSoon.tsx'
 import AuthLayout from './pages/auth/AuthLayout.tsx'
@@ -19,6 +20,7 @@ export default function App() {
       </Route>
       <Route element={<AppLayout />}>
         <Route path="/" element={<Assistant />} />
+        <Route path="/tarefas" element={<Tasks />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>
     </Routes>
