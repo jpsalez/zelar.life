@@ -1,0 +1,15 @@
+/* Âmbar, e não vermelho: o vermelho é reservado para "passando mal". */
+.error {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--warning);
+}

@@ -1,0 +1,136 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 2.5rem;
+  min-height: min(46svh, 26rem);
+  padding: 1.5rem max(1.25rem, (100% - 26rem) / 2) 2rem;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--white);
+}
+
+/*
+ * A silhueta bem apagada, no canto, longe do texto. O coração mantém o azul:
+ * é o único ponto de cor do painel.
+ */
+.silhouette {
+  position: absolute;
+  top: 1.5rem;
+  right: max(1.25rem, (100% - 26rem) / 2);
+  width: min(36%, 9rem);
+  color: var(--white);
+}
+
+/* Apaga os traços em grupo, para os cruzamentos não ficarem mais claros. */
+.silhouette > g {
+  opacity: 0.08;
+}
+
+.wordmark,
+.pitch,
+.note {
+  position: relative;
+}
+
+.wordmark {
+  display: flex;
+}
+
+.pitch {
+  display: grid;
+  gap: 1.25rem;
+  align-self: end;
+}
+
+.headline {
+  max-width: 14ch;
+  font-size: clamp(2rem, 1.2rem + 2.8vw, 3.75rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.accent {
+  color: var(--blue);
+}
+
+.lead {
+  display: none;
+  max-width: 34ch;
+  color: var(--gray);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.note {
+  display: none;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--gray);
+  font-size: 0.875rem;
+}
+
+.main {
+  padding: 2.5rem 1.25rem 3rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+@media (min-width: 600px) {
+  .lead {
+    display: block;
+  }
+}
+
+@media (min-width: 960px) {
+  .page {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  /* Texto no alto, silhueta no canto de baixo, nota no rodapé. */
+  .hero {
+    position: sticky;
+    top: 0;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0;
+    height: 100dvh;
+    padding: 2.5rem clamp(2.5rem, 5vw, 5rem);
+  }
+
+  .pitch {
+    align-self: start;
+    margin-top: clamp(3rem, 14vh, 9rem);
+  }
+
+  .silhouette {
+    top: auto;
+    right: clamp(2rem, 5vw, 5rem);
+    bottom: 4.5rem;
+    width: min(46%, 22rem);
+  }
+
+  .note {
+    display: flex;
+    grid-row: 4;
+  }
+
+  .main {
+    display: grid;
+    place-items: center;
+    padding: 3rem clamp(1.5rem, 5vw, 5rem);
+  }
+}

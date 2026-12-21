@@ -1,0 +1,63 @@
+.field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.control {
+  position: relative;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  color: var(--gray);
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: color 0.15s;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 1rem 0 2.875rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--white);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.input:hover {
+  border-color: var(--gray);
+}
+
+.input:focus-visible {
+  border-color: var(--blue);
+  outline: none;
+  box-shadow: 0 0 0 4px var(--blue-ring);
+}
+
+.control:focus-within .icon {
+  color: var(--blue);
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.6;
+}
+
+.control:has(button) .input {
+  padding-right: 3.5rem;
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}

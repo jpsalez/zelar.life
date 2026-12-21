@@ -1,0 +1,37 @@
+import { ShieldCheck } from 'lucide-react'
+import { Outlet } from 'react-router'
+import Logo from '../../components/Logo.tsx'
+import LogoMark from '../../components/LogoMark.tsx'
+import styles from './AuthLayout.module.css'
+
+export default function AuthLayout() {
+  return (
+    <div className={styles.page}>
+      <aside className={styles.hero}>
+        <LogoMark className={styles.silhouette} />
+        <p className={styles.wordmark}>
+          <Logo />
+        </p>
+        <div className={styles.pitch}>
+          <p className={styles.headline}>
+            O cuidado de quem você ama, sempre bem informado
+            <span className={styles.accent}>.</span>
+          </p>
+          <p className={styles.lead}>
+            Remédios, rotinas e turnos registrados por voz. A família acompanha
+            tudo, de onde estiver.
+          </p>
+        </div>
+        <p className={styles.note}>
+          <ShieldCheck size={16} aria-hidden className={styles.accent} />
+          Dados de saúde protegidos conforme a LGPD
+        </p>
+      </aside>
+      <main className={styles.main}>
+        <div className={styles.panel}>
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Zelar AI — Descrição do sistema</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9e2ec;
+    --soft: #f3f7f6;
+    --brand: #1f6f5c;
+    --brand-soft: #e3f1ec;
+    --warn: #9b4d0f;
+    --warn-soft: #fdf1e4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Inter", "Noto Sans", "DejaVu Sans", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: #fff;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    margin: 0;
+  }
+  h1, h2, h3 { line-height: 1.25; }
+  h2 {
+    font-size: 15pt;
+    color: var(--brand);
+    margin: 26px 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 2px solid var(--brand-soft);
+    break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; color: #102a43; }
+  p { margin: 0 0 9px; }
+  ul { margin: 0 0 10px; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  strong { color: #102a43; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; break-after: page; }
+  .cover .tag { color: var(--brand); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 9.5pt; }
+  .cover h1 { font-size: 40pt; margin: 8px 0 6px; color: #102a43; }
+  .cover .subtitle { font-size: 15pt; color: var(--muted); margin-bottom: 28px; }
+  .cover .pitch { font-size: 12pt; border-left: 4px solid var(--brand); padding: 10px 16px; background: var(--brand-soft); border-radius: 0 6px 6px 0; max-width: 150mm; }
+  .cover .meta { margin-top: 40px; color: var(--muted); font-size: 10pt; }
+  .cover .meta div { margin-bottom: 3px; }
+
+  .toc { break-after: page; }
+  .toc ol { padding-left: 20px; font-size: 11pt; }
+  .toc li { margin-bottom: 6px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 9.5pt; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  tr { break-inside: avoid; }
+  td.id { white-space: nowrap; font-weight: 600; color: var(--brand); width: 60px; }
+  td.c, th.c { text-align: center; width: 78px; }
+  .ok { color: var(--brand); font-weight: 700; }
+  .ver { color: var(--muted); }
+
+  .callout { background: var(--brand-soft); border-radius: 6px; padding: 10px 14px; margin: 8px 0 14px; break-inside: avoid; }
+  .callout.warn { background: var(--warn-soft); }
+  .callout.warn strong { color: var(--warn); }
+
+  .flow { display: flex; align-items: stretch; gap: 6px; margin: 8px 0 16px; break-inside: avoid; }
+  .flow .step { flex: 1; border: 1px solid var(--brand); border-radius: 6px; padding: 8px; text-align: center; font-size: 9.5pt; background: #fff; }
+  .flow .step strong { display: block; margin-bottom: 2px; }
+  .flow .arrow { align-self: center; color: var(--muted); font-weight: 700; }
+
+  .timeline { list-style: none; padding: 0; margin: 6px 0 14px; }
+  .timeline li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); break-inside: avoid; }
+  .timeline .when { font-weight: 700; color: var(--brand); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; break-inside: avoid; margin-bottom: 10px; }
+  .card h3 { margin-top: 0; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .roles { font-size: 8.5pt; color: var(--muted); }
+
+  figure { margin: 10px 0 16px; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: var(--muted); text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="tag">Desafio Sprint 08 · Projeto Integrador</div>
+  <h1>Zelar AI</h1>
+  <div class="subtitle">Assistente de IA para o cuidado de idosos</div>
+  <div class="pitch">
+    Agentes de IA que ajudam famílias e cuidadores a cuidar de um idoso: organizam medicações e rotinas,
+    registram o que acontece a partir da fala, respondem dúvidas com base no plano de cuidados,
+    fazem a passagem de turno e avisam a família quando algo foge do normal.
+  </div>
+  <div class="meta">
+    <div><strong>Documento:</strong> descrição do sistema (versão 2)</div>
+    <div><strong>Data:</strong> dezembro de 2026</div>
+  </div>
+</section>
+
+<section class="toc">
+  <h2>Sumário</h2>
+  <ol>
+    <li>Resumo</li>
+    <li>Problema</li>
+    <li>Pessoas e papéis</li>
+    <li>Permissões por papel</li>
+    <li>Como funciona: um dia de uso</li>
+    <li>Plano de cuidados: medicações e rotinas</li>
+    <li>Registros</li>
+    <li>Assistente e agentes</li>
+    <li>Telas</li>
+    <li>Escopo</li>
+    <li>Requisitos funcionais</li>
+    <li>Requisitos não funcionais</li>
+    <li>Princípios éticos e limites da IA</li>
+    <li>Arquitetura proposta</li>
+    <li>Métricas de sucesso</li>
+    <li>Decisões tomadas e em aberto</li>
+  </ol>
+</section>
+
+<!-- 1 -->
+<h2>1. Resumo</h2>
+<p>O Zelar AI é uma aplicação em que <strong>agentes de IA ajudam famílias e cuidadores a cuidar de um idoso</strong>. A família cadastra o plano de cuidados, com medicações, rotinas e seus horários; o sistema transforma esse plano na agenda de cada dia. Quem está cuidando registra o que acontece falando ou escrevendo do jeito que já faz no WhatsApp, e os agentes organizam os registros, lembram o que falta, respondem dúvidas com base no plano, fazem a passagem de turno e avisam a família quando algo foge do normal.</p>
+<p>Os usuários são os <strong>cuidadores</strong> (contratados pela família ou parentes que cuidam) e os <strong>familiares</strong>. O idoso não precisa usar o sistema.</p>
+
+<!-- 2 -->
+<h2>2. Problema</h2>
+<p>Quando um idoso precisa de cuidados diários, a família divide a tarefa entre parentes e cuidadores contratados, em turnos. A comunicação entre essas pessoas acontece em cadernos e grupos de WhatsApp, o que causa:</p>
+<ul>
+  <li><strong>Informação perdida na troca de turno:</strong> quem chega não sabe se o remédio foi dado, se o idoso comeu ou se houve alguma ocorrência.</li>
+  <li><strong>Erros de medicação:</strong> dose esquecida, dada duas vezes ou fora do horário.</li>
+  <li><strong>Rotinas que escapam:</strong> banho, refeições, hidratação e exercícios sem horário claro nem controle do que foi feito.</li>
+  <li><strong>Família desinformada e ansiosa:</strong> liga para quem está cuidando para saber como o idoso está.</li>
+  <li><strong>Sinais de piora que passam despercebidos:</strong> três noites mal dormidas ou tonturas repetidas ficam espalhadas em mensagens e ninguém junta os pontos.</li>
+  <li><strong>Consultas médicas mal informadas:</strong> a família chega ao médico sem um histórico confiável.</li>
+  <li><strong>Sobrecarga de quem organiza:</strong> normalmente um único familiar concentra horários, receitas, recados e cobranças.</li>
+</ul>
+<div class="callout"><strong>Objetivo:</strong> reduzir falhas de comunicação e de medicação, garantir que as rotinas sejam cumpridas, dar transparência à família e aliviar quem organiza o cuidado, sem aumentar o trabalho de quem cuida.</div>
+
+<!-- 3 -->
+<h2>3. Pessoas e papéis</h2>
+<p>Cada pessoa tem <strong>uma única conta</strong> e recebe <strong>papéis por paciente</strong>. A mesma pessoa pode ter mais de um papel: a filha pode ser familiar responsável e também cuidadora nos fins de semana. Um cuidador profissional pode cuidar de mais de um paciente. A interface se monta conforme os papéis de quem está usando.</p>
+<table>
+  <tr><th style="width:24%">Papel</th><th>Quem é</th><th style="width:28%">Regra</th></tr>
+  <tr><td><strong>Cuidador</strong></td><td>Cuidador contratado pela família ou parente que cuida do idoso</td><td>Vinculado ao paciente; registra durante o turno</td></tr>
+  <tr><td><strong>Familiar responsável</strong></td><td>Quem organiza o cuidado e responde pelo idoso; cadastra o paciente, monta o plano e convida as demais pessoas</td><td>Pelo menos um por paciente</td></tr>
+  <tr><td><strong>Familiar</strong></td><td>Parentes que acompanham o cuidado, sem decidir sobre ele</td><td>Vinculado ao paciente</td></tr>
+  <tr><td><strong>Idoso</strong></td><td>Não usa o sistema. É o titular dos dados e precisa consentir (ele ou o responsável legal)</td><td>—</td></tr>
+</table>
+<div class="callout"><strong>Turno:</strong> o cuidador toca em "Iniciar turno" ao começar. A partir daí, o que ele registra fica assinado com o nome dele, e as telas de turno (agenda do dia e passagem de turno) aparecem no menu. Uma familiar que também cuida usa o sistema como familiar fora do turno e como cuidadora durante ele.</div>
+
+<h3>3.1 Escala de turnos</h3>
+<p>A escala define <strong>quem fica responsável pelo idoso em cada período</strong> e é exibida em formato de calendário (visões de semana e de mês).</p>
+<ul>
+  <li><strong>Montagem:</strong> o familiar responsável agenda cada turno com data, horário de início e fim e a pessoa escalada. Turnos podem se repetir (por exemplo, de segunda a sexta, das 07h às 19h, com a Ana).</li>
+  <li><strong>Horários vagos:</strong> períodos sem ninguém aparecem destacados no calendário. Quem tem o papel de cuidador pode se prontificar e assumir um horário vago; o familiar responsável é avisado.</li>
+  <li><strong>Ligação com o turno:</strong> o botão "Iniciar turno" usa o turno agendado. Se o turno começar e a pessoa escalada não o iniciar em até 30 minutos, a família recebe um alerta.</li>
+  <li><strong>Notificações:</strong> a pessoa escalada recebe na caixa de entrada o novo turno, qualquer alteração ou cancelamento e um lembrete antes do início.</li>
+</ul>
+
+<h3>3.2 Caixa de entrada</h3>
+<p>Cada pessoa tem uma <strong>caixa de entrada pessoal</strong> no aplicativo, com tudo o que diz respeito a ela:</p>
+<ul>
+  <li>Escala: turno atribuído, alterado ou cancelado; lembrete antes do turno; horário vago assumido por alguém.</li>
+  <li>Plano de cuidados: mudança de medicação ou rotina (para quem está escalado).</li>
+  <li>Dúvidas: pergunta encaminhada pela IA (para o responsável) e a resposta dela (para quem perguntou).</li>
+  <li>Alertas do paciente (para os familiares), também enviados por e-mail.</li>
+</ul>
+<p>As notificações podem ser marcadas como lidas e levam direto à tela relacionada.</p>
+
+<!-- 4 -->
+<h2>4. Permissões por papel</h2>
+<table>
+  <tr><th>Funcionalidade</th><th class="c">Cuidador</th><th class="c">Familiar responsável</th><th class="c">Familiar</th></tr>
+  <tr><td>Conversar com o assistente (conversa privada)</td><td class="c ok">sim</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Caixa de entrada pessoal</td><td class="c ok">sim</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Ver a escala (calendário)</td><td class="c ok">sim</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Montar e alterar a escala</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+  <tr><td>Assumir horário vago da escala</td><td class="c ok">sim</td><td class="c"></td><td class="c"></td></tr>
+  <tr><td>Iniciar e encerrar turno</td><td class="c ok">sim</td><td class="c"></td><td class="c"></td></tr>
+  <tr><td>Registrar medicações, rotinas e ocorrências</td><td class="c ok">em turno</td><td class="c"></td><td class="c"></td></tr>
+  <tr><td>Agenda do dia (tarefas do turno)</td><td class="c ok">sim</td><td class="c ver">ver</td><td class="c ver">ver</td></tr>
+  <tr><td>Passagem de turno</td><td class="c ok">sim</td><td class="c ver">ver</td><td class="c"></td></tr>
+  <tr><td>Painel do dia e linha do tempo</td><td class="c ok">sim</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Receber alertas</td><td class="c ver">no chat, em turno</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Responder dúvidas encaminhadas pela IA</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+  <tr><td>Ver o plano de cuidados</td><td class="c ok">sim</td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Editar medicações e rotinas</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+  <tr><td>Relatório para o médico</td><td class="c"></td><td class="c ok">sim</td><td class="c ok">sim</td></tr>
+  <tr><td>Cadastrar o paciente e dar consentimento</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+  <tr><td>Convidar pessoas e definir papéis</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+  <tr><td>Histórico de alterações do plano (auditoria)</td><td class="c"></td><td class="c ok">sim</td><td class="c"></td></tr>
+</table>
+
+<!-- 5 -->
+<h2>5. Como funciona: um dia de uso</h2>
+<p>A cuidadora Ana, contratada pela família, cuida de dona Maria, de 82 anos, no turno do dia. A filha, Carla, é a familiar responsável.</p>
+<ul class="timeline">
+  <li><span class="when">07h</span><span><strong>Início do turno.</strong> Ana toca em "Iniciar turno" e pergunta ao assistente "o que aconteceu desde ontem?". Ele responde com a passagem de turno: dona Maria dormiu mal, o remédio das 22h foi dado, ficou pendente marcar o retorno da cardiologista.</span></li>
+  <li><span class="when">08h</span><span><strong>Registro por voz.</strong> Ana toca no microfone e fala: "dei a losartana às oito, ela tomou café com pão, pressão 13 por 8". O agente salva três registros (medicação, refeição e sinais vitais) e mostra o cartão com "Editar" e "Desfazer".</span></li>
+  <li><span class="when">09h30</span><span><strong>Lembrete de rotina.</strong> O agente avisa que a janela do banho (09h–10h) está terminando.</span></li>
+  <li><span class="when">10h</span><span><strong>Dúvida.</strong> Ana pergunta "ela pode comer banana?". O agente responde com a orientação do plano de cuidados e mostra a fonte. Se não houver orientação, pergunta se pode enviar a dúvida para a Carla.</span></li>
+  <li><span class="when">16h</span><span><strong>Ocorrência.</strong> Ana relata "ela ficou tonta ao levantar". O agente registra, mostra o protocolo para tontura e avisa a família. Como foi a terceira tontura na semana, gera um alerta de padrão.</span></li>
+  <li><span class="when">18h</span><span><strong>Mudança no plano por voz.</strong> Carla volta da consulta e fala ao assistente: "a médica trocou a losartana para 100 mg, só de manhã". O agente mostra a alteração pronta; Carla confirma com um toque, e o cuidador da noite é avisado na caixa de entrada.</span></li>
+  <li><span class="when">19h</span><span><strong>Fim do turno.</strong> O agente gera a passagem de turno para o próximo cuidador.</span></li>
+  <li><span class="when">Consulta</span><span><strong>Relatório médico.</strong> Carla gera o relatório dos últimos 30 dias, com medicações, adesão, sinais vitais, sintomas e ocorrências, pronto para mostrar à médica.</span></li>
+</ul>
+
+<!-- 6 -->
+<h2>6. Plano de cuidados: medicações e rotinas</h2>
+<p>O plano de cuidados é cadastrado pelo familiar responsável e é a base de todo o sistema: ele gera a agenda de cada dia e é a única fonte que o assistente usa para responder dúvidas.</p>
+<div class="flow">
+  <div class="step"><strong>Plano de cuidados</strong>medicações e rotinas com horários</div>
+  <div class="arrow">→</div>
+  <div class="step"><strong>Agenda do dia</strong>tarefas de cada turno</div>
+  <div class="arrow">→</div>
+  <div class="step"><strong>Lembrete</strong>para quem está de turno</div>
+  <div class="arrow">→</div>
+  <div class="step"><strong>Registro</strong>pelo chat ou formulário</div>
+  <div class="arrow">→</div>
+  <div class="step"><strong>Alerta</strong>se passar da tolerância</div>
+</div>
+
+<h3>6.1 Cadastro de medicação</h3>
+<table>
+  <tr><th style="width:24%">Campo</th><th>Exemplo</th><th class="c">Obrigatório</th></tr>
+  <tr><td>Nome do remédio</td><td>Losartana</td><td class="c ok">sim</td></tr>
+  <tr><td>Concentração</td><td>50 mg</td><td class="c ok">sim</td></tr>
+  <tr><td>Forma</td><td>Comprimido, gotas, xarope, injeção, pomada, inalação</td><td class="c ok">sim</td></tr>
+  <tr><td>Quantidade por dose</td><td>1 comprimido, 20 gotas, 5 ml</td><td class="c ok">sim</td></tr>
+  <tr><td>Via</td><td>Oral, sublingual, tópica, injetável</td><td class="c ok">sim</td></tr>
+  <tr><td><strong>Horários</strong></td><td>08:00 e 20:00, ou "a cada 8 horas a partir das 06:00"</td><td class="c ok">sim</td></tr>
+  <tr><td><strong>Dias</strong></td><td>Todos os dias, dias da semana escolhidos, ou a cada X dias</td><td class="c ok">sim</td></tr>
+  <tr><td>Condição</td><td>Em jejum, antes ou depois da refeição, com água</td><td class="c"></td></tr>
+  <tr><td>Duração</td><td>Uso contínuo, ou de uma data até outra (antibiótico, por exemplo)</td><td class="c ok">sim</td></tr>
+  <tr><td>Tolerância de atraso</td><td>30 minutos; depois disso a dose conta como atrasada</td><td class="c ok">sim</td></tr>
+  <tr><td>Prescrito por</td><td>Dra. Helena Prado</td><td class="c"></td></tr>
+  <tr><td>Observações</td><td>"Se a pressão estiver abaixo de 10/6, não dar e avisar a família"</td><td class="c"></td></tr>
+</table>
+<div class="callout"><strong>Medicação "se necessário":</strong> remédios como dipirona para dor não têm horário fixo. O cadastro informa o motivo de uso, o intervalo mínimo entre doses e o máximo por dia. O sistema impede o registro se o intervalo não foi respeitado e avisa a família.</div>
+
+<h3>6.2 Cadastro de rotina</h3>
+<p>Um único cadastro serve para qualquer cuidado recorrente.</p>
+<table>
+  <tr><th style="width:24%">Campo</th><th>Exemplo</th></tr>
+  <tr><td>Tipo</td><td>Refeição, banho, higiene, sinais vitais, exercício, hidratação, mudança de posição, troca de fralda, passeio, outro</td></tr>
+  <tr><td>Nome</td><td>"Café da manhã", "Banho", "Fisioterapia do joelho"</td></tr>
+  <tr><td><strong>Horário</strong></td><td>Fixo (12:00) ou janela (banho entre 09:00 e 10:00)</td></tr>
+  <tr><td><strong>Recorrência</strong></td><td>Todos os dias, dias da semana escolhidos (fisioterapia segunda, quarta e sexta), ou a cada X horas (mudar de posição a cada 2 horas)</td></tr>
+  <tr><td>Instruções</td><td>"Banho com cadeira de banho, água morna", "Dieta pastosa, pouco sal"</td></tr>
+  <tr><td>Tolerância de atraso</td><td>30 minutos</td></tr>
+</table>
+<p>Uma rotina de <strong>sinais vitais</strong> define também o que medir (pressão, glicemia, temperatura, saturação, peso) e a <strong>faixa normal</strong> de cada medida, por exemplo glicemia entre 70 e 180 mg/dL. Valor fora da faixa gera alerta.</p>
+<div class="card">
+  <h3>Exemplo: rotina de dona Maria</h3>
+  <ul>
+    <li>08:00 Café da manhã · 08:00 Sinais vitais (pressão) · 09:00–10:00 Banho</li>
+    <li>10:00 Fisioterapia do joelho (segunda, quarta e sexta) · 12:00 Almoço · 14:00 Sinais vitais (glicemia)</li>
+    <li>15:30 Lanche · 19:00 Jantar · a cada 2 horas: oferecer água</li>
+  </ul>
+</div>
+
+<h3>6.3 O plano também contém</h3>
+<ul>
+  <li><strong>Restrições e cuidados:</strong> alimentação, mobilidade, alergias (por exemplo, "diabetes: evitar doces; banana no máximo meia por dia").</li>
+  <li><strong>Protocolos:</strong> o que fazer em situações comuns, como tontura, queda, febre ou glicemia baixa.</li>
+  <li><strong>Contatos:</strong> familiares, médicos e emergência (SAMU 192).</li>
+</ul>
+
+<h3>6.4 Regras de alteração</h3>
+<ul>
+  <li>Toda alteração do plano fica registrada: quem mudou, quando e o quê (por exemplo, "Losartana: 50 mg → 100 mg, alterado por Carla conforme receita de 15/12").</li>
+  <li>Quando uma medicação muda, quem está de turno é avisado.</li>
+  <li>O familiar responsável pode alterar o plano pela tela ou <strong>pedindo ao assistente</strong> ("a médica trocou a losartana para 100 mg"). O agente prepara a alteração e só a salva depois que a pessoa confirma.</li>
+</ul>
+
+<!-- 7 -->
+<h2>7. Registros</h2>
+<p>Cada tipo de registro tem campos próprios, para que o histórico seja estruturado e não apenas texto livre.</p>
+<table>
+  <tr><th style="width:22%">Tipo</th><th>Campos</th></tr>
+  <tr><td><strong>Medicação</strong></td><td>Situação (dada, não dada, recusou), horário real, dose dada; se não foi dada, o motivo (recusou, vomitou, estava dormindo, remédio em falta)</td></tr>
+  <tr><td><strong>Refeição</strong></td><td>O que comeu, quanto aceitou (tudo, 3/4, metade, 1/4, recusou), líquidos em ml</td></tr>
+  <tr><td><strong>Banho e higiene</strong></td><td>Tipo (chuveiro, no leito, de assento), situação (feito, recusou), observações da pele (vermelhidão, feridas)</td></tr>
+  <tr><td><strong>Sinais vitais</strong></td><td>Valores com unidade: pressão (sistólica e diastólica), glicemia, temperatura, saturação, peso</td></tr>
+  <tr><td><strong>Exercício</strong></td><td>Feito ou não, duração, como reagiu</td></tr>
+  <tr><td><strong>Sono</strong></td><td>Horas dormidas, quantas vezes acordou</td></tr>
+  <tr><td><strong>Ocorrência</strong></td><td>Descrição, gravidade, o que foi feito</td></tr>
+</table>
+<div class="callout"><strong>O assistente preenche os campos por você.</strong> Quando a cuidadora diz, por voz ou texto, "dei a losartana às 8h e ela comeu metade do almoço", o agente preenche e salva os dois registros e mostra um cartão com os campos, com as opções "Editar" e "Desfazer". Ninguém precisa preencher formulário; ele continua disponível na agenda para quem preferir.</div>
+
+<!-- 8 -->
+<h2>8. Assistente e agentes</h2>
+<h3>8.1 Tudo pode ser feito pelo assistente</h3>
+<p>O assistente é a forma principal de usar o sistema, pensada para quem não tem familiaridade com tecnologia: <strong>tudo o que a pessoa pode fazer nas telas, ela pode pedir ao assistente, por texto ou por voz</strong>. Os agentes têm autonomia para preencher os dados e executar a ação, sempre dentro das permissões do papel de quem pede. O botão do assistente, com microfone, fica disponível em todas as telas.</p>
+<table>
+  <tr><th style="width:26%">Papel</th><th>Exemplos do que pode pedir ao assistente</th></tr>
+  <tr><td>Cuidador em turno</td><td>Registrar medicações, refeições, banho, sinais vitais e ocorrências; tirar dúvidas sobre o plano; perguntar o que falta no turno; pedir a passagem de turno; se prontificar para um horário vago</td></tr>
+  <tr><td>Familiar responsável</td><td>Cadastrar e alterar medicações e rotinas ("acrescenta dipirona se tiver dor"); montar a escala ("a Ana fica de segunda a sexta, das 7 às 19"); convidar pessoas; responder dúvidas encaminhadas; perguntar sobre os registros; gerar o relatório médico</td></tr>
+  <tr><td>Familiar</td><td>Perguntar sobre o plano e os registros ("como ela dormiu esta semana?"); consultar a escala; gerar o relatório médico</td></tr>
+</table>
+
+<h3>8.2 Níveis de autonomia</h3>
+<p>A autonomia dos agentes varia conforme o risco da ação:</p>
+<table>
+  <tr><th style="width:38%">Ação</th><th>Como o agente age</th></tr>
+  <tr><td>Consultas</td><td>Responde direto, mostrando a fonte</td></tr>
+  <tr><td>Registros do dia a dia</td><td><strong>Salva direto</strong> e mostra um cartão com os campos preenchidos e as opções "Editar" e "Desfazer"</td></tr>
+  <tr><td>Informação ambígua ou incompleta</td><td>Pergunta antes de salvar, com botões de escolha ("Qual remédio? Losartana · Metformina")</td></tr>
+  <tr><td>Alterações no plano de cuidados, na escala e nos acessos</td><td>Prepara a alteração completa e <strong>só salva após a confirmação</strong> da pessoa, com um toque</td></tr>
+  <tr><td>Emergência</td><td>Regra fixa no código, sem depender da IA</td></tr>
+</table>
+
+<h3>8.3 Cada conversa é privada</h3>
+<p>Ninguém vê a conversa de outra pessoa. O assistente nunca entrega uma informação que o papel da pessoa não permite ver na tela.</p>
+<p>Duas informações saem da conversa, de propósito: <strong>os registros</strong> que o agente salva passam a fazer parte do histórico do paciente (sem a conversa), e <strong>as dúvidas sem resposta no plano</strong> podem ser enviadas ao familiar responsável. Nesse caso o assistente pergunta antes ("Posso enviar sua pergunta para a Carla?") e compartilha apenas a pergunta.</p>
+
+<h3>8.4 Agentes</h3>
+<p>Um orquestrador recebe as mensagens e encaminha para agentes especializados, cada um com instruções próprias e um conjunto limitado de ferramentas.</p>
+<table>
+  <tr><th style="width:20%">Agente</th><th>Função</th><th style="width:30%">Ferramentas (exemplos)</th></tr>
+  <tr><td><strong>Orquestrador</strong></td><td>Conversa com o usuário, identifica a intenção da mensagem e aciona o agente certo, respeitando o papel de quem pergunta</td><td>Encaminhar para os demais agentes</td></tr>
+  <tr><td><strong>Registro</strong></td><td>Transforma texto ou voz em registros estruturados, salva e mostra o cartão com "Editar" e "Desfazer"; pergunta quando há ambiguidade ("qual remédio?")</td><td><code>salvar_registros</code><br><code>desfazer_registro</code><br><code>consultar_agenda_do_dia</code></td></tr>
+  <tr><td><strong>Plano de cuidados</strong></td><td>Responde dúvidas <strong>somente</strong> com base no plano, citando a fonte; prepara cadastros e alterações de medicações, rotinas, restrições e protocolos pedidos pelo familiar responsável</td><td><code>buscar_plano_cuidados</code><br><code>propor_alteracao_plano</code><br><code>encaminhar_duvida</code></td></tr>
+  <tr><td><strong>Escala</strong></td><td>Agenda, repete, altera e cancela turnos pedidos pelo familiar responsável; registra quem se prontifica para horários vagos</td><td><code>consultar_escala</code><br><code>propor_alteracao_escala</code><br><code>assumir_horario_vago</code></td></tr>
+  <tr><td><strong>Rotina</strong></td><td>Compara a agenda do dia com os registros, lembra o que está pendente ou atrasado e envia os lembretes de turno da escala</td><td><code>consultar_agenda_do_dia</code><br><code>consultar_escala</code><br><code>enviar_notificacao</code></td></tr>
+  <tr><td><strong>Vigilância</strong></td><td>Roda periodicamente e detecta padrões de risco: doses esquecidas, rotinas não cumpridas, sinais vitais fora da faixa, sintomas repetidos</td><td><code>consultar_historico</code><br><code>criar_alerta</code></td></tr>
+  <tr><td><strong>Relatórios</strong></td><td>Gera a passagem de turno, resumos para a família e o relatório para consulta médica</td><td><code>consultar_historico</code><br><code>gerar_relatorio</code></td></tr>
+</table>
+<div class="callout warn"><strong>Camada de segurança (código, não IA):</strong> situações de emergência (queda com batida na cabeça, falta de ar, desmaio, dor no peito) disparam regras fixas que não dependem do modelo: alerta imediato à família e orientação para ligar para o SAMU (192).</div>
+
+<!-- 9 -->
+<h2>9. Telas</h2>
+<p>O menu é montado conforme os papéis da pessoa no paciente selecionado.</p>
+<div class="two-col">
+  <div>
+    <div class="card"><h3>1. Entrar e cadastro</h3><p>Login com e-mail e senha; criação de conta a partir de um convite.</p><p class="roles">Todos</p></div>
+    <div class="card"><h3>2. Início</h3><p>Seletor de paciente (para quem tem mais de um) e botão "Iniciar turno" para quem é cuidador.</p><p class="roles">Todos</p></div>
+    <div class="card"><h3>3. Assistente</h3><p>Chat privado com <strong>botão de microfone em destaque</strong> ao lado do campo de texto. Por ele a pessoa faz tudo o que seu papel permite. Mostra cartões dos registros salvos (Editar, Desfazer), cartões de alteração para confirmar, ações dos agentes visíveis, fonte das respostas, botões de escolha em caso de ambiguidade e destaque de emergência com botão "Ligar 192". Um <strong>botão flutuante do assistente com microfone</strong> aparece em todas as telas.</p><p class="roles">Todos (ações conforme o papel)</p></div>
+    <div class="card"><h3>4. Agenda do dia</h3><p>Medicações e rotinas do dia por horário, com situação (feito, pendente, atrasado). Tocar numa tarefa abre o formulário de registro já preenchido.</p><p class="roles">Cuidador; familiares visualizam</p></div>
+    <div class="card"><h3>5. Formulários de registro</h3><p>Alternativa ao assistente, para quem prefere tocar em vez de falar: um formulário por tipo (medicação, refeição, banho, sinais vitais, exercício, sono, ocorrência) com os campos da seção 7. Também é onde se edita um registro feito pelo agente.</p><p class="roles">Cuidador em turno</p></div>
+    <div class="card"><h3>6. Passagem de turno</h3><p>O que o turno anterior deixou, resumo do turno atual gerado pela IA, pendências e observações; botão "Encerrar turno".</p><p class="roles">Cuidador; responsável visualiza</p></div>
+  </div>
+  <div>
+    <div class="card"><h3>7. Hoje</h3><p>Cartões com o resumo do dia (medicações, rotinas, sinais vitais, ocorrências) e a linha do tempo dos registros.</p><p class="roles">Todos</p></div>
+    <div class="card"><h3>8. Alertas</h3><p>Ocorrências, padrões detectados, emergências e dúvidas encaminhadas pela IA, com campo para o responsável responder.</p><p class="roles">Familiares</p></div>
+    <div class="card"><h3>9. Plano de cuidados</h3><p>Listas de medicações e rotinas com seus formulários de cadastro; restrições, protocolos e contatos; histórico de alterações.</p><p class="roles">Responsável edita; demais visualizam</p></div>
+    <div class="card"><h3>10. Relatório para o médico</h3><p>Escolha do período (7 ou 30 dias), gráficos de pressão e glicemia, adesão às medicações e rotinas, lista de ocorrências; imprimir ou salvar em PDF.</p><p class="roles">Familiares</p></div>
+    <div class="card"><h3>11. Pessoas e acesso</h3><p>Convidar pessoas, definir e remover papéis.</p><p class="roles">Responsável</p></div>
+    <div class="card"><h3>12. Paciente e consentimento</h3><p>Dados do idoso (nome, idade, condições de saúde) e registro do consentimento conforme a LGPD.</p><p class="roles">Responsável</p></div>
+    <div class="card"><h3>13. Escala</h3><p>Calendário com visões de semana e mês mostrando quem fica com o idoso em cada período; agendar, repetir, alterar e cancelar turnos; horários vagos destacados com botão "Me prontifico".</p><p class="roles">Responsável edita; cuidadores assumem vagos; todos visualizam</p></div>
+    <div class="card"><h3>14. Caixa de entrada</h3><p>Notificações pessoais (escala, lembretes de turno, mudanças no plano, dúvidas e respostas, alertas), com indicador de não lidas e atalho para a tela relacionada.</p><p class="roles">Todos (cada um vê só a sua)</p></div>
+  </div>
+</div>
+
+<!-- 10 -->
+<h2>10. Escopo</h2>
+<div class="two-col">
+  <div class="card">
+    <h3>MVP (entrega do desafio)</h3>
+    <ul>
+      <li>Contas, papéis por paciente e convites</li>
+      <li>Escala de turnos em calendário e caixa de entrada</li>
+      <li>Cadastro do paciente e consentimento</li>
+      <li>Plano de cuidados: medicações e rotinas com horários, restrições, protocolos, contatos</li>
+      <li>Agenda do dia gerada a partir do plano</li>
+      <li>Assistente com voz e texto, conversa privada</li>
+      <li>Registros estruturados pelo chat (com confirmação) e por formulário</li>
+      <li>Lembretes, passagem de turno e alertas</li>
+      <li>Painel do dia, relatório médico e histórico de alterações</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Evolução futura</h3>
+    <ul>
+      <li>Integração com WhatsApp</li>
+      <li>Leitura de receitas e caixas de remédio por foto</li>
+      <li>Controle de estoque de remédios e aviso de reposição</li>
+      <li>Notificações push e SMS</li>
+      <li>Integração com aparelhos (pressão, glicemia, relógios)</li>
+      <li>Versão para empresas de cuidadores (home care)</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 11 -->
+<h2>11. Requisitos funcionais</h2>
+<table>
+  <tr><th>ID</th><th>Requisito</th></tr>
+  <tr><td class="id">RF01</td><td>O sistema deve permitir criar conta e entrar com e-mail e senha</td></tr>
+  <tr><td class="id">RF02</td><td>O familiar responsável deve poder cadastrar o paciente e registrar o consentimento antes de iniciar o acompanhamento</td></tr>
+  <tr><td class="id">RF03</td><td>O familiar responsável deve poder convidar pessoas e atribuir a elas um ou mais papéis (cuidador, familiar responsável, familiar) por paciente</td></tr>
+  <tr><td class="id">RF04</td><td>O sistema deve exibir apenas as funcionalidades permitidas pelos papéis da pessoa no paciente selecionado</td></tr>
+  <tr><td class="id">RF05</td><td>O familiar responsável deve poder cadastrar, editar e encerrar medicações com dose, forma, via, horários, dias, condição, duração e tolerância de atraso</td></tr>
+  <tr><td class="id">RF06</td><td>O sistema deve suportar medicações "se necessário", com intervalo mínimo entre doses e máximo diário</td></tr>
+  <tr><td class="id">RF07</td><td>O familiar responsável deve poder cadastrar rotinas (refeição, banho, higiene, sinais vitais, exercício, hidratação, entre outras) com horário fixo ou janela e recorrência</td></tr>
+  <tr><td class="id">RF08</td><td>O sistema deve gerar a agenda de cada dia a partir das medicações e rotinas cadastradas</td></tr>
+  <tr><td class="id">RF09</td><td>O cuidador deve poder iniciar e encerrar seu turno</td></tr>
+  <tr><td class="id">RF10</td><td>O cuidador em turno deve poder registrar eventos pelo chat (texto ou voz) ou por formulário, com os campos de cada tipo</td></tr>
+  <tr><td class="id">RF11</td><td>Registros feitos pelo agente devem ser exibidos em cartão com as opções de editar e desfazer; havendo ambiguidade, o agente deve perguntar antes de salvar</td></tr>
+  <tr><td class="id">RF12</td><td>Todos os papéis devem poder conversar com o assistente, e cada conversa deve ser visível apenas para seu autor</td></tr>
+  <tr><td class="id">RF13</td><td>O assistente deve responder dúvidas apenas com base no plano de cuidados e nos registros que o papel da pessoa permite ver, indicando a fonte</td></tr>
+  <tr><td class="id">RF14</td><td>Sem orientação no plano, o assistente deve informar isso e, com a permissão do usuário, encaminhar a pergunta ao familiar responsável</td></tr>
+  <tr><td class="id">RF15</td><td>O sistema deve lembrar o cuidador das medicações e rotinas pendentes e marcar como atrasadas as que passarem da tolerância</td></tr>
+  <tr><td class="id">RF16</td><td>O sistema deve gerar automaticamente a passagem de turno</td></tr>
+  <tr><td class="id">RF17</td><td>O sistema deve gerar alertas para a família em ocorrências, doses e rotinas não cumpridas, sinais vitais fora da faixa e padrões de risco</td></tr>
+  <tr><td class="id">RF18</td><td>Situações de emergência devem gerar alerta imediato e orientação de contato com o SAMU, por regra fixa</td></tr>
+  <tr><td class="id">RF19</td><td>Os familiares devem poder ver o painel do dia, a linha do tempo e gerar o relatório para consulta médica</td></tr>
+  <tr><td class="id">RF20</td><td>Toda alteração do plano e toda ação dos agentes devem ser registradas em log de auditoria</td></tr>
+  <tr><td class="id">RF21</td><td>O familiar responsável deve poder agendar, repetir, alterar e cancelar turnos na escala, indicando período e pessoa escalada</td></tr>
+  <tr><td class="id">RF22</td><td>A escala deve ser exibida em calendário (semana e mês) para todos os vinculados ao paciente, com os horários vagos destacados</td></tr>
+  <tr><td class="id">RF23</td><td>Quem tem o papel de cuidador deve poder se prontificar para um horário vago, e o familiar responsável deve ser notificado</td></tr>
+  <tr><td class="id">RF24</td><td>Cada pessoa deve ter uma caixa de entrada com notificações de escala, lembretes de turno, mudanças no plano, dúvidas e alertas</td></tr>
+  <tr><td class="id">RF25</td><td>Todas as ações permitidas ao papel do usuário (registros, cadastro e alteração de medicações e rotinas, escala, convites, respostas a dúvidas) devem poder ser feitas pelo assistente, por texto ou voz</td></tr>
+  <tr><td class="id">RF26</td><td>Alterações no plano de cuidados, na escala e nos acessos pedidas ao assistente devem ser exibidas prontas e só salvas após a confirmação do usuário</td></tr>
+  <tr><td class="id">RF27</td><td>O botão do assistente, com microfone, deve estar disponível em todas as telas</td></tr>
+  <tr><td class="id">RF28</td><td>O sistema deve alertar a família quando um turno agendado não for iniciado em até 30 minutos ou quando houver período sem ninguém escalado</td></tr>
+</table>
+
+<!-- 12 -->
+<h2>12. Requisitos não funcionais</h2>
+<table>
+  <tr><th>ID</th><th style="width:20%">Categoria</th><th>Requisito</th></tr>
+  <tr><td class="id">RNF01</td><td>Privacidade (LGPD)</td><td>Dados de saúde são dados sensíveis: acesso restrito por papel e por paciente, comunicação por HTTPS e envio ao modelo de IA apenas dos dados necessários para cada tarefa</td></tr>
+  <tr><td class="id">RNF02</td><td>Privacidade das conversas</td><td>Conversas com o assistente são acessíveis apenas ao autor, inclusive na API</td></tr>
+  <tr><td class="id">RNF03</td><td>Segurança</td><td>Autenticação obrigatória, senhas com hash, autorização verificada no servidor, chave da API de IA apenas no servidor</td></tr>
+  <tr><td class="id">RNF04</td><td>Desempenho</td><td>Respostas do assistente em até 10 segundos em condições normais</td></tr>
+  <tr><td class="id">RNF05</td><td>Usabilidade</td><td>Interface mobile first, pensada para uso com uma mão e por pessoas com pouca familiaridade com tecnologia</td></tr>
+  <tr><td class="id">RNF06</td><td>Acessibilidade</td><td>Conformidade com WCAG 2.1 nível AA nas telas principais</td></tr>
+  <tr><td class="id">RNF07</td><td>Disponibilidade</td><td>Aplicação publicada em nuvem e acessível por link público</td></tr>
+  <tr><td class="id">RNF08</td><td>Rastreabilidade</td><td>Toda saída da IA deve poder ser conferida com o registro ou trecho do plano que a originou</td></tr>
+</table>
+
+<!-- 13 -->
+<h2>13. Princípios éticos e limites da IA</h2>
+<ul>
+  <li><strong>A IA não diagnostica nem altera medicação.</strong> Ela registra, organiza, lembra, avisa e encaminha. Decisões clínicas são do médico e da família.</li>
+  <li><strong>Respostas apenas com base no plano e nos registros.</strong> Sem orientação cadastrada, o assistente diz que não sabe.</li>
+  <li><strong>Emergência não depende do modelo.</strong> Regras fixas garantem o alerta mesmo se a IA falhar.</li>
+  <li><strong>Humano no controle.</strong> Todo registro feito pela IA pode ser editado ou desfeito; alterações no plano, na escala e nos acessos só são salvas após confirmação; alertas são avisos, não decisões.</li>
+  <li><strong>Autonomia limitada ao papel.</strong> Os agentes só executam ações que a pessoa que pediu teria permissão de fazer pelas telas.</li>
+  <li><strong>Conversas privadas.</strong> Ninguém lê a conversa de outra pessoa; só a pergunta encaminhada, com permissão, é compartilhada.</li>
+  <li><strong>Transparência.</strong> Todos sabem que estão falando com uma IA, e cada resposta mostra a fonte.</li>
+  <li><strong>Quem cuida não é vigiado.</strong> O sistema registra o cuidado prestado, não avalia o desempenho da pessoa.</li>
+  <li><strong>Consentimento e minimização de dados</strong>, conforme a LGPD.</li>
+</ul>
+
+<!-- 14 -->
+<h2>14. Arquitetura proposta</h2>
+<figure>
+<svg viewBox="0 0 720 470" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans, DejaVu Sans, Arial, sans-serif" font-size="12">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b8794"/>
+    </marker>
+  </defs>
+  <style>
+    .box { fill:#ffffff; stroke:#bcccdc; stroke-width:1.2; }
+    .user { fill:#f3f7f6; stroke:#bcccdc; }
+    .core { fill:#e3f1ec; stroke:#1f6f5c; stroke-width:1.4; }
+    .agent { fill:#ffffff; stroke:#1f6f5c; stroke-width:1.2; }
+    .warn { fill:#fdf1e4; stroke:#9b4d0f; stroke-width:1.2; }
+    .ext { fill:#eef2ff; stroke:#4c5fd5; stroke-width:1.2; }
+    .tb { fill:#102a43; text-anchor:middle; font-weight:700; }
+    .ts { fill:#52606d; text-anchor:middle; font-size:10.5px; }
+    .ln { stroke:#7b8794; stroke-width:1.3; fill:none; }
+    .grp { fill:none; stroke:#1f6f5c; stroke-dasharray:5 4; stroke-width:1; }
+  </style>
+
+  <rect class="box user" x="40" y="10" width="190" height="44" rx="8"/>
+  <text class="tb" x="135" y="30">Cuidador</text><text class="ts" x="135" y="45">celular</text>
+  <rect class="box user" x="265" y="10" width="190" height="44" rx="8"/>
+  <text class="tb" x="360" y="30">Familiar responsável</text><text class="ts" x="360" y="45">celular / computador</text>
+  <rect class="box user" x="490" y="10" width="190" height="44" rx="8"/>
+  <text class="tb" x="585" y="30">Familiar</text><text class="ts" x="585" y="45">celular / computador</text>
+
+  <path class="ln" d="M135 54 V72 H360" /><path class="ln" d="M585 54 V72 H360" /><path class="ln" d="M360 54 V88" marker-end="url(#arr)"/>
+
+  <rect class="box" x="210" y="90" width="300" height="42" rx="8"/>
+  <text class="tb" x="360" y="109">Front-end React</text><text class="ts" x="360" y="124">mobile first · voz pelo navegador (Web Speech API)</text>
+  <path class="ln" d="M360 132 V156" marker-end="url(#arr)"/>
+
+  <rect class="box core" x="210" y="158" width="300" height="42" rx="8"/>
+  <text class="tb" x="360" y="177">API C# · ASP.NET Core</text><text class="ts" x="360" y="192">autenticação · papéis e permissões · agenda</text>
+
+  <rect class="box warn" x="540" y="158" width="160" height="42" rx="8"/>
+  <text class="tb" x="620" y="177">Regras de emergência</text><text class="ts" x="620" y="192">código fixo, sem IA</text>
+  <path class="ln" d="M510 179 H538" marker-end="url(#arr)"/>
+
+  <rect class="box" x="20" y="158" width="160" height="42" rx="8"/>
+  <text class="tb" x="100" y="177">Tarefa agendada</text><text class="ts" x="100" y="192">lembretes, escala, vigilância</text>
+  <path class="ln" d="M180 179 H208" marker-end="url(#arr)"/>
+
+  <path class="ln" d="M360 200 V222" marker-end="url(#arr)"/>
+
+  <rect class="grp" x="20" y="214" width="680" height="148" rx="10"/>
+  <text x="32" y="230" fill="#1f6f5c" font-size="10.5" font-weight="700">AGENTES (Claude via SDK oficial C#)</text>
+  <rect class="box core" x="260" y="226" width="200" height="38" rx="8"/>
+  <text class="tb" x="360" y="250">Orquestrador</text>
+
+  <path class="ln" d="M360 264 V280 H80 V296" marker-end="url(#arr)"/>
+  <path class="ln" d="M360 280 H192 V296" marker-end="url(#arr)"/>
+  <path class="ln" d="M360 280 H304 V296" marker-end="url(#arr)"/>
+  <path class="ln" d="M360 280 H416 V296" marker-end="url(#arr)"/>
+  <path class="ln" d="M360 280 H528 V296" marker-end="url(#arr)"/>
+  <path class="ln" d="M360 280 H640 V296" marker-end="url(#arr)"/>
+
+  <rect class="box agent" x="30" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="80" y="320">Registro</text><text class="ts" x="80" y="336">fala → registros</text>
+  <rect class="box agent" x="142" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="192" y="320">Plano</text><text class="ts" x="192" y="336">dúvidas e edição</text>
+  <rect class="box agent" x="254" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="304" y="320">Escala</text><text class="ts" x="304" y="336">turnos e vagas</text>
+  <rect class="box agent" x="366" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="416" y="320">Rotina</text><text class="ts" x="416" y="336">agenda do dia</text>
+  <rect class="box agent" x="478" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="528" y="320">Vigilância</text><text class="ts" x="528" y="336">padrões de risco</text>
+  <rect class="box agent" x="590" y="298" width="100" height="50" rx="8"/>
+  <text class="tb" x="640" y="320">Relatórios</text><text class="ts" x="640" y="336">turno e médico</text>
+
+  <path class="ln" d="M360 362 V392" marker-end="url(#arr)"/>
+  <rect class="box" x="170" y="394" width="380" height="58" rx="8"/>
+  <text class="tb" x="360" y="414">Banco PostgreSQL (EF Core)</text>
+  <text class="ts" x="360" y="430">pessoas e papéis · escala · plano · agenda · registros · notificações</text>
+  <text class="ts" x="360" y="444">conversas privadas · consentimentos · auditoria</text>
+
+  <rect class="box ext" x="590" y="394" width="110" height="58" rx="8"/>
+  <text class="tb" x="645" y="418">API Claude</text><text class="ts" x="645" y="434">Anthropic</text>
+  <path class="ln" d="M660 362 V392" marker-end="url(#arr)"/>
+
+  <rect class="box ext" x="20" y="394" width="120" height="58" rx="8"/>
+  <text class="tb" x="80" y="418">E-mail</text><text class="ts" x="80" y="434">alertas à família</text>
+  <path class="ln" d="M60 362 V392" marker-end="url(#arr)"/>
+</svg>
+<figcaption>Figura 1 — Visão geral da arquitetura (preliminar)</figcaption>
+</figure>
+<p>O front-end em React conversa com a API em C#. A API autentica o usuário, verifica os papéis dele no paciente, gera a agenda do dia a partir do plano, aplica as regras de emergência e aciona o orquestrador, que encaminha cada pedido ao agente especializado. Os agentes chamam o Claude pelo SDK oficial e usam ferramentas implementadas na própria API, sempre limitadas ao que o papel do usuário permite. Uma tarefa agendada dispara os lembretes e a vigilância. Alterações do plano e ações dos agentes ficam no log de auditoria.</p>
+
+<!-- 15 -->
+<h2>15. Métricas de sucesso</h2>
+<p>Medidas com um conjunto de mensagens de teste e com o uso simulado do sistema:</p>
+<table>
+  <tr><th>Métrica</th><th style="width:40%">Como medir</th></tr>
+  <tr><td>Precisão da extração de registros</td><td>Campos corretos / total do conjunto de teste</td></tr>
+  <tr><td>Respostas fundamentadas no plano, sem invenção</td><td>Alvo de 100% nos testes</td></tr>
+  <tr><td>Respeito às permissões</td><td>Nenhuma resposta com dado que o papel não pode ver (alvo de 100%)</td></tr>
+  <tr><td>Detecção de cenários de risco e de emergência</td><td>Cenários detectados / cenários do conjunto de teste</td></tr>
+  <tr><td>Tempo para registrar um evento</td><td>Voz versus formulário</td></tr>
+  <tr><td>Tempo de resposta do assistente</td><td>Média e pior caso</td></tr>
+</table>
+
+<!-- 16 -->
+<h2>16. Decisões tomadas e em aberto</h2>
+<h3>Tomadas</h3>
+<table>
+  <tr><th style="width:28%">Item</th><th>Decisão</th></tr>
+  <tr><td>Nome</td><td>Zelar AI</td></tr>
+  <tr><td>Público</td><td>Famílias e cuidadores (contratados ou parentes); sem empresa intermediária no MVP</td></tr>
+  <tr><td>Papéis</td><td>Cuidador, familiar responsável e familiar, atribuídos por paciente; uma conta por pessoa</td></tr>
+  <tr><td>Provedor de IA</td><td>Claude, via API da Anthropic, usando o SDK oficial para C# (pacote NuGet <code>Anthropic</code>)</td></tr>
+  <tr><td>Back-end</td><td>C# com ASP.NET Core (Web API) e Entity Framework Core</td></tr>
+  <tr><td>Front-end</td><td>React (Vite + TypeScript)</td></tr>
+</table>
+<h3>Em aberto</h3>
+<table>
+  <tr><th style="width:24%">Item</th><th>Opções</th><th style="width:30%">Sugestão</th></tr>
+  <tr><td>Modelos por agente</td><td>Claude Opus 5.5 em todos os agentes, ou Claude Haiku 5.5 nas tarefas simples (extração, classificação)</td><td>Opus 5.5 nos agentes principais; Haiku 5.5 opcional para reduzir custo</td></tr>
+  <tr><td>Transcrição de áudio</td><td>Reconhecimento de voz do navegador (Web Speech API) ou serviço de transcrição separado. A API do Claude não recebe áudio</td><td>Web Speech API: gratuita e funciona em português</td></tr>
+  <tr><td>Banco de dados</td><td>PostgreSQL gerenciado (Neon ou Supabase)</td><td>PostgreSQL no Neon ou Supabase</td></tr>
+  <tr><td>Hospedagem</td><td>React na Vercel; API C# no Render (Docker) ou no Azure App Service</td><td>Vercel + Render, ambos com plano gratuito</td></tr>
+  <tr><td>Alertas à família</td><td>Somente no app, ou também por e-mail</td><td>App e e-mail</td></tr>
+</table>
+
+</body>
+</html>

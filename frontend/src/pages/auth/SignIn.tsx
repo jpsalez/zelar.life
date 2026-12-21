@@ -1,0 +1,60 @@
+import { Mail } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { acceptInvite, signIn } from '../../api/auth.ts'
+import FormError from '../../components/FormError.tsx'
+import PasswordField from '../../components/PasswordField.tsx'
+import TextField from '../../components/TextField.tsx'
+import { useFormSubmit } from '../../hooks/useFormSubmit.ts'
+import styles from './auth.module.css'
+
+export default function SignIn() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const inviteCode = searchParams.get('convite')
+
+  const { handleSubmit, error, pending } = useFormSubmit(async (form) => {
+    await signIn(String(form.get('email')), String(form.get('password')))
+    if (inviteCode) await acceptInvite(inviteCode)
+    navigate('/')
+  })
+
+  return (
+    <>
+      <div className={styles.heading}>
+        <h1>Entrar</h1>
+        <p className={styles.muted}>
+          Veja como está o dia e registre o que aconteceu.
+        </p>
+      </div>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <TextField
+          label="E-mail"
+          icon={Mail}
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="voce@email.com"
+          required
+        />
+        <div className={styles.passwordRow}>
+          <PasswordField
+            name="password"
+            autoComplete="current-password"
+            required
+          />
+          <Link to="/esqueci-a-senha" className={`link ${styles.forgotLink}`}>
+            Esqueci a senha
+          </Link>
+        </div>
+        <FormError message={error} />
+        <button className="button" disabled={pending}>
+          {pending ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+      <p className={styles.divider}>ou</p>
+      <Link to="/cadastro" className="button button-secondary">
+        Criar uma conta
+      </Link>
+    </>
+  )
+}

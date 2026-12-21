@@ -1,0 +1,371 @@
+/* Celular: topo, conteúdo e menu inferior. Computador: menu lateral preto. */
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+
+.sidebar {
+  display: none;
+}
+
+.topbar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.switcher {
+  display: flex;
+  min-width: 0;
+  gap: 0.75rem;
+  align-items: center;
+  margin-left: -0.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.switcher:hover {
+  background: var(--mist);
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.patientText {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.patientText > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patientText strong {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+
+.patientText span {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.chevron {
+  margin-left: 0.25rem;
+  color: var(--ink-soft);
+}
+
+/* Lista de pacientes, logo abaixo do botão. */
+.menu {
+  inset: 4.25rem auto auto 0.75rem;
+  width: min(20rem, 100vw - 1.5rem);
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+.menuTitle {
+  padding: 0.5rem 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--mist);
+}
+
+.option .avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--mist);
+  color: var(--ink);
+}
+
+.option[aria-current="true"] .avatar {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.selected {
+  margin-left: auto;
+  color: var(--blue);
+}
+
+.shift {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1rem;
+  align-items: center;
+}
+
+/* No celular fica só "Encerrar turno"; o status aparece no computador. */
+.shiftStatus {
+  display: none;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.shiftStatus span {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.shiftStatus strong {
+  font-size: 0.9375rem;
+}
+
+.startShift {
+  flex-shrink: 0;
+  min-height: 2.5rem;
+  padding: 0 1.125rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.iconSlot {
+  position: relative;
+  display: grid;
+}
+
+.badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.625rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--blue);
+  color: var(--white);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--rule);
+  background: var(--white);
+}
+
+.tab {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  padding: 0.625rem 0 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* O item ativo fica preto, com um traço azul no alto. */
+.tab:global(.active) {
+  color: var(--ink);
+}
+
+.tab:global(.active)::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+}
+
+.more {
+  inset: auto 0.75rem calc(4.75rem + env(safe-area-inset-bottom)) auto;
+  width: min(16rem, 100vw - 1.5rem);
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+.moreLink {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.moreLink:hover {
+  background: var(--mist);
+}
+
+@media (min-width: 960px) {
+  .app {
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+    grid-row: 1 / -1;
+    padding: 1.75rem 1rem 1.25rem;
+    overflow-y: auto;
+    background: var(--ink);
+    color: var(--white);
+  }
+
+  .sidebar > :first-child {
+    padding: 0 0.75rem;
+  }
+
+  .sideNav {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .sideLink {
+    display: flex;
+    gap: 0.875rem;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    color: var(--gray);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      color 0.2s,
+      background-color 0.2s;
+  }
+
+  .sideLink:hover {
+    background: rgb(255 255 255 / 0.06);
+    color: var(--white);
+  }
+
+  .sideLink:global(.active) {
+    background: rgb(255 255 255 / 0.1);
+    color: var(--white);
+  }
+
+  .sideLink:global(.active) svg {
+    color: var(--blue);
+  }
+
+  .account {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding: 1rem 0.75rem 0;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+  }
+
+  .account p {
+    display: grid;
+    font-size: 0.875rem;
+  }
+
+  .account span {
+    color: var(--gray);
+  }
+
+  .signOut {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--gray);
+    cursor: pointer;
+  }
+
+  .signOut:hover {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--white);
+  }
+
+  .topbar {
+    padding: 0.875rem 2rem;
+  }
+
+  .menu {
+    inset: 4.5rem auto auto calc(16.5rem + 1.5rem);
+  }
+
+  .shiftStatus {
+    display: grid;
+  }
+
+  .tabs,
+  .more {
+    display: none;
+  }
+}
