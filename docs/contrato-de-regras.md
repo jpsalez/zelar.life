@@ -184,9 +184,9 @@ Consultas e agenda, tarefas avulsas, mural, documentos anexados, tela ou formul�
 - Prazos de retenção.
 - Se os alertas de sinais vitais enquadram o app como dispositivo médico (RDC 657/2022). É suspeita, não conclusão.
 
-## 14. Decisões propostas (aguardam o usuário)
+## 14. Decisões complementares (aprovadas em 23/12/2026)
 
-Adotadas nas specs pela opção mais simples; ainda não aprovadas.
+Valem como as demais, **menos a 2**, adiada até existir verificação de e-mail ou telefone: por ora o convite vale só pelo link.
 
 1. **Cobertura necessária:** lista de janelas (dias da semana, início e fim); 24 h é uma janela só.
 2. **Convite:** além do link (seção 1, item 4), aparece na conta cujo e-mail ou telefone é igual ao do convite.
