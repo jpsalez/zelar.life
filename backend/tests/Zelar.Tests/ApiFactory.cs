@@ -1,0 +1,42 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Zelar.Api.Data;
+using Zelar.Tests;
+
+[assembly: AssemblyFixture(typeof(ApiFactory))]
+
+namespace Zelar.Tests;
+
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly string _connectionString = new NpgsqlConnectionStringBuilder
+    {
+        Host = "127.0.0.1",
+        Port = 5434,
+        Username = "zelar",
+        Password = "zelar_dev",
+        Database = $"zelar_test_{Guid.NewGuid():N}",
+    }.ConnectionString;
+
+    public async ValueTask InitializeAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ZelarDbContext>().Database.MigrateAsync();
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ZelarDbContext>().Database.EnsureDeletedAsync();
+        }
+
+        await base.DisposeAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.UseSetting("ConnectionStrings:Zelar", _connectionString);
+}
