@@ -17,9 +17,9 @@ public static class PatientEndpoints
         var patients = api.MapGroup("/patients");
         patients.MapGet("", ListAsync);
         patients.MapPost("", CreateAsync);
-        patients.MapGet("/{patientId:guid}/profile", GetProfileAsync);
-        patients.MapPatch("/{patientId:guid}/profile", UpdateProfileAsync);
-        patients.MapGet("/{patientId:guid}/audit", GetAuditAsync);
+        patients.MapGet("/{patientId:guid}/profile", GetProfileAsync).Requires(Permission.View);
+        patients.MapPatch("/{patientId:guid}/profile", UpdateProfileAsync).Requires(Permission.Edit);
+        patients.MapGet("/{patientId:guid}/audit", GetAuditAsync).Requires(Permission.ManageData);
     }
 
     /// <summary>Trava a linha até o fim da transação: ficha e consentimento mudam um de cada vez.</summary>
@@ -99,7 +99,6 @@ public static class PatientEndpoints
         CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
-        await PatientAccess.RequireAsync(database, userId, patientId, Permission.View, cancellationToken);
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
         var coverage = await CoverageAsync(database, patientId, cancellationToken);
         await AuditViewAsync(database, patientId, userId, clock.GetUtcNow(), cancellationToken);
@@ -111,7 +110,6 @@ public static class PatientEndpoints
         TimeProvider clock, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
-        await PatientAccess.RequireAsync(database, userId, patientId, Permission.Edit, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await LockPatientAsync(database, patientId, cancellationToken);
         var coverage = await CoverageAsync(database, patientId, cancellationToken);
@@ -171,11 +169,8 @@ public static class PatientEndpoints
     }
 
     private static async Task<AuditPage> GetAuditAsync(
-        Guid patientId, Guid? cursor, ClaimsPrincipal principal, ZelarDbContext database,
-        CancellationToken cancellationToken)
+        Guid patientId, Guid? cursor, ZelarDbContext database, CancellationToken cancellationToken)
     {
-        await PatientAccess.RequireAsync(
-            database, principal.UserId(), patientId, Permission.ManageData, cancellationToken);
         var entries = database.AuditEntries.Where(entry => entry.PatientId == patientId);
         if (cursor is not null)
         {

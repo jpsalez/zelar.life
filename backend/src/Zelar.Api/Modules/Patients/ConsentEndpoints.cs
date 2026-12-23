@@ -10,7 +10,7 @@ public static class ConsentEndpoints
 {
     public static void MapConsents(this IEndpointRouteBuilder api)
     {
-        var consent = api.MapGroup("/patients/{patientId:guid}/consent");
+        var consent = api.MapGroup("/patients/{patientId:guid}/consent").Requires(Permission.ManageData);
         consent.MapGet("", GetAsync);
         consent.MapPost("", GiveAsync);
         consent.MapPatch("", ChangeAsync);
@@ -30,10 +30,8 @@ public static class ConsentEndpoints
     };
 
     private static async Task<IResult> GetAsync(
-        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken)
+        Guid patientId, ZelarDbContext database, CancellationToken cancellationToken)
     {
-        await PatientAccess.RequireAsync(
-            database, principal.UserId(), patientId, Permission.ManageData, cancellationToken);
         var consent = await PatientAccess.FindConsentAsync(database, patientId, cancellationToken);
         return consent is null ? Results.NoContent() : Results.Ok(ConsentResponse.From(consent));
     }
@@ -43,7 +41,6 @@ public static class ConsentEndpoints
         TimeProvider clock, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
-        await PatientAccess.RequireAsync(database, userId, patientId, Permission.ManageData, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
         var current = await PatientAccess.FindConsentAsync(database, patientId, cancellationToken);
@@ -58,7 +55,6 @@ public static class ConsentEndpoints
         TimeProvider clock, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
-        await PatientAccess.RequireAsync(database, userId, patientId, Permission.ManageData, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
         var current = await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
@@ -83,7 +79,6 @@ public static class ConsentEndpoints
         CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
-        await PatientAccess.RequireAsync(database, userId, patientId, Permission.ManageData, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
         var current = await PatientAccess.FindConsentAsync(database, patientId, cancellationToken);

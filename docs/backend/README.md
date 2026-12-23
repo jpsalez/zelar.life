@@ -39,7 +39,7 @@ Detalhe: `01-acesso.md`
 
 - [x] 1.1 Cadastro, login, renovação e sair.
 - [x] 1.2 Pacientes, ficha, cobertura e consentimento, com `Membership` e `PatientAccess` mínimos.
-- [ ] 1.3 Papéis e autorização por paciente, num ponto só. **Pronto:** testes de quem pode e quem não pode em cada papel.
+- [x] 1.3 Papéis e autorização por paciente, num ponto só. **Pronto:** testes de quem pode e quem não pode em cada papel.
 - [ ] 1.4 Convites: criar, reenviar, cancelar, aceitar, recusar, expirar; mudar papéis, remover e sair.
 - [ ] 1.5 Exportar dados e excluir com prazo de 7 dias.
 

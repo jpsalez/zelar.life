@@ -13,7 +13,7 @@ using Zelar.Api.Modules.Team;
 
 namespace Zelar.Tests;
 
-public sealed class PatientTests : IDisposable
+public sealed partial class PatientTests : IDisposable
 {
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
     private readonly WebApplicationFactory<Program> _api;
@@ -327,7 +327,9 @@ public sealed class PatientTests : IDisposable
 
         foreach (var client in new[] { stranger, removed })
         {
-            foreach (var request in PatientRequests(patientId).Append(new(HttpMethod.Get, Route(patientId, "profile"))))
+            foreach (var request in PatientRequests(patientId)
+                .Append(new(HttpMethod.Get, Route(patientId, "profile")))
+                .Append(new(HttpMethod.Get, Route(patientId, "members"))))
             {
                 await AssertErrorAsync(
                     await client.SendAsync(request, Cancellation), HttpStatusCode.NotFound, "not_found");

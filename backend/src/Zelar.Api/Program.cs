@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ZelarDbContext>(options =>
@@ -40,5 +41,6 @@ var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuth();
 api.MapPatients();
 api.MapConsents();
+api.MapTeam();
 
 app.Run();

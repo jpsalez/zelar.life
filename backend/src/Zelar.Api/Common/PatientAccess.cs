@@ -1,30 +1,54 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Common;
 
+/// <summary>As linhas da tabela de permissões. Regras finas ("só os seus") ficam no módulo.</summary>
 public enum Permission
 {
     View,
     Edit,
+    ViewFullSchedule,
+    ExportShifts,
+    RecordCare,
+    VolunteerForShift,
+    UseAssistant,
+    TriggerEmergency,
+    GenerateReport,
     ManageData,
 }
 
-/// <summary>Único ponto de autorização por paciente.</summary>
+/// <summary>Único ponto de autorização e de consentimento por paciente.</summary>
 public static class PatientAccess
 {
-    /// <summary>Sem vínculo ativo responde 404, para não revelar que o paciente existe.</summary>
+    /// <summary>Confere a permissão antes da rota, que precisa ter <c>{patientId}</c>.</summary>
+    public static TBuilder Requires<TBuilder>(this TBuilder builder, Permission permission)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            await RequireAsync(
+                http.RequestServices.GetRequiredService<ZelarDbContext>(), http.User.UserId(),
+                Guid.Parse((string)http.Request.RouteValues["patientId"]!), permission, http.RequestAborted);
+            return await next(context);
+        });
+
+    /// <summary>
+    /// Sem vínculo ativo responde 404, para não revelar que o paciente existe. Não rastreia o vínculo: chamar de
+    /// novo depois de travar o paciente relê os papéis, que podem ter mudado enquanto se esperava a trava.
+    /// </summary>
     public static async Task<Membership> RequireAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
         CancellationToken cancellationToken)
     {
-        var membership = await database.Memberships.SingleOrDefaultAsync(
+        var membership = await database.Memberships.AsNoTracking().SingleOrDefaultAsync(
             entity => entity.UserId == userId && entity.PatientId == patientId && entity.RemovedAt == null,
             cancellationToken)
             ?? throw new ApiError(404, "not_found", "Não encontrado.");
-        if (permission != Permission.View && !membership.Roles.Contains(Role.Responsible))
+        if (!membership.Roles.Any(RolesAllowedTo(permission).Contains))
         {
             throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
         }
@@ -42,4 +66,23 @@ public static class PatientAccess
         await FindConsentAsync(database, patientId, cancellationToken)
         ?? throw new ApiError(
             409, "consent_required", "Sem consentimento ativo, dados de saúde não podem ser alterados.");
+
+    public static async Task RequireAiConsentAsync(
+        ZelarDbContext database, Guid patientId, CancellationToken cancellationToken)
+    {
+        if (!(await RequireConsentAsync(database, patientId, cancellationToken)).AiProcessing)
+        {
+            throw new ApiError(409, "ai_consent_required", "Falta o consentimento para o uso de IA.");
+        }
+    }
+
+    private static Role[] RolesAllowedTo(Permission permission) => permission switch
+    {
+        Permission.View or Permission.RecordCare or Permission.UseAssistant or Permission.TriggerEmergency =>
+            [Role.Responsible, Role.Caregiver, Role.Family],
+        Permission.ViewFullSchedule or Permission.GenerateReport => [Role.Responsible, Role.Family],
+        Permission.VolunteerForShift => [Role.Caregiver],
+        Permission.Edit or Permission.ExportShifts or Permission.ManageData => [Role.Responsible],
+        _ => throw new ArgumentOutOfRangeException(nameof(permission)),
+    };
 }
