@@ -13,6 +13,9 @@ public class ApiError(int status, string code, string message, object? current =
     /// <summary>Estado atual, devolvido a quem editou uma versão antiga.</summary>
     public object? Current { get; } = current;
 
+    /// <summary>Campos a mais na resposta, que o front usa para decidir o que perguntar.</summary>
+    public Dictionary<string, object?> Extensions { get; } = [];
+
     public static ApiError NotFound() => new(404, "not_found", "Não encontrado.");
 }
 
@@ -32,6 +35,11 @@ public static class ApiErrors
             if (error?.Current is { } current)
             {
                 problem.Extensions["current"] = current;
+            }
+
+            foreach (var (name, value) in error?.Extensions ?? [])
+            {
+                problem.Extensions[name] = value;
             }
 
             // A validação nomeia o campo como no C#; a API fala camelCase.

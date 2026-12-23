@@ -80,6 +80,7 @@ public sealed partial class PatientTests
         foreach (var id in new[] { patientId, otherId })
         {
             await InviteAsync(owner, id);
+            await AddPlanRowsAsync(owner, id);
             var version = (await GetAsync(owner, Route(id, "profile")))["version"]!;
             await ReadAsync(await PatchProfileAsync(
                 owner, id, version, """{"coverage": [{"days": [1], "from": "08:00", "to": "12:00"}]}"""));
@@ -188,7 +189,7 @@ public sealed partial class PatientTests
         var text = await response.Content.ReadAsStringAsync(Cancellation);
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
-            ["audit", "consents", "exportedAt", "invitations", "members", "profile"],
+            ["audit", "consents", "exportedAt", "invitations", "members", "plan", "profile"],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
         Assert.NotNull(Assert.Single(export["consents"]!.AsArray())!["revokedAt"]);
@@ -243,6 +244,13 @@ public sealed partial class PatientTests
             }
         });
 
+    private async Task AddPlanRowsAsync(HttpClient client, Guid patientId)
+    {
+        await AddItemAsync(client, patientId, "medications", NewMedication());
+        await ReadAsync(await client.PostAsJsonAsync(Route(patientId, "contacts"), NewContact(), Cancellation));
+        await AddCareNoteAsync(patientId);
+    }
+
     private async Task<int[]> CountRowsAsync(Guid patientId)
     {
         int[] counts = [];
@@ -254,6 +262,14 @@ public sealed partial class PatientTests
             await database.CoverageWindows.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Invitations.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.AuditEntries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.PlanItems.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            // Sem PatientId: conta também versões órfãs, que um expurgo incompleto deixaria.
+            await database.PlanItemVersions.CountAsync(
+                version => !database.PlanItems.Any(
+                    item => item.Id == version.PlanItemId && item.PatientId != patientId),
+                Cancellation),
+            await database.CareNotes.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Contacts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
         ]);
         return counts;
     }

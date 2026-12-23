@@ -10,7 +10,12 @@ public static class ApiJson
         new(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false);
 
     /// <summary>O mesmo formato da API, para o que é guardado como JSON.</summary>
-    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { Enums } };
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { Enums },
+        // O jsonb reordena as chaves, e o "kind" das uniões deixa de vir primeiro.
+        AllowOutOfOrderMetadataProperties = true,
+    };
 }
 
 /// <summary>

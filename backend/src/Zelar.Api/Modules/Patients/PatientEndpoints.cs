@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -88,7 +89,7 @@ public static class PatientEndpoints
         database.AddRange(patient, membership, consent);
         database.AddAudit(
             patient.Id, userId, "create", nameof(Patient), patient.Id, now,
-            after: ProfileResponse.From(patient, []));
+            after: ProfileResponse.From(patient, [], ""));
         database.AddAudit(
             patient.Id, userId, "create", nameof(Consent), consent.Id, now, after: ConsentResponse.From(consent));
         await database.SaveChangesAsync(cancellationToken);
@@ -103,8 +104,10 @@ public static class PatientEndpoints
         var userId = principal.UserId();
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
         var coverage = await CoverageAsync(database, patientId, cancellationToken);
-        await AuditViewAsync(database, patientId, userId, clock.GetUtcNow(), cancellationToken);
-        return ProfileResponse.From(patient, coverage);
+        var now = clock.GetUtcNow();
+        var meals = await PlanQueries.MealsAsync(database, patientId, now, cancellationToken);
+        await AuditViewAsync(database, patientId, userId, now, cancellationToken);
+        return ProfileResponse.From(patient, coverage, meals);
     }
 
     private static async Task<IResult> UpdateProfileAsync(
@@ -116,8 +119,9 @@ public static class PatientEndpoints
         var patient = await PatientAccess.LockAsync(
             database, userId, patientId, Permission.Edit, cancellationToken);
         var coverage = await CoverageAsync(database, patientId, cancellationToken);
-        var before = ProfileResponse.From(patient, coverage);
         var now = clock.GetUtcNow();
+        var meals = await PlanQueries.MealsAsync(database, patientId, now, cancellationToken);
+        var before = ProfileResponse.From(patient, coverage, meals);
         if (patient.Version != request.Version)
         {
             // A ficha vai na resposta, então o acesso é registrado antes de recusar.
@@ -139,7 +143,7 @@ public static class PatientEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var after = ProfileResponse.From(patient, windows);
+        var after = ProfileResponse.From(patient, windows, meals);
         if (JsonSerializer.Serialize(before) == JsonSerializer.Serialize(after))
         {
             await AuditViewAsync(database, patientId, userId, now, cancellationToken);

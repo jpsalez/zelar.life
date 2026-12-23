@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Data;
@@ -17,6 +18,10 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+    public DbSet<PlanItemVersion> PlanItemVersions => Set<PlanItemVersion>();
+    public DbSet<CareNote> CareNotes => Set<CareNote>();
+    public DbSet<Contact> Contacts => Set<Contact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,6 +78,37 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             invitation.HasIndex(entity => entity.CodeHash).IsUnique();
             invitation.HasIndex(entity => new { entity.PatientId, entity.Contact }).IsUnique()
                 .HasFilter("\"AcceptedAt\" IS NULL AND \"CanceledAt\" IS NULL AND \"DeclinedAt\" IS NULL");
+        });
+        modelBuilder.Entity<PlanItem>(item =>
+        {
+            item.Property(entity => entity.Kind).HasConversion<string>();
+            item.Property(entity => entity.Version).IsRowVersion();
+            item.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            item.HasIndex(entity => entity.PatientId);
+        });
+        modelBuilder.Entity<PlanItemVersion>(version =>
+        {
+            version.Property(entity => entity.Action).HasConversion<string>();
+            version.Property(entity => entity.Status).HasConversion<string>();
+            version.Property(entity => entity.Data).HasColumnType("jsonb");
+            version.HasOne<PlanItem>().WithMany(item => item.Versions).HasForeignKey(entity => entity.PlanItemId);
+            version.HasIndex(entity => new { entity.PlanItemId, entity.EffectiveFrom });
+        });
+        modelBuilder.Entity<CareNote>(note =>
+        {
+            note.Property(entity => entity.Kind).HasConversion<string>();
+            note.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            note.HasIndex(entity => entity.PatientId);
+        });
+        modelBuilder.Entity<Contact>(contact =>
+        {
+            contact.Property(entity => entity.Kind).HasConversion<string>();
+            contact.Property(entity => entity.Name).HasMaxLength(120);
+            contact.Property(entity => entity.Phone).HasMaxLength(30);
+            contact.Property(entity => entity.Note).HasMaxLength(200);
+            contact.Property(entity => entity.Version).IsRowVersion();
+            contact.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            contact.HasIndex(entity => entity.PatientId);
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

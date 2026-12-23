@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -142,15 +143,14 @@ public record ProfileResponse(
     string[] Conditions, string[] Allergies, string Mobility, string Personality, CoverageData[] Coverage,
     RoutineData Routine, uint Version)
 {
-    public static ProfileResponse From(Patient patient, IEnumerable<CoverageWindow> coverage) => new(
+    public static ProfileResponse From(Patient patient, IEnumerable<CoverageWindow> coverage, string meals) => new(
         patient.FullName, patient.Nickname, patient.BirthDate,
         new(patient.Street, patient.Complement, patient.City),
         patient.HealthPlanName is null ? null : new(patient.HealthPlanName, patient.HealthPlanNumber ?? ""),
         patient.Conditions, patient.Allergies, patient.Mobility, patient.Personality,
         [.. coverage.Select(window => new CoverageData(
             window.Days, TimeText.Format(window.From), TimeText.Format(window.To)))],
-        // As refeições virão das rotinas do plano (tarefa 2.1).
-        new(TimeText.Format(patient.WakeUp), "", TimeText.Format(patient.Bedtime)),
+        new(TimeText.Format(patient.WakeUp), meals, TimeText.Format(patient.Bedtime)),
         patient.Version);
 }
 
@@ -185,7 +185,7 @@ public record DeletionResponse(DateTimeOffset DeleteAt);
 /// <summary>Cada módulo acrescenta a sua seção. Nada de códigos de convite, senhas ou hashes.</summary>
 public record PatientExport(
     DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
-    ExportedInvitation[] Invitations, AuditItem[] Audit);
+    ExportedInvitation[] Invitations, PlanExport Plan, AuditItem[] Audit);
 
 public record ExportedConsent(
     GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,

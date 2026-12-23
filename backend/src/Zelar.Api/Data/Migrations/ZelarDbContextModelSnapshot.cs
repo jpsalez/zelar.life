@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223201926_LastRemovedAt";
+    public override string LastMigrationId => "20261223222358_CarePlan";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -352,6 +352,161 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Patients");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.CareNote", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.ToTable("CareNotes");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.Contact", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Phone")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.ToTable("Contacts");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.ToTable("PlanItems");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItemVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateOnly?>("AnchorDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("AuthorUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("EffectiveFrom")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PlanItemId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("PlanVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("PreviousId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("SupersededAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SuspendedReason")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlanItemId", "EffectiveFrom");
+
+                b.ToTable("PlanItemVersions");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -508,6 +663,42 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.CareNote", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.Contact", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItemVersion", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Plan.PlanItem", null)
+                    .WithMany("Versions")
+                    .HasForeignKey("PlanItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
@@ -536,6 +727,11 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
+            {
+                b.Navigation("Versions");
             });
 #pragma warning restore 612, 618
     }

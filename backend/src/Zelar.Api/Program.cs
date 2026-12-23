@@ -5,6 +5,7 @@ using Zelar.Api.Data;
 using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.RespectNullableAnnotations = true;
     options.SerializerOptions.RespectRequiredConstructorParameters = true;
+    options.SerializerOptions.AllowOutOfOrderMetadataProperties = true;
     options.SerializerOptions.Converters.Add(ApiJson.Enums);
     options.SerializerOptions.Converters.Add(new NullCharacterRejectingConverter());
 });
@@ -48,5 +50,7 @@ api.MapPatientData();
 api.MapConsents();
 api.MapTeam();
 api.MapInvitations();
+api.MapPlan();
+api.MapContacts();
 
 app.Run();

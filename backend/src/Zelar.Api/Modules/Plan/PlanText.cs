@@ -1,0 +1,91 @@
+using System.Globalization;
+
+namespace Zelar.Api.Modules.Plan;
+
+/// <summary>As frases do Histórico, iguais às de frontend/src/utils/planText.ts.</summary>
+public static class PlanText
+{
+    private static readonly string[] WeekdayNames =
+        ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+
+    public static string Title(PlanData data) =>
+        data is MedicationData medication ? $"{medication.Name} {medication.Strength}".Trim() : data.Name;
+
+    public static string Describe(PlanData data) => data switch
+    {
+        MedicationData medication => Describe(medication),
+        RoutineItemData routine => Describe(routine),
+        _ => throw new ArgumentOutOfRangeException(nameof(data)),
+    };
+
+    public static string JoinList(IReadOnlyList<string> items) =>
+        items.Count < 2 ? string.Concat(items) : $"{string.Join(", ", items.SkipLast(1))} e {items[^1]}";
+
+    private static string Describe(MedicationData medication)
+    {
+        string[] parts =
+        [
+            Dose(medication),
+            medication.Schedule is AsNeeded ? "" : DaysText(medication.Days),
+            medication.Condition switch
+            {
+                Condition.Fasting => "em jejum",
+                Condition.BeforeMeal => "antes da refeição",
+                Condition.AfterMeal => "após a refeição",
+                _ => "",
+            },
+        ];
+        return string.Join(", ", parts.Where(part => part.Length > 0));
+    }
+
+    private static string Describe(RoutineItemData routine)
+    {
+        var days = DaysText(routine.Recurrence);
+        var when = routine.Timing switch
+        {
+            FixedTime fixedTime => $" às {fixedTime.Time}, {days}",
+            TimeWindow window => $", {days}, entre {window.From} e {window.To}",
+            _ => throw new ArgumentOutOfRangeException(nameof(routine)),
+        };
+        var warning = routine.Vitals is null ? "" : ". Avisa a família se passar dos limites.";
+        return $"{routine.Name}{when}{warning}";
+    }
+
+    private static string Dose(MedicationData medication)
+    {
+        var (one, many) = medication.Form switch
+        {
+            MedicationForm.Tablet => ("comprimido", "comprimidos"),
+            MedicationForm.Capsule => ("cápsula", "cápsulas"),
+            MedicationForm.Drops => ("gota", "gotas"),
+            MedicationForm.Ml => ("ml", "ml"),
+            MedicationForm.Sachet => ("sachê", "sachês"),
+            MedicationForm.Patch => ("adesivo", "adesivos"),
+            MedicationForm.Ointment => ("aplicação", "aplicações"),
+            _ => throw new ArgumentOutOfRangeException(nameof(medication)),
+        };
+        var quantity = $"{Number(medication.Amount)} {(medication.Amount > 1 ? many : one)}";
+        return medication.Schedule switch
+        {
+            FixedTimes fixedTimes => $"{quantity} às {JoinList(fixedTimes.Times)}",
+            Interval interval =>
+                $"{quantity} a cada {Hours(interval.EveryHours)}, a partir das {interval.StartsAt}",
+            AsNeeded asNeeded =>
+                $"{quantity} se {char.ToLower(asNeeded.Reason[0])}{asNeeded.Reason[1..]}, no mínimo "
+                + $"{Hours(asNeeded.MinIntervalHours)} entre doses, até {asNeeded.MaxPerDay} por dia",
+            _ => throw new ArgumentOutOfRangeException(nameof(medication)),
+        };
+    }
+
+    private static string DaysText(Days days) => days switch
+    {
+        EveryDay => "todos os dias",
+        Weekdays weekdays => $"às {JoinList([.. weekdays.Days.Select(day => WeekdayNames[day])])}",
+        EveryNDays everyNDays => $"a cada {everyNDays.Every} dias",
+        _ => throw new ArgumentOutOfRangeException(nameof(days)),
+    };
+
+    private static string Hours(double hours) => $"{Number(hours)} {(hours == 1 ? "hora" : "horas")}";
+
+    private static string Number(double number) => number.ToString(CultureInfo.InvariantCulture);
+}
