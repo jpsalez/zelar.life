@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Patients;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ZelarDbContext>(options =>
@@ -15,6 +16,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.RespectNullableAnnotations = true;
     options.SerializerOptions.RespectRequiredConstructorParameters = true;
+    options.SerializerOptions.Converters.Add(ApiJson.Enums);
+    options.SerializerOptions.Converters.Add(new NullCharacterRejectingConverter());
 });
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
 builder.Services.AddAuthorization();
@@ -35,5 +38,7 @@ app.MapGet("/health", async (ZelarDbContext database, CancellationToken cancella
 // Toda rota da API exige conta, salvo as marcadas como anônimas.
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuth();
+api.MapPatients();
+api.MapConsents();
 
 app.Run();

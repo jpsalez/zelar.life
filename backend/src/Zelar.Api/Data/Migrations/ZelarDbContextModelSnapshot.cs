@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223195236_Auth";
+    public override string LastMigrationId => "20261223195737_Patients";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -179,6 +179,225 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Users");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.Consent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("AiProcessing")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("GivenAs")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("GivenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("GivenByName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("GivenByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("HealthData")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("OnBehalfOf")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("Photos")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("RevokedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("SupersededAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId")
+                    .IsUnique()
+                    .HasFilter("\"RevokedAt\" IS NULL AND \"SupersededAt\" IS NULL");
+
+                b.ToTable("Consents");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.CoverageWindow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<int[]>("Days")
+                    .IsRequired()
+                    .HasColumnType("integer[]");
+
+                b.Property<TimeOnly>("From")
+                    .HasColumnType("time without time zone");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<TimeOnly>("To")
+                    .HasColumnType("time without time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.ToTable("CoverageWindows");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.Patient", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<string[]>("Allergies")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<TimeOnly?>("Bedtime")
+                    .HasColumnType("time without time zone");
+
+                b.Property<DateOnly>("BirthDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("City")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Complement")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<string[]>("Conditions")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("DeleteAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("HealthPlanName")
+                    .HasColumnType("text");
+
+                b.Property<string>("HealthPlanNumber")
+                    .HasColumnType("text");
+
+                b.Property<string>("Mobility")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Nickname")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<string>("Personality")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("PlanVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Street")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<TimeOnly?>("WakeUp")
+                    .HasColumnType("time without time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DeleteAt")
+                    .HasFilter("\"DeleteAt\" IS NOT NULL");
+
+                b.ToTable("Patients");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Team.Membership", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Relation")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<string[]>("Roles")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.HasIndex("UserId", "PatientId")
+                    .IsUnique();
+
+                b.ToTable("Memberships");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Common.AuditEntry", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Auth.PasswordReset", b =>
             {
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
@@ -190,6 +409,39 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Zelar.Api.Modules.Auth.RefreshToken", b =>
             {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.Consent", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.CoverageWindow", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Team.Membership", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")

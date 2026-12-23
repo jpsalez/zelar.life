@@ -38,7 +38,7 @@ Detalhe: `00-arquitetura.md`
 Detalhe: `01-acesso.md`
 
 - [x] 1.1 Cadastro, login, renovação e sair.
-- [ ] 1.2 Pacientes, ficha, cobertura e consentimento, com `Membership` e `PatientAccess` mínimos.
+- [x] 1.2 Pacientes, ficha, cobertura e consentimento, com `Membership` e `PatientAccess` mínimos.
 - [ ] 1.3 Papéis e autorização por paciente, num ponto só. **Pronto:** testes de quem pode e quem não pode em cada papel.
 - [ ] 1.4 Convites: criar, reenviar, cancelar, aceitar, recusar, expirar; mudar papéis, remover e sair.
 - [ ] 1.5 Exportar dados e excluir com prazo de 7 dias.
@@ -138,3 +138,4 @@ Ordenadas por urgência. "Trava" é a tarefa em que a resposta passa a fazer fal
 | 18 | 6.3 | O PDF precisa de uma biblioteca nova. Pode ser a QuestPDF? | Sim, depois de conferir a licença (gratuita para faturamento baixo). |
 | 19 | 7.1 | No site, a chave que mantém a pessoa logada fica no navegador. Aceitamos esse risco? | Sim na primeira versão, com bloqueio de scripts de fora. A alternativa (cookie protegido) muda o login. |
 | 20 | 7.4 e lançamento | Antes de lançar: falar com o advogado (LGPD, quem consente pelo idoso, prazos, risco de o app ser visto como dispositivo médico) e registrar o desenvolvedor no Google (US$ 25, com documento). | Marcar o advogado já, sem esperar a fase 7: a resposta pode mudar regras. |
+| 21 | 1.2 | Quando outro responsável muda as opções de consentimento, o registro mantém o nome e a qualidade de quem consentiu antes. Deve pedir de novo quem está consentindo? | Sim: mudar IA ou fotos cria um consentimento novo em nome de quem mudou. |

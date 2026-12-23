@@ -5,10 +5,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Zelar.Api.Common;
 
 /// <summary>Erro de regra de negócio; a mensagem é mostrada ao usuário.</summary>
-public class ApiError(int status, string code, string message) : Exception(message)
+public class ApiError(int status, string code, string message, object? current = null) : Exception(message)
 {
     public int Status { get; } = status;
     public string Code { get; } = code;
+
+    /// <summary>Estado atual, devolvido a quem editou uma versão antiga.</summary>
+    public object? Current { get; } = current;
 }
 
 public static class ApiErrors
@@ -24,11 +27,17 @@ public static class ApiErrors
 
             problem.Extensions["code"] = code;
             problem.Detail = message;
+            if (error?.Current is { } current)
+            {
+                problem.Extensions["current"] = current;
+            }
+
             // A validação nomeia o campo como no C#; a API fala camelCase.
             if (problem is HttpValidationProblemDetails validation)
             {
                 validation.Errors = validation.Errors.ToDictionary(
-                    field => JsonNamingPolicy.CamelCase.ConvertName(field.Key), field => field.Value);
+                    field => string.Join('.', field.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
+                    field => field.Value);
             }
         });
 

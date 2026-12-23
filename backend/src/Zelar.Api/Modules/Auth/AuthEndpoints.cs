@@ -163,7 +163,7 @@ public static class AuthEndpoints
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var userId = UserId(principal);
+        var userId = principal.UserId();
         await LockUserAsync(database, userId, cancellationToken);
         var hash = Sessions.Hash(request.RefreshToken);
         var token = await database.RefreshTokens.SingleOrDefaultAsync(
@@ -261,12 +261,9 @@ public static class AuthEndpoints
     private static async Task<UserResponse> MeAsync(
         ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken)
     {
-        var user = await database.Users.FindAsync([UserId(principal)], cancellationToken) ?? throw InvalidSession();
+        var user = await database.Users.FindAsync([principal.UserId()], cancellationToken) ?? throw InvalidSession();
         return UserResponse.From(user);
     }
-
-    private static Guid UserId(ClaimsPrincipal principal) =>
-        Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private static async Task<User> LockUserAsync(
         ZelarDbContext database, Guid userId, CancellationToken cancellationToken) =>

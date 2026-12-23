@@ -1,0 +1,19 @@
+namespace Zelar.Api.Modules.Team;
+
+public enum Role
+{
+    Responsible,
+    Caregiver,
+    Family,
+}
+
+public class Membership
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required Guid UserId { get; init; }
+    public required Guid PatientId { get; init; }
+    public required Role[] Roles { get; set; }
+    public required string Relation { get; set; }
+    public required DateTimeOffset JoinedAt { get; init; }
+    public DateTimeOffset? RemovedAt { get; set; }
+}

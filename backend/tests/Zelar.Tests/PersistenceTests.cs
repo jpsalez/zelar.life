@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Patients;
 
 namespace Zelar.Tests;
 
@@ -29,11 +30,22 @@ public class PersistenceTests(ApiFactory factory)
         var database = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         await database.Database.ExecuteSqlRawAsync(
             """CREATE TABLE "Notes" ("Id" uuid PRIMARY KEY, "Text" text NOT NULL)""", cancellationToken);
+        var patient = new Patient
+        {
+            FullName = "Ana",
+            Nickname = "Ana",
+            BirthDate = new(1940, 1, 1),
+            Street = "Rua A",
+            Complement = "",
+            City = "São Paulo",
+            CreatedAt = Now,
+            CreatedByUserId = Guid.CreateVersion7(),
+        };
         var note = new Note { Text = "original" };
-        database.Add(note);
+        database.AddRange(patient, note);
         await database.SaveChangesAsync(cancellationToken);
         using var client = api.CreateClient();
-        var path = $"/notes/{note.Id}?version={note.Version}";
+        var path = $"/notes/{note.Id}?patientId={patient.Id}&version={note.Version}";
 
         var first = await client.PostAsync($"{path}&text=first", null, cancellationToken);
         var second = await client.PostAsync($"{path}&text=second", null, cancellationToken);
@@ -56,7 +68,7 @@ public class PersistenceTests(ApiFactory factory)
             next(app);
             app.UseRouting();
             app.UseEndpoints(endpoints => endpoints.MapPost("/notes/{id}", async (
-                Guid id, uint version, string text, TestDbContext database, TimeProvider clock,
+                Guid id, Guid patientId, uint version, string text, TestDbContext database, TimeProvider clock,
                 CancellationToken cancellationToken) =>
             {
                 var note = await database.Notes.SingleAsync(note => note.Id == id, cancellationToken);
@@ -64,7 +76,7 @@ public class PersistenceTests(ApiFactory factory)
                 note.Text = text;
                 database.Add(new AuditEntry
                 {
-                    PatientId = Guid.CreateVersion7(),
+                    PatientId = patientId,
                     Via = AuditVia.System,
                     Action = "update",
                     EntityType = nameof(Note),
