@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zelar.Api.Data;
+using Zelar.Api.Jobs;
 using Zelar.Tests;
 
 [assembly: AssemblyFixture(typeof(ApiFactory))]
@@ -42,5 +44,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Zelar", _connectionString);
         // Sem comandos do EF nem requisições no resultado dos testes.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        // Os testes rodam os trabalhos agendados à mão, com o relógio falso, sem rodada em paralelo.
+        builder.ConfigureTestServices(services => services.Remove(
+            services.Single(service => service.ImplementationType == typeof(ScheduledJobs))));
     }
 }

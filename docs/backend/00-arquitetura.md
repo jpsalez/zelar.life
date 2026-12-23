@@ -101,7 +101,7 @@ Quem só é cuidador não vê a escala completa: usa `/me/agenda`, sem nomes de 
 
 **Transações.** Uma por operação. Nunca chamar serviço externo (modelo, e-mail, push) com transação aberta: grava-se o pedido e o serviço em segundo plano envia.
 
-**Tarefas agendadas.** Um laço a cada 30 s roda os trabalhos; cada um é idempotente por uma chave única (`DedupKey`), para poder rodar duas vezes sem repetir aviso. Única exceção à regra de nada em memória: na emergência, um sinal em processo, disparado depois do commit, antecipa a rodada de envio. O banco segue como fonte e o laço como garantia.
+**Tarefas agendadas.** Um laço a cada 30 s roda os trabalhos; cada um pode rodar duas vezes sem repetir efeito: os avisos, por uma chave única (`DedupKey`); o expurgo, porque apagar já é idempotente. Única exceção à regra de nada em memória: na emergência, um sinal em processo, disparado depois do commit, antecipa a rodada de envio. O banco segue como fonte e o laço como garantia.
 
 **Corpo mínimo.** Quem precisar de uma classe antes da tarefa dona (`Notifier`, da 4.1; `ShiftRules.IsOnShift`, da 3.1) cria a assinatura com o menor corpo possível (sem efeito; `false`), e a tarefa dona completa.
 
@@ -166,5 +166,5 @@ Construir: solução, API, projeto de testes, `docker-compose` do banco e migra�
 **Pronto quando:** um teste sobe a API e responde.
 
 ### 0.3 Base comum
-Construir: erros padronizados (seção 3), `TimeProvider`, fuso do paciente, versão de linha e `AuditEntry`. O laço de `Jobs/` nasce com o primeiro trabalho agendado (3.1 ou 4.2); o identificador criado no aparelho, com o registro (2.3); o 409 `conflict` passa a devolver o estado atual no módulo dono de cada entidade.
+Construir: erros padronizados (seção 3), `TimeProvider`, fuso do paciente, versão de linha e `AuditEntry`. O laço de `Jobs/` nasce com o primeiro trabalho agendado (nasceu na 1.5, com o expurgo de pacientes); o identificador criado no aparelho, com o registro (2.3); o 409 `conflict` passa a devolver o estado atual no módulo dono de cada entidade.
 **Pronto quando:** há teste do formato de erro, do relógio falso, do conflito de versão e da auditoria gravada na mesma transação.

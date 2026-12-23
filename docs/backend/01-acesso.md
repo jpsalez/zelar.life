@@ -87,7 +87,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 |---|---|---|---|---|
 | GET `{p}/export` | resp. | | arquivo JSON | |
 | POST `{p}/deletion` | resp. | `{confirmation}` | `{deleteAt}` | `validation` (nome diferente) |
-| DELETE `{p}/deletion` | resp. | | 204 | |
+| DELETE `{p}/deletion` | resp. | | 204 | `deletion_due` (409, prazo vencido) |
 
 ## 4. Regras
 
@@ -124,7 +124,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 - R22 (spec 09 A.6): recusar encerra o convite; o motivo é opcional.
 
 **Exclusão e exportação**
-- R23 (C9.5): pedir exclusão exige o apelido digitado e grava `DeleteAt` = agora + 7 dias; repetir não adia. Desfazer limpa.
+- R23 (C9.5): pedir exclusão exige o apelido digitado e grava `DeleteAt` = agora + 7 dias; repetir não adia. Desfazer limpa; passado o prazo não se desfaz (`deletion_due`), mesmo que o expurgo ainda não tenha rodado. Auditoria: `export`, `request_deletion` e `cancel_deletion`.
 - R24 (C9.5): o laço de `Jobs` apaga, passado `DeleteAt`, todos os dados do paciente (inclusive auditoria, convites, vínculos e arquivos). Contas de usuário ficam. Idempotente.
 - R25 (C9.4): a auditoria vive enquanto o paciente existir.
 
@@ -176,7 +176,7 @@ Construir: `Invitation`, endpoints 3.3 (inclusive recusar), envio por `IEmailSen
 Testes: `C1_4_Uso_unico`, `C1_4_Vence_em_7_dias`, `C1_4_Outra_conta_aceita`, aceite simultâneo, reenviar e cancelar, recusar encerra o convite (R22), `C1_2_Ultimo_responsavel` nos três caminhos e em concorrência, `C1_7_Removido_nao_le`.
 
 ### 1.5 Exportar e excluir
-Construir: endpoints 3.4 e o trabalho de expurgo. O JSON leva ficha, consentimentos, membros e convites (sem códigos). Cada módulo posterior acrescenta a sua parte à exportação e ao expurgo, com teste.
+Construir: endpoints 3.4 e o trabalho de expurgo. O JSON leva ficha, consentimentos, membros, convites (sem códigos) e auditoria; de quem saiu do cuidado, sem contato. Cada módulo posterior acrescenta a sua parte à exportação e ao expurgo, com teste.
 **Pronto quando:** com o relógio 7 dias à frente, nenhuma linha com aquele `PatientId` resta; antes disso, desfazer mantém tudo.
 Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o trabalho duas vezes, outro paciente intacto, cuidador não exporta nem exclui.
 

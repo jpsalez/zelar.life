@@ -391,6 +391,12 @@ public sealed partial class PatientTests : IDisposable
         },
         new(HttpMethod.Post, Route(patientId, "consent/revoke")),
         new(HttpMethod.Get, Route(patientId, "audit")),
+        new(HttpMethod.Get, Route(patientId, "export")),
+        new(HttpMethod.Post, Route(patientId, "deletion"))
+        {
+            Content = JsonContent.Create(new { confirmation = "Dona Maria" }),
+        },
+        new(HttpMethod.Delete, Route(patientId, "deletion")),
         new(HttpMethod.Get, Route(patientId, "invitations")),
         new(HttpMethod.Post, Route(patientId, "invitations")) { Content = JsonContent.Create(NewInvitation()) },
         new(HttpMethod.Post, Route(patientId, $"invitations/{Guid.NewGuid()}/resend")),

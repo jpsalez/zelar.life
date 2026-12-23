@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Team;
@@ -26,6 +27,7 @@ builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).Add
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
+builder.Services.AddHostedService<ScheduledJobs>();
 
 var app = builder.Build();
 app.UseApiErrors();
@@ -42,6 +44,7 @@ app.MapGet("/health", async (ZelarDbContext database, CancellationToken cancella
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuth();
 api.MapPatients();
+api.MapPatientData();
 api.MapConsents();
 api.MapTeam();
 api.MapInvitations();

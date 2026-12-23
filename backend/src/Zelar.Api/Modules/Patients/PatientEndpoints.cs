@@ -27,7 +27,9 @@ public static class PatientEndpoints
         ZelarDbContext database, Guid patientId, CancellationToken cancellationToken) =>
         (await database.Patients
             .FromSql($"""SELECT *, xmin FROM "Patients" WHERE "Id" = {patientId} FOR NO KEY UPDATE""")
-            .ToListAsync(cancellationToken)).Single();
+            .ToListAsync(cancellationToken)).SingleOrDefault()
+        // Apagado enquanto se esperava a trava.
+        ?? throw ApiError.NotFound();
 
     private static async Task<PatientListItem[]> ListAsync(
         ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken)
@@ -181,22 +183,32 @@ public static class PatientEndpoints
                 ValueTuple.Create(entry.At, entry.Id), ValueTuple.Create(last.At, last.Id)));
         }
 
-        var rows = await (
+        var items = await ReadAuditAsync(database, entries, AuditPageSize + 1, cancellationToken);
+        return items.Length > AuditPageSize
+            ? new(items[..AuditPageSize], items[AuditPageSize - 1].Id)
+            : new(items, null);
+    }
+
+    /// <summary>Do mais novo para o mais antigo; sem limite, todos.</summary>
+    public static async Task<AuditItem[]> ReadAuditAsync(
+        ZelarDbContext database, IQueryable<AuditEntry> entries, int? limit, CancellationToken cancellationToken)
+    {
+        var query =
             from entry in entries
             join user in database.Users on entry.ActorUserId equals (Guid?)user.Id into actors
             from actor in actors.DefaultIfEmpty()
             orderby entry.At descending, entry.Id descending
-            select new { entry, actor!.Name }).Take(AuditPageSize + 1).ToListAsync(cancellationToken);
-        AuditItem[] items = [.. rows.Take(AuditPageSize).Select(row => new AuditItem(
+            select new { entry, actor!.Name };
+        var rows = await (limit is { } count ? query.Take(count) : query).ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new AuditItem(
             row.entry.Id, row.entry.ActorUserId, row.Name, row.entry.Via, row.entry.Action, row.entry.EntityType,
             row.entry.EntityId, Parse(row.entry.Before), Parse(row.entry.After), row.entry.At))];
-        return new(items, rows.Count > AuditPageSize ? items[^1].Id : null);
     }
 
     private static JsonElement? Parse(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<JsonElement>(json);
 
-    private static Task<List<CoverageWindow>> CoverageAsync(
+    public static Task<List<CoverageWindow>> CoverageAsync(
         ZelarDbContext database, Guid patientId, CancellationToken cancellationToken) =>
         database.CoverageWindows
             .Where(window => window.PatientId == patientId)

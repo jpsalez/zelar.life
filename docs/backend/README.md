@@ -1,6 +1,6 @@
 # Back-end do Zelar: como executar
 
-Ponto de partida de quem vai construir. Status: **em construção; fase 1.** A pergunta 1 foi respondida: sim.
+Ponto de partida de quem vai construir. Status: **em construção; fase 1 concluída.** A pergunta 1 foi respondida: sim.
 
 ## Ler nesta ordem
 
@@ -41,7 +41,7 @@ Detalhe: `01-acesso.md`
 - [x] 1.2 Pacientes, ficha, cobertura e consentimento, com `Membership` e `PatientAccess` mínimos.
 - [x] 1.3 Papéis e autorização por paciente, num ponto só. **Pronto:** testes de quem pode e quem não pode em cada papel.
 - [x] 1.4 Convites: criar, reenviar, cancelar, aceitar, recusar, expirar; mudar papéis, remover e sair.
-- [ ] 1.5 Exportar dados e excluir com prazo de 7 dias.
+- [x] 1.5 Exportar dados e excluir com prazo de 7 dias.
 
 ### Fase 2: plano e registros (contrato 2 e 3)
 Detalhe: `02-plano.md` (2.1) e `03-registros.md` (2.2 a 2.5)

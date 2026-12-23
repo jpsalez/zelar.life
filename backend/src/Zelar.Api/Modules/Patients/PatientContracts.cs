@@ -177,3 +177,34 @@ public record AuditItem(
     JsonElement? Before, JsonElement? After, DateTimeOffset At);
 
 public record AuditPage(AuditItem[] Items, Guid? NextCursor);
+
+public record DeletionRequest(string Confirmation);
+
+public record DeletionResponse(DateTimeOffset DeleteAt);
+
+/// <summary>Cada módulo acrescenta a sua seção. Nada de códigos de convite, senhas ou hashes.</summary>
+public record PatientExport(
+    DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
+    ExportedInvitation[] Invitations, AuditItem[] Audit);
+
+public record ExportedConsent(
+    GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,
+    bool AiProcessing, bool Photos, DateTimeOffset? RevokedAt, DateTimeOffset? SupersededAt)
+{
+    public static ExportedConsent From(Consent consent) => new(
+        consent.GivenAs, consent.GivenByName, consent.OnBehalfOf, consent.GivenAt, consent.Version,
+        consent.HealthData, consent.AiProcessing, consent.Photos, consent.RevokedAt, consent.SupersededAt);
+}
+
+public record ExportedMember(
+    string Name, string Relation, string? Phone, Role[] Roles, DateTimeOffset JoinedAt, DateTimeOffset? RemovedAt);
+
+public record ExportedInvitation(
+    string Name, string Relation, Role[] Roles, string? Contact, DateTimeOffset SentAt, DateTimeOffset ExpiresAt,
+    DateTimeOffset? AcceptedAt, DateTimeOffset? CanceledAt, DateTimeOffset? DeclinedAt, string? DeclineNote)
+{
+    public static ExportedInvitation From(Invitation invitation, bool hideContact) => new(
+        invitation.Name, invitation.Relation, invitation.Roles, hideContact ? null : invitation.Contact, invitation.SentAt,
+        invitation.ExpiresAt, invitation.AcceptedAt, invitation.CanceledAt, invitation.DeclinedAt,
+        invitation.DeclineNote);
+}
