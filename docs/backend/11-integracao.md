@@ -205,3 +205,11 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 8. **Cartões do assistente** (`getAssistantCards`, spec 11) não têm endpoint em módulo nenhum. **Recomendo** montar no front com as tarefas do dia e o estado dos sons; o cartão de convite fica de fora (só vale o link).
 9. **Fotos, telas de coberturas (`PUT P/coverage`) e exportação de turnos** não têm função no front. Coberturas vão pela ficha (`Profile.coverage`, 01); sem janelas, vale o dia todo.
 10. **iPhone** abre no Safari sem push nem offline (11.4): o alarme de emergência só toca com a página aberta. Dizer isso na tela.
+
+## Antes de publicar (achados da revisão da 1.1, para a 7.3)
+
+- Enviar e-mail pelo serviço em segundo plano: hoje o envio é dentro do pedido e, com fornecedor real, revelaria se a conta existe.
+- Exigir `App:WebUrl` na partida; fora de Development os links sairiam relativos.
+- Guardar as chaves do Data Protection; sem isso, cada publicação invalida acessos e links de confirmação.
+- Limitar pedidos por IP (cadastro, login e nova senha).
+- O front faz uma renovação de acesso por vez; duas juntas encerram a sessão.

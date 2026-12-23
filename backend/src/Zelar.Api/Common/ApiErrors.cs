@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,12 @@ public static class ApiErrors
 
             problem.Extensions["code"] = code;
             problem.Detail = message;
+            // A validação nomeia o campo como no C#; a API fala camelCase.
+            if (problem is HttpValidationProblemDetails validation)
+            {
+                validation.Errors = validation.Errors.ToDictionary(
+                    field => JsonNamingPolicy.CamelCase.ConvertName(field.Key), field => field.Value);
+            }
         });
 
     public static void UseApiErrors(this WebApplication app)

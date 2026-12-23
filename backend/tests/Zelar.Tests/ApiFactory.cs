@@ -37,6 +37,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync();
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Zelar", _connectionString);
+        // Sem comandos do EF nem requisições no resultado dos testes.
+        builder.UseSetting("Logging:LogLevel:Default", "Warning");
+    }
 }

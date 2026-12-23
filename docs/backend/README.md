@@ -1,6 +1,6 @@
 # Back-end do Zelar: como executar
 
-Ponto de partida de quem vai construir. Status: **em construção; fase 0 concluída.** A pergunta 1 foi respondida: sim.
+Ponto de partida de quem vai construir. Status: **em construção; fase 1.** A pergunta 1 foi respondida: sim.
 
 ## Ler nesta ordem
 
@@ -37,7 +37,7 @@ Detalhe: `00-arquitetura.md`
 ### Fase 1: pessoas e acesso (contrato 1)
 Detalhe: `01-acesso.md`
 
-- [ ] 1.1 Cadastro, login, renovação e sair.
+- [x] 1.1 Cadastro, login, renovação e sair.
 - [ ] 1.2 Pacientes, ficha, cobertura e consentimento, com `Membership` e `PatientAccess` mínimos.
 - [ ] 1.3 Papéis e autorização por paciente, num ponto só. **Pronto:** testes de quem pode e quem não pode em cada papel.
 - [ ] 1.4 Convites: criar, reenviar, cancelar, aceitar, recusar, expirar; mudar papéis, remover e sair.

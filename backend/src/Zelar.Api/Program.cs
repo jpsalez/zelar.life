@@ -1,19 +1,39 @@
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ZelarDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar")));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApiErrors();
+builder.Services.AddValidation();
+// Campo ausente ou nulo num registro vira 400, não falha do servidor.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.RespectNullableAnnotations = true;
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+});
+builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+builder.Services.AddAuthorization();
+builder.Services.AddScoped<Sessions>();
+builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 
 var app = builder.Build();
 app.UseApiErrors();
+// Explícitos para virem depois do tratamento de erros, que dá corpo ao 401.
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health", async (ZelarDbContext database, CancellationToken cancellationToken) =>
     await database.Database.CanConnectAsync(cancellationToken)
         ? Results.Ok()
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+
+// Toda rota da API exige conta, salvo as marcadas como anônimas.
+var api = app.MapGroup("/api/v1").RequireAuthorization();
+api.MapAuth();
 
 app.Run();
