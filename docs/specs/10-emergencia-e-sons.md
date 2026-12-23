@@ -1,96 +1,145 @@
 # 10 — Emergência e sons
 
-- **Rota:** nenhuma; vive no `AppLayout` e vale para todas as telas · **Arquivos:** `frontend/src/pages/app/emergency/`, `frontend/src/sounds/`
-- **Quem usa:** quem ouve e responde: todos os Familiares do paciente e quem está em turno. O botão "Emergência" é do Cuidador em turno.
-- **Planejamento:** seção 6 (estado Emergência), 6.2 ("Sons" e "Tipos"), 6.11 (endereço) de `docs/planejamento-telas.md`
-- **Depende de:** spec 00; spec 01 (estado do turno no contexto, `Sheet`); spec 09 (`getPatientProfile`, `formatAddress`)
+> Revista em 23/12/2026 pelo `../contrato-de-regras.md`, que prevalece no que divergir. Layout ainda sem desenho no Penpot; segue `00-fundacao.md` e a paleta do `CLAUDE.md`.
+
+- **Rota:** nenhuma; vive no `AppLayout` · **Arquivos:** `frontend/src/pages/app/emergency/`, `frontend/src/sounds/`
+- **Quem usa:** qualquer membro dispara; ouvem e respondem os familiares, quem está em turno e os responsáveis
+- **Planejamento:** seção 6 (estado Emergência), 6.2 e 6.11 de `docs/planejamento-telas.md`
+- **Depende de:** specs 00, 01 (`Sheet`, sinais vitais), 03 (remédios e contatos), 09 (endereço e alergias), `15-offline-e-android`
 
 ## Intenção
 
-Quando alguém passa mal, a pessoa certa vê e age em segundos: **Ligar 192**, dizer onde fica, avisar que está indo. Nada aqui compete com a tarefa: é a única tela cheia vermelha do app (vermelho só aqui).
+Quando alguém passa mal, a pessoa certa vê e age em segundos: **Ligar 192**, informar o endereço, avisar que viu. É a única tela vermelha do app. É regra fixa no código, sem IA.
+
+## O que dispara
+
+1. O botão "Emergência", sempre visível.
+2. Sinal vital em faixa crítica (spec 01).
+3. Termos graves no Assistente (queda, caí, falta de ar, dor no peito, desmaio).
+
+A IA pode sugerir o disparo, nunca impedir.
 
 ## Layout
 
 ### Celular (base)
-- **Tela cheia vermelha** (`<dialog>` modal, `100dvh`, fundo `--emergency`, texto branco 20px ou mais): título "Dona Maria está passando mal", linha do motivo ("Queda registrada às 14:10"), bloco **Endereço para informar ao 192** (`R. das Flores, 120, Ap 32 · São Paulo`, 24px, com "Copiar"), e embaixo, empilhados, três botões de 64px: **Ligar 192** (branco cheio, `tel:192`), **Estou indo**, **Estou vendo**. Respeitar `safe-area`.
-- **Faixa de emergência** (depois de "Estou vendo", ou emergência com tela já vista): fixa no topo acima do topo do app, 56px, vermelha: texto "Dona Maria está passando mal" e dois botões **Ligar 192** e **Estou indo**; toque no texto reabre a tela cheia. Empurra o conteúdo (não cobre). Quando alguém já está indo: "Carla está indo · 14:12" no lugar de **Estou indo**.
-- **Botão "Emergência"** (Cuidador em turno): no topo do app, ao lado de "Encerrar turno", contornado em vermelho, ícone `Siren` e texto "Emergência", 44px; sempre visível em qualquer tela.
-- **Aviso de sons desligados:** barra fixa abaixo da faixa, `--mist`, "Os sons estão desligados. Você pode não ouvir os alertas. [Ativar]".
+- **Tela cheia vermelha** (`<dialog>`, `100dvh`, texto branco de 20px ou mais): "Dona Maria está passando mal", motivo e hora, **Endereço para informar ao 192** (24px, "Copiar"), botões de 64px: **Ligar 192**, **Estou indo**, **Estou vendo**; link **Ficha de emergência**. Frase fixa: "O app não aciona socorro sozinho. Ligue 192."
+- **Faixa** (depois de respondida): no topo, 56px, empurra o conteúdo: texto, **Ligar 192** e **Estou indo** (ou "Carla está indo · 14:12"); para quem atendeu e para o responsável, **Resolvida** e **Foi engano** (o responsável os tem também na tela cheia, mesmo sem ninguém ter atendido). Tocar no texto reabre a tela.
+- **Botão "Emergência":** no topo, contorno vermelho, ícone e texto, 44px, em todas as telas.
+- **Aviso de sons:** barra "Os sons não estão ativados. Você pode não ouvir os alertas. [Ativar]".
+- **Ficha de emergência:** endereço, alergias, remédios, contatos (com "Ligar") e **Ligar 192**.
 
 ### Tablet (600px ou mais)
-Tela cheia com conteúdo centralizado de 36rem; botões lado a lado em duas linhas: **Ligar 192** na largura toda, abaixo **Estou indo** e **Estou vendo**.
+Conteúdo centralizado de 36rem; **Ligar 192** na largura toda, os outros dois lado a lado.
 
-### Computador (960px ou mais)
-Tela cheia em duas colunas dentro de 64rem: à esquerda o motivo, a hora e o endereço grande (40px) com "Copiar"; à direita os botões empilhados e, abaixo, "Quem está respondendo" (lista: "Carla está indo · 14:12", "Ana viu · 14:11"). A faixa tem 48px e fica sobre a área de conteúdo, ao lado do menu lateral, que continua visível. "Emergência" fica ao lado do botão de turno.
+### Computador (1000px ou mais)
+Duas colunas em até 64rem: motivo, hora e endereço (40px) à esquerda; botões e "Quem está respondendo" à direita. Faixa sobre o conteúdo, com o menu visível.
 
 ## Peças
 
-| Peça | Reutiliza ou cria | Arquivo |
-|---|---|---|
-| Tela cheia | cria | `EmergencyScreen.tsx` |
-| Faixa fixa | cria | `EmergencyBanner.tsx` |
-| Botão "Emergência" e confirmação | cria, usa `Sheet` | `EmergencyButton.tsx` |
-| Aviso de sons desligados | cria | `SoundsNotice.tsx` |
-| Cartão "Ativar sons e notificações" | cria (o Assistente o exibe, spec 11) | `SoundsCard.tsx` |
-| Estado e escuta da emergência | cria; entra no contexto do `AppLayout` | `useEmergency.ts` |
-| Sons gerados por Web Audio, vibração | cria | `sounds/sounds.ts` |
+| Peça | Arquivo |
+|---|---|
+| `EmergencyScreen`, `EmergencyBanner`, `EmergencyButton` (usa `Sheet`), `EmergencySheet` (ficha) | `emergency/` |
+| `SoundsNotice`, `SoundsCard` (o Assistente exibe, spec 11), `useEmergency.ts` | `emergency/` |
+| Sons por Web Audio e vibração | `sounds/sounds.ts` |
 
 ## Dados
 
-`frontend/src/api/emergency.ts` (em memória):
+`frontend/src/api/emergency.ts`:
 
 ```ts
 export type EmergencyResponder = { name: string; action: 'seen' | 'coming'; at: string }
 export type Emergency = {
-  id: string; patientId: string; reason: string; startedAt: string
-  responders: EmergencyResponder[]; resolved: boolean
+  id: string // gerado no aparelho
+  patientId: string; reason: string
+  source: 'button' | 'vitals' | 'assistant'
+  triggeredBy: string
+  startedAt: string; receivedAt?: string
+  responders: EmergencyResponder[]
+  escalatedAt?: string // ligação ou SMS após 2 min
+  closed?: { outcome: 'resolved' | 'mistake'; by: string; at: string }
 }
-export function getActiveEmergency(patientId: string): Promise<Emergency | null>
-export function triggerEmergency(patientId: string, reason: string): Promise<Emergency>
-export function respondToEmergency(id: string, action: 'seen' | 'coming'): Promise<Emergency>
-export function resolveEmergency(id: string): Promise<void>
-export function isEmergencyText(text: string): boolean // regra fixa: queda, caí, falta de ar, dor no peito, desmaio
+export type EmergencySheetData = { address: string; allergies: string[]; medications: string[]; contacts: Contact[] }
+getActiveEmergency(patientId: string): Promise<Emergency | null>
+triggerEmergency(patientId: string, draft: Pick<Emergency, 'id' | 'reason' | 'source' | 'startedAt'>): Promise<Emergency>
+respondToEmergency(id: string, action: 'seen' | 'coming'): Promise<Emergency>
+closeEmergency(id: string, outcome: 'resolved' | 'mistake'): Promise<Emergency>
+getEmergencySheet(patientId: string): Promise<EmergencySheetData>
+isEmergencyText(text: string): boolean
 ```
 
-Sons em `sounds.ts`, sem arquivo de áudio: `playEmergency()` (tom forte alternado, repete a cada 2 s, `navigator.vibrate([600, 200, 600])`), `playAttention()` (dois toques curtos), `playInfo()` (um toque suave), `stopEmergency()`. Preferência em `localStorage` (`zelar.sounds`: `on` ou `off`) e `getSoundsStatus(): 'on' | 'off' | 'blocked'` (inclui `Notification.permission`). `useEmergency` consulta `getActiveEmergency` a cada 5 s (simula a escuta) e dispara `playEmergency` até a pessoa tocar **Estou vendo** ou **Estou indo**. Quem dispara é a regra de `isEmergencyText` dentro de `sendMessage` (spec 11), o botão "Emergência" e, para teste, o simulado do exemplo (Seu José, "Queda registrada às 14:10").
+`sounds.ts`, sem arquivo de áudio: `playEmergency()` (tom alternado a cada 2 s e vibração), `playAttention()`, `playInfo()`, `stopEmergency()`, `getSoundsStatus(): 'on' | 'not_enabled' | 'blocked'`. No simulado, `useEmergency` consulta a cada 5 s. Exemplo: Seu José, "Queda registrada às 14:10".
 
 ## Interações
 
-- **Estou vendo:** registra `seen`, para o som neste aparelho, fecha a tela cheia e deixa a faixa. **Estou indo:** registra `coming`, para o som, fecha a tela e mostra a faixa com "Você está indo". Quando outra pessoa responde `coming`, o som para para todos e a faixa mostra o nome e a hora.
-- **Ligar 192:** `tel:192`. **Copiar** o endereço: "Endereço copiado" por 3 s.
-- **Botão "Emergência":** abre `Sheet` "Chamar emergência?" com "Todos os familiares e quem está em turno serão avisados com som alto." e **Sim, é emergência** (vermelho) e **Voltar**. Ao confirmar abre a tela cheia, motivo "Emergência chamada por Carla".
-- **Cartão "Ativar sons e notificações":** três linhas (Passando mal, Atenção, Informativo), cada uma com **Ouvir** (toca o som por até 2 s, e Passando mal com a frase "Este é o som de emergência"); botão **Ativar e testar** pede `Notification.requestPermission()`, grava `on` e libera o áudio. Depois mostra "Sons ativados" e some do chat.
-- Teclado: ao abrir, o foco vai para **Ligar 192**; Esc não fecha a tela cheia (só "Estou vendo" ou "Estou indo"); a faixa é um grupo `role="alert"`.
-- O som personalizado só toca com o app aberto; sem som ativado, a tela cheia aparece em silêncio e a barra de sons desligados fica visível.
+- **Estou vendo:** para o som de todos e deixa a faixa. **Estou indo:** também conta como visto e mostra o nome e a hora para os demais.
+- **Resolvida** e **Foi engano:** para quem atendeu e para o responsável, que pode usá-los mesmo sem ninguém ter atendido; encerra para todos.
+- **Ligar 192:** `tel:192`. **Copiar:** "Endereço copiado" por 3 s.
+- **Botão:** `Sheet` "Chamar emergência?" ("Os familiares, quem está em turno e os responsáveis serão avisados com som alto.") com **Sim, é emergência** e **Voltar**.
+- **Cartão "Ativar sons e notificações":** Passando mal, Atenção e Informativo, cada um com **Ouvir**; **Ativar e testar** pede a permissão e libera o áudio. Não há opção de desligar o som de emergência.
+- Teclado: foco inicial em **Ligar 192**; Esc não fecha a tela cheia; a faixa é `role="alert"`.
+
+## Regras para o back-end
+
+**Permissões** (conferidas no servidor)
+
+| Ação | Quem |
+|---|---|
+| Disparar e ver a ficha | qualquer membro do paciente |
+| Receber o alarme | familiares, quem está em turno e os responsáveis |
+| "Estou vendo" / "Estou indo" | quem recebe |
+| "Resolvida" / "Foi engano" | quem atendeu; o responsável, mesmo sem ninguém ter atendido |
+
+**Estados e validações**
+- Ativa (tocando) → atendida → encerrada (`resolved` ou `mistake`). O responsável pode encerrar direto da ativa.
+- O som repete até alguém tocar "Estou vendo"; não se silencia, e o item não sai por "Marcar tudo como lido".
+- Sem resposta em 2 min: ligação automática ou SMS para os responsáveis.
+- Tudo fica registrado: disparo, origem, respostas, escalonamento e encerramento.
+- Push com o app fechado.
+
+**Casos offline**
+- Os três disparos por regra local: botão e sinal crítico (o Assistente não funciona sem internet). A emergência toca no aparelho e oferece **Ligar** ou **Mandar SMS já escrito** aos contatos, que a pessoa confirma.
+- Atender e encerrar valem no aparelho e sobem pela fila de envio.
+- A tela diz: "Sem internet. A família só recebe o aviso do app quando a conexão voltar."
+- É a primeira da fila de envio, com a hora do fato: "Emergência às 14:10, enviada às 14:35". Se já foi encerrada no aparelho, chega como informação, sem alarme.
+- Ficha de emergência e ligações funcionam com os dados baixados.
+- A contagem de 2 min é do servidor e começa quando ele recebe.
+- Site no iPhone: sem promessa de offline nem de alarme.
 
 ## Estados
 
-- Sem emergência: nada aparece, só o botão "Emergência" (Cuidador em turno).
-- Ativa e não vista: tela cheia, som repetindo. Vista ou indo: faixa. Resolvida: some, e a faixa por 5 s mostra "Emergência encerrada" (só para quem a viu).
-- Notificações bloqueadas no navegador: no cartão, "As notificações estão bloqueadas. Libere nas configurações do navegador; os sons com o app aberto funcionam." Sons ativados mas áudio travado: o aviso de sons desligados reaparece.
-- Endereço não cadastrado: "Endereço não cadastrado. Peça ao familiar responsável." (a spec 09 o torna obrigatório).
-- Erro ao chamar: "Não deu para avisar a família. Ligue 192 agora." com **Ligar 192** e **Tentar de novo**.
-- Falta o Cuidador fora de turno: não vê "Emergência"; no Assistente, sintomas graves abrem a mesma tela.
+- Sem emergência: só o botão.
+- Ativa e não vista: tela cheia com som. Atendida: faixa. Encerrada: "Emergência encerrada" ou "Foi engano" por 5 s.
+- Notificações bloqueadas: "As notificações estão bloqueadas. Libere nas configurações; os sons com o app aberto funcionam." Áudio não liberado: tela cheia em silêncio e barra de sons visível.
+- Endereço ausente: "Endereço não cadastrado. Peça ao responsável."
+- Erro ao avisar (com internet): "Não deu para avisar a família. Ligue 192 agora." [Ligar 192] [Tentar de novo]
 
 ## Fora desta entrega
 
-- Push com o app fechado e som padrão da notificação; escuta em tempo real entre aparelhos (aqui só a mesma aba, mais o polling simulado); vibração em aparelhos sem suporte.
-- Silenciar por tipo (Caixa de entrada) e o atalho "Resolvida" da emergência fixada lá.
-- Sinal vital em faixa crítica disparando alerta (depende da spec de registros).
-- "Avisar família" (ver pergunta 2).
+Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e SMS automáticos e escuta em tempo real (back-end; aqui simulados); iPhone (versão Apple depois).
 
 ## Pronto quando
 
-- Escrever "Ela caiu" ao Assistente abre a tela cheia vermelha com som repetindo, endereço visível e três botões; **Estou vendo** troca por faixa fixa com **Ligar 192**.
-- Em 320px os botões e o endereço cabem sem rolagem; em 1024px a tela cheia tem duas colunas.
-- A faixa não cobre o conteúdo nem o menu em nenhuma largura; o botão "Emergência" aparece em todas as telas só para quem está em turno.
-- O cartão toca cada um dos três sons e altera o estado do aviso de sons.
+- "Ela caiu" no Assistente e um sinal crítico confirmado abrem a tela cheia com som, endereço e três botões.
+- O botão aparece em todas as telas para os três papéis.
+- "Estou vendo" para o som e deixa a faixa; só quem atendeu e o responsável veem "Resolvida" e "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido.
+- Sem internet, a tela oferece ligar ou o SMS pronto e diz que a família ainda não foi avisada.
+- Em 320px cabe sem rolagem; em 1024px há duas colunas; a faixa não cobre conteúdo nem menu.
 - Nenhum vermelho fora da emergência.
+
+## Decisões (23/12/2026, contrato)
+
+1. Botão sempre visível, para todos (antes, só cuidador em turno).
+2. Disparo por regra fixa: botão, sinal crítico ou termos graves.
+3. "Estou vendo" encerra o som de todos.
+4. Sem resposta em 2 min, ligação ou SMS aos responsáveis.
+5. Quem atendeu encerra com "Resolvida" ou "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido.
+6. Ficha de emergência; o app não aciona socorro sozinho.
+7. "Avisar família" não existe: o disparo já avisa.
 
 ## Perguntas em aberto
 
-1. "Estou vendo" e "Estou indo": quem para o som de todos? O planejamento diz que o som repete até alguém tocar "Estou vendo" e, em outro trecho, que o som para para todos quando alguém assume (indo). Assumi: "Estou vendo" cala o aparelho de quem toca; "Estou indo" cala todos.
-2. O estado do Assistente fala em faixa com [Ligar 192] [Avisar família], e a seção 6.2 em tela cheia com [Ligar 192] [Estou indo]. O que faz "Avisar família"? Omiti.
-3. O botão "Emergência" dispara com um toque ou com confirmação? Coloquei confirmação, para evitar disparo sem querer.
-4. Quem marca a emergência como resolvida, e onde (Caixa de entrada)? Aqui só existe `resolveEmergency`.
-5. Quem não é Cuidador (Familiar, Responsável) também vê "Emergência" se estiver em turno? Assumi sim, pelo "familiar também pode iniciar turno" (6.8).
+1. O botão dispara com um toque ou com confirmação? Mantida a confirmação.
+2. Após 2 min: ligação ou SMS? E se ninguém responder à ligação?
+3. Disparo com outra emergência do mesmo paciente já ativa: junta na mesma?
+4. "Estou indo" (do planejamento) não está no contrato; mantido como resposta que também conta como visto.
+5. Os termos graves são só os cinco listados?

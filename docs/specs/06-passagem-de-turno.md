@@ -1,56 +1,50 @@
 # 06 — Passagem de turno
 
+> Revista em 23/12/2026 pelo `../contrato-de-regras.md`, que prevalece no que divergir. Layout ainda sem desenho no Penpot; segue `00-fundacao.md` e a paleta do `CLAUDE.md`.
+
 - **Rota:** `/passagem-de-turno` · **Arquivos:** `frontend/src/pages/app/handoff/`
-- **Quem usa:** cuidador entrega e recebe; responsável vê todas as passagens e encerra o turno de quem esqueceu; familiar não vê (tabela da seção 3)
+- **Quem usa:** o cuidador recebe e entrega; o responsável vê todas; o familiar não vê
 - **Planejamento:** seção 6.6 de `docs/planejamento-telas.md`
-- **Depende de:** `00-fundacao.md` e `01-tarefas-e-registros.md` (turno no contexto, `PageHeader`, `Sheet`, `StatusMessage`, `UndoToast`). Usa `getTasks` para as pendências.
+- **Depende de:** `00-fundacao.md`, spec 01 (tarefas e peças), spec 03 (mudanças), spec 04 (turno), `15-offline-e-android`
 
 ## Intenção
 
-Nada se perde na troca de cuidador. Quem chega lê o recado, o resumo e as pendências e toca em "Li e assumo o turno"; quem sai confere o resumo, decide as pendências, deixa um recado e toca em "Encerrar turno".
+Nada se perde na troca de cuidador. Quem chega lê recado, resumo, pendências e mudanças no plano e toca em "Li e assumo o turno"; quem sai confere, decide as pendências, deixa um recado e encerra. A passagem nunca bloqueia registro nem emergência.
 
 ## Modos da página
 
 | Quem e quando | Modo | Ação principal |
 |---|---|---|
-| Cuidador, turno iniciado e passagem ainda não lida | **Receber** | "Li e assumo o turno" |
-| Cuidador, turno iniciado e passagem lida | **Entregar** | "Encerrar turno" |
+| Cuidador em turno, passagem não lida | **Receber** | "Li e assumo o turno" |
+| Cuidador em turno, passagem lida | **Entregar** | "Encerrar turno" |
 | Cuidador sem turno | **Anteriores** (as suas) | "Iniciar turno" |
-| Responsável | **Anteriores** (todas) | "Encerrar turno de Joana" (só se há turno aberto) |
+| Responsável | **Anteriores** (todas) | "Encerrar turno de Joana" (turno aberto após o fim previsto) |
 
 ## Layout
 
 ### Celular (base)
-Coluna única; título "Seu turno · Carla 18:00–06:00" (receber) ou "Encerrar turno · Joana 06:00–18:00" (entregar).
-**Receber**, nesta ordem: recado do cuidador anterior; "Resumo do turno anterior" (recolhido, abre ao tocar); pendências (n); "Mudou no plano desde o seu último turno"; próximos itens. Rodapé fixo com "Li e assumo o turno" (alvo `--touch`, acima do menu inferior).
-**Entregar**: resumo editável; pendências com escolha; recado com microfone; "Próximo: Carla · 18:00"; rodapé fixo com "Encerrar turno".
-**Anteriores**: lista de passagens (data, "Joana → Carla"), cada uma abre `Sheet` só de leitura.
+Coluna única; título "Seu turno · Carla 18:00–06:00" ou "Encerrar turno · Joana 06:00–18:00".
+**Receber:** recado anterior; mudanças no plano desde o seu último turno (medicação primeiro, com ícone); resumo (recolhido); pendências; próximos itens. Rodapé fixo "Li e assumo o turno".
+**Entregar:** resumo editável; pendências com escolha; recado com microfone; "Próximo: Carla · 18:00"; rodapé fixo "Encerrar turno".
+**Anteriores:** lista (data, "Joana → Carla"), cada uma abre `Sheet` de leitura.
 
 ### Tablet (600px ou mais)
-Coluna de 40rem; rodapé deixa de ser fixo e fica no fim do conteúdo, centralizado; `Sheet` vira diálogo.
+Coluna de 40rem; ação no fim do conteúdo; `Sheet` vira diálogo.
 
-### Computador (960px ou mais)
-- **Receber/Entregar**: duas colunas (`minmax(0,1fr) 22rem`). Esquerda: o conteúdo na ordem acima, em coluna de leitura. Direita, fixa: quem recebe/entrega ("Próximo: Carla · 18:00"), contador "2 pendências", e a ação principal. O rodapé fixo do celular some.
-- **Anteriores**: lista à esquerda (uma passagem por linha) e a passagem selecionada inteira à direita, sem `Sheet`.
+### Computador (1000px ou mais)
+Receber e Entregar: conteúdo no centro (até 44rem) e, no painel da direita, quem recebe ou entrega, contador de pendências e a ação principal. Anteriores: lista à esquerda e a passagem selecionada à direita.
 
 ## Peças
 
-| Peça | Situação | Arquivo |
-|---|---|---|
-| `PageHeader`, `Sheet`, `StatusMessage`, `UndoToast`, `ChoiceGroup` | reutiliza | `components/` |
-| `Handoff` (página: escolhe o modo) | cria | `handoff/Handoff.tsx` |
-| `ReceiveHandoff`, `DeliverHandoff`, `HandoffHistory` | cria | `handoff/` |
-| `ShiftSummary` (resumo da IA; leitura e edição) | cria | `handoff/ShiftSummary.tsx` |
-| `PendingList` e `PendingChoice` (Passar para o próximo / Não será feito + motivo) | cria | `handoff/PendingList.tsx` |
-| `HandoffNote` (recado com microfone, reaproveita a Web Speech do `Composer`) | cria | `handoff/HandoffNote.tsx` |
-| `ReadHandoffBanner` ("Leia a passagem. [Abrir]"), no topo do `<main>` do `AppLayout` | cria | `pages/app/ReadHandoffBanner.tsx` |
-| `ShiftControl` e estado do turno | **altera** (spec 01 o sobe ao contexto) | `ShiftControl.tsx`, `AppLayout.tsx` |
+| Peça | Arquivo |
+|---|---|
+| `PageHeader`, `Sheet`, `StatusMessage`, `ChoiceGroup` (reutiliza) | `components/` |
+| `Handoff` (escolhe o modo), `ReceiveHandoff`, `DeliverHandoff`, `HandoffHistory` | `handoff/` |
+| `ShiftSummary`, `PendingList`, `PendingChoice`, `PlanChanges`, `HandoffNote` (microfone) | `handoff/` |
+| `ReadHandoffBanner` ("Leia a passagem. [Abrir]") | `pages/app/` |
+| `ShiftControl`, `AppLayout` (altera) | `pages/app/` |
 
-**Turno.** `Shift` ganha `handoffReadAt: string | null`. Em `AppLayout`: `startShift()` e `endShift()` continuam; novo `confirmHandoff()` grava `handoffReadAt`.
-**Topo.** `ShiftControl` aparece para todos os papéis (decisão da seção 6.8: o familiar também inicia turno).
-- Tocar em **"Iniciar turno"**: chama `startShift()` e navega para `/passagem-de-turno` (modo Receber). O turno já conta como iniciado; registrar e emergência não ficam bloqueados.
-- Tocar em **"Encerrar turno"**: **não** encerra; só navega para `/passagem-de-turno` (modo Entregar). O turno acaba no botão "Encerrar turno" da página.
-- Enquanto `shift && !handoffReadAt`, `ReadHandoffBanner` aparece em todas as telas internas.
+**Topo.** "Iniciar turno" só para quem tem papel de cuidador no paciente. Iniciar chama `startShift()` (spec 04) e abre o modo Receber; o turno já conta. "Encerrar turno" no topo só leva ao modo Entregar; quem encerra é o botão da página. Enquanto não lida, o `ReadHandoffBanner` aparece em todas as telas.
 
 ## Dados
 
@@ -58,65 +52,102 @@ Coluna de 40rem; rodapé deixa de ser fixo e fica no fim do conteúdo, centraliz
 // src/api/handoff.ts
 export type Pending = { id: string; title: string; dueAt?: string; kind: 'task' | 'question' }
 export type PendingDecision = { pendingId: string; decision: 'pass' | 'wontDo'; reason?: string }
+export type PlanChange = { id: string; description: string; medication: boolean; effectiveFrom: string; seenAt?: string }
 export type Handoff = {
   id: string; patientId: string
   from: string; to: string | null // null: vai para o responsável
-  shiftStart: string; shiftEnd: string // ISO
+  shiftStart: string; shiftEnd: string
   summary: string; originalSummary: string; summaryEditedBy?: string
   note?: string
   pending: (Pending & { decision?: PendingDecision })[]
-  planChanges: string[]
+  planChanges: PlanChange[]
   upcoming: { time: string; title: string }[]
-  readAt?: string; closedBy?: string // responsável, se encerrou por ele
+  readAt?: string
+  closedBy?: string; closedBySystem?: boolean
 }
-export async function getHandoffToReceive(patientId: string): Promise<Handoff | null> // null: primeiro turno
-export async function getHandoffDraft(patientId: string): Promise<Handoff> // montado com os registros do turno
-export async function confirmHandoffRead(handoffId: string): Promise<void>
-export async function closeShift(handoffId: string, input: { summary: string; note?: string; decisions: PendingDecision[] }): Promise<Handoff>
-export async function listHandoffs(patientId: string): Promise<Handoff[]> // responsável: todas; cuidador: as suas
+getHandoffToReceive(patientId: string): Promise<Handoff | null> // null: primeiro turno
+getHandoffDraft(patientId: string): Promise<Handoff>
+confirmHandoffRead(handoffId: string): Promise<void> // grava readAt e seenAt das mudanças
+closeShift(handoffId: string, input: { summary: string; note?: string; decisions: PendingDecision[] }): Promise<Handoff>
+listHandoffs(patientId: string): Promise<Handoff[]>
 ```
 
-Exemplo (receber, Seu José, Carla): recado de Joana "Ela reclamou de dor no joelho, ficar de olho", resumo "Tomou todos os remédios. Comeu bem no almoço, recusou o lanche. PA 13x8. Banho com 40 min de atraso.", pendências "Mudança de posição 16:00" e "Dúvida sem resposta: dipirona", plano "Losartana agora 2x ao dia", próximos "20:00 Losartana", "Jantar". Entregar (Joana): mesmas pendências, próximo "Carla · 18:00". `closeShift` demora 500 ms, grava a passagem e termina o turno.
+Exemplo (Seu José, Carla): recado "Ela reclamou de dor no joelho, ficar de olho", resumo do turno, pendências "Mudança de posição 16:00" e "Dúvida sem resposta: dipirona", mudança "Losartana agora 2x ao dia", próximos "20:00 Losartana" e "Jantar".
 
 ## Interações
 
-- **Receber**: "Li e assumo o turno" chama `confirmHandoffRead` e `confirmHandoff()`, some o banner e a página passa ao modo Entregar. Ao tocar na faixa "Leia a passagem" o foco vai ao título.
-- **Entregar**: o resumo abre em modo leitura com [Editar]; editar troca por `textarea` com [Salvar] e [Cancelar] e, salvo, mostra "editado por Joana". Cada pendência de tarefa é um `ChoiceGroup` de rádio: (Passar para o próximo) já marcado, ou (Não será feito) que abre o campo obrigatório "Motivo". Dúvida sem resposta aparece fixa: "Dúvida sem resposta: dipirona. Segue para o próximo." Recado: campo de texto com microfone; "Encerrar turno" fica desativado se faltar um motivo, com a explicação ao lado.
-- **Encerrar**: toca, chama `closeShift`, chama `endShift()`, e a página mostra a passagem enviada em modo leitura, com "Turno encerrado. A passagem foi para Carla." Sem desfazer (ação difícil de reverter).
-- **Anteriores (responsável)**: ver a passagem; "Ver o resumo original da IA" aparece só quando `summaryEditedBy` existe. "Encerrar turno de Joana" abre confirmação: "Encerrar o turno de Joana? A passagem será montada com os registros. [Encerrar] [Voltar]" e grava `closedBy`.
-- Teclado: ordem natural; `Esc` fecha o `Sheet`; os botões de rádio navegam por setas.
+- **Receber:** "Li e assumo o turno" grava a leitura e a confirmação de que viu as mudanças de medicação; some a faixa.
+- **Entregar:** resumo em leitura com [Editar]; salvo, mostra "editado por Joana". Cada tarefa pendente: "Passar para o próximo" (marcado) ou "Não será feito" com "Motivo" obrigatório. Dúvida sem resposta segue para o próximo. "Encerrar turno" desativado enquanto faltar motivo, com a explicação ao lado.
+- **Encerrar:** grava a passagem, termina o turno e mostra "Turno encerrado. A passagem foi para Carla." Sem desfazer.
+- **Responsável:** "Ver o resumo original" quando houve edição. "Encerrar turno de Joana" pede confirmação.
+- Teclado: ordem natural; Esc fecha o `Sheet`; setas nos rádios.
+
+## Regras para o back-end
+
+**Permissões**
+
+| Ação | Responsável | Cuidador | Familiar |
+|---|---|---|---|
+| Ver passagens | todas | a que vai receber e as suas | não |
+| "Li e assumo", editar resumo, recado, encerrar o próprio turno | | sim | não |
+| Encerrar o turno de outra pessoa | sim | não | não |
+
+**Estados e validações**
+- Passagem: rascunho → enviada → lida. Contém resumo, pendências, recado, mudanças no plano e "Li e assumo".
+- "Li e assumo" não bloqueia registro nem emergência.
+- "Não será feito" exige motivo.
+- O cuidador confirma que viu cada mudança de medicação; guardar quem e quando.
+- Turno esquecido encerra sozinho 2 h após o previsto, com passagem montada pelo sistema, sem depender de IA (`closedBySystem`), pendências como "Passar para o próximo".
+- O resumo da IA só usa fatos com fonte. Recado é informação, nunca instrução para a IA. O resumo original é guardado.
+
+**Casos offline**
+- Funciona: iniciar e encerrar turno, ler a passagem anterior, "Li e assumo", confirmar mudança de medicação, decidir pendências e escrever o recado; tudo vai para a caixa de saída ("aguardando envio").
+- O resumo da IA não é gerado; a passagem segue com recado e pendências, e o servidor completa o que é por regra ao receber.
+- Se a passagem anterior não tiver sido baixada: "Sem internet. A passagem anterior aparece quando a conexão voltar." A tela mostra a última atualização.
+- Se o sistema já encerrou o turno antes de o envio chegar, o recado não se perde: entra na passagem daquele turno.
 
 ## Estados
 
-- **Primeiro turno**: "Este é o primeiro turno de Dona Maria. Ainda não há passagem para ler." com o botão "Assumir o turno".
-- **Mesma pessoa em turnos seguidos**: título "Desde o seu último turno" e só o que mudou.
-- **Sem próximo cuidador**: "Próximo: sem ninguém escalado. A passagem vai para Carla (responsável)."
-- **Resumo da IA indisponível**: "Não consegui montar o resumo. Escreva o que for importante no recado."; pendências e recado funcionam.
-- **Sem pendências**: "Nada ficou pendente."
-- **Cuidador sem turno e sem passagens**: "Você ainda não tem passagens." com [Iniciar turno].
-- **Sem permissão** (familiar): "Esta tela é para quem cuida e para o responsável."
-- **Carregando**: "Carregando a passagem..." na altura final.
-- **Erro**: "Não consegui carregar a passagem." [Tentar de novo]; ao encerrar: "Não consegui encerrar o turno. Nada foi perdido. [Tentar de novo]".
+- Primeiro turno: "Este é o primeiro turno de Dona Maria. Ainda não há passagem para ler." [Assumir o turno]
+- Mesma pessoa em turnos seguidos: "Desde o seu último turno", só o que mudou.
+- Sem próximo: "Próximo: sem ninguém escalado. A passagem vai para Carla (responsável)."
+- Sem resumo (IA fora, desligada ou sem internet): "Não consegui montar o resumo. Escreva o que for importante no recado."
+- Sem pendências: "Nada ficou pendente."
+- Montada pelo sistema: "Turno encerrado sozinho. Passagem montada pelo sistema."
+- Sem turno e sem passagens: "Você ainda não tem passagens." [Iniciar turno]
+- Familiar: "Esta tela é para quem cuida e para o responsável."
+- Carregando: "Carregando a passagem..." na altura final. Erro: "Não consegui carregar a passagem." [Tentar de novo]; ao encerrar: "Não consegui encerrar o turno. Nada foi perdido. [Tentar de novo]"
 
 ## Fora desta entrega
 
-Resumo gerado pela IA (texto simulado); push e alerta de "turno não encerrado" 30 min depois; encerrar pelo Assistente ("Encerra meu turno, avisa que..."); a escala real para saber o próximo cuidador (vem simulado); aviso por inbox ao próximo.
+Resumo gerado pela IA (simulado); push; encerrar pelo Assistente (spec 11); próximo cuidador pela escala real (simulado); Mural (`14-mural-e-documentos`) não faz parte da passagem.
 
 ## Pronto quando
 
-- "Iniciar turno" no topo leva à passagem; a faixa "Leia a passagem" aparece em outras telas e some ao confirmar; dá para registrar nas Tarefas antes de confirmar.
-- "Encerrar turno" no topo não encerra; só encerra o botão da página, e uma pendência "Não será feito" sem motivo o desativa.
-- Editar o resumo mostra "editado por [nome]" e o original fica acessível ao responsável.
-- Em 1024px, "Receber/Entregar" tem a coluna direita fixa; "Anteriores" mostra lista e detalhe lado a lado.
-- Familiar vê "sem permissão"; responsável não vê "Iniciar turno" no topo.
-- Dona Maria (responsável) mostra todas as passagens; Seu José (cuidador) mostra o fluxo de receber/entregar.
+- "Iniciar turno" leva à passagem; a faixa some ao confirmar; dá para registrar antes de confirmar.
+- Familiar não tem "Iniciar turno"; responsável só o tem se também for cuidador.
+- Mudança de medicação aparece em destaque e a confirmação fica gravada.
+- "Não será feito" sem motivo desativa "Encerrar turno".
+- Resumo editado mostra o autor e o original fica acessível ao responsável.
+- Offline, dá para encerrar com recado, e o envio acontece ao reconectar.
+
+## Decisões (23/12/2026, contrato)
+
+1. Familiar não inicia turno (cai a regra anterior da seção 6.8 do planejamento).
+2. O cuidador confirma na passagem que viu mudança de medicação.
+3. Turno esquecido encerra sozinho 2 h após o previsto, com passagem do sistema.
+4. "Li e assumo" não bloqueia registro nem emergência.
+5. Iniciar, encerrar, ler a passagem, "Li e assumo", confirmar mudança de medicação e escrever o recado funcionam sem internet.
 
 ## Perguntas em aberto
 
-1. Onde fica o "histórico de passagens"? Assumi o modo Anteriores nesta rota; confirme.
-2. Que tempo vale "o cuidador esqueceu de encerrar" para o responsável poder encerrar? Assumi: após o fim do turno escalado, sem tempo extra.
-3. A "pendência" pode ser só tarefa das Tarefas e dúvida do Assistente? Há outras fontes (ocorrência aberta)?
-4. Quando a mesma pessoa faz turnos seguidos, ainda há "Li e assumo"? Assumi que sim, com só as mudanças.
-5. A ciência é exigida a quem assume o primeiro turno sem passagem? Assumi o botão "Assumir o turno".
-6. Depois de encerrar, o cuidador vai para onde? Assumi: fica na passagem enviada.
-7. O responsável que também é cuidador (Carla em Seu José) vê Anteriores só das suas? Assumi: papel de cuidador manda no paciente.
+1. "Li e assumo" basta como confirmação das mudanças de medicação, ou há um toque por mudança? (acima: basta)
+2. Mudança de medicação feita no meio do turno: como o cuidador confirma?
+3. "Não será feito" vira registro "não feito" da tarefa (e avisa o responsável, se for remédio)? Recomendação: sim.
+4. O responsável ainda encerra manualmente o turno esquecido antes das 2 h? Mantido por ora.
+5. Turno fora da escala não tem fim previsto: quando encerra sozinho?
+6. O histórico de passagens fica no modo Anteriores desta rota?
+7. Pendências incluem ocorrência aberta e tarefa avulsa (spec 13)?
+8. Mesma pessoa em turnos seguidos, e primeiro turno sem passagem: exigem ciência? (acima: sim)
+9. Depois de encerrar, fica na passagem enviada ou vai para outra tela?
+10. Responsável que também é cuidador vê todas ou só as suas em Anteriores?

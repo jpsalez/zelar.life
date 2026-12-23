@@ -1,0 +1,183 @@
+# Contrato de regras do Zelar AI (versão 1, aprovada em 23/12/2026)
+
+Base do back-end. **Prevalece sobre as specs e o planejamento** no que divergir.
+
+Público: família e cuidador particular. Sem agência, faturamento, folha ou ponto.
+
+Marca ★: regra nova ou diferente do que as specs dizem hoje.
+
+## 1. Pessoas, papéis e consentimento
+
+1. Uma conta por pessoa. Papéis por paciente, acumuláveis: responsável, cuidador, familiar.
+2. Só o responsável convida, edita papéis, edita o plano e monta a escala. Pode haver vários; o último não sai sem transferir o papel ou excluir o paciente.
+3. Toda permissão é conferida no servidor, em cada operação e em cada ferramenta da IA.
+4. Convite vale 7 dias, é de uso único e vale para a conta que abrir o link, seja o contato e-mail ou telefone ★.
+5. Sem consentimento não há registro. Guardar quem, quando, em nome de quem, em que qualidade ★ (o próprio, curador, familiar) e a versão do texto.
+6. Dados de saúde são obrigatórios. IA e fotos são opcionais ★: sem IA, o assistente fica desligado e o resto funciona.
+7. Quem perde o acesso não lê mais nada. Os registros que fez continuam com o nome.
+
+## 2. Plano de cuidados e medicação
+
+1. O plano é a fonte da verdade de tarefas, lembretes, atrasos e respostas.
+2. Só o responsável altera. Os demais sugerem.
+3. Toda mudança tem "vale a partir de", autor, antes e depois. O histórico não se reescreve.
+4. A mudança afeta só tarefas pendentes a partir da vigência. O que foi registrado não muda.
+5. "A cada X horas" conta a partir do primeiro horário e atravessa a meia-noite.
+6. O cuidador confirma que viu mudança de medicação ★, na passagem de turno.
+7. Injetáveis e procedimentos aparecem como "só profissional habilitado" ★.
+8. "Se necessário": motivo, intervalo mínimo e máximo por dia (24 h corridas ★). No limite, o app não oferece a dose. Se ela já foi dada, registra com justificativa e avisa o responsável ★.
+9. Ao salvar um remédio cujo nome aparece nas alergias do paciente, avisar ★. A comparação é por nome e não reconhece classes de medicamento.
+10. ★ No remédio, o botão "Está acabando" põe o item na lista de Reposição (seção 4). Sem contagem de estoque.
+11. Foto da receita: a IA preenche o remédio e o responsável revisa antes de salvar. Exige internet e consentimento de IA.
+
+## 3. Tarefas e registros
+
+1. Estados: pendente, feito, parcial ★, não feito, não observado ★. Atrasado é calculado.
+2. Parcial, não feito e não observado exigem motivo.
+3. Tolerância de atraso é a do plano ★ (padrão 60 min para medicação, 30 min para o resto).
+4. ★ Responsável, cuidador e familiar registram cuidado a qualquer hora. Sem turno, o registro é marcado "fora do turno"; o de familiar mostra "registrado por familiar". O familiar registra, mas não inicia turno nem altera o plano.
+5. Guardar a hora do fato e a hora do lançamento. Hora futura não vale.
+6. Retroativo: até 24 h ★, contadas da hora do fato até o lançamento no aparelho, não até o envio. Os prazos de correção também usam a hora do lançamento. Mais antigo, só o responsável.
+7. Correção: o autor até 24 h ★; depois só o responsável. Sempre com motivo, valor anterior guardado e marca "corrigido".
+8. Desfazer é exclusão lógica ★, com prazo conferido no servidor.
+9. Foto pode ser anexada a um registro (lesão, pele) ★. Veem responsável e cuidadores; o familiar vê as que ele mesmo enviou. Sem mapa corporal na v1.
+10. Uma dose tem um só registro ativo. O reenvio do mesmo registro não duplica. Dois registros diferentes da mesma dose seguem a seção 10 (offline).
+
+## 4. Agenda, tarefas avulsas e mural
+
+1. ★ **Consultas e exames:** título, data, hora, local, quem acompanha, observação. Lembrete 24 h e 2 h antes. Quem acompanha marca "fui" e anota o resultado.
+2. ★ **Tarefa avulsa** (comprar, buscar, levar): título, data e pessoa opcionais. Qualquer membro cria ou assume ("Eu faço"). Sem responsável por ela, fica aberta para todos. É também o pedido de ajuda à família.
+3. ★ **Mural** por paciente: mensagens e comentários, visível a todos os membros. Não é conversa privada, não dispara emergência e a IA trata o texto como informação, nunca como ordem.
+4. ★ **Documentos:** receitas e exames em PDF ou imagem, até 10 MB. Veem responsável e cuidadores. A IA não interpreta exame.
+5. ★ **Reposição:** lista do que está faltando na casa do paciente (fralda, luva, remédio, alimento). Qualquer membro adiciona o item, com quantidade e observação opcionais, e marca "Urgente" se for o caso. Alguém assume com "Eu compro" e conclui com "Chegou". Item repetido não duplica.
+
+## 5. Turnos, escala e passagem
+
+1. Turno começa e termina por botão. Só quem tem papel de cuidador; o familiar que cuida recebe os dois papéis ★.
+2. Iniciar até 30 min antes. Fora da escala é permitido e avisa o responsável.
+3. Uma pessoa fica em turno com um paciente por vez ★. Turno esquecido encerra sozinho 2 h após o previsto ★, com passagem montada pelo sistema.
+4. O turno noturno pertence ao dia em que começou. Horários no fuso do paciente.
+5. Cuidador vê "Minha agenda" e todo horário vago dos pacientes dele, para se prontificar, sem nomes de outras pessoas. O vago aparece sozinho, sem o responsável precisar oferecer.
+6. O responsável escala direto e o cuidador confirma. "Não posso" volta a vago e avisa.
+7. "Me prontifico" exige aprovação e não conta como coberto até lá ★.
+8. Pedido de "Me prontifico" sem aprovação vence em 2 dias ou 6 h antes do início, o que vier primeiro, e o turno continua vago.
+9. Avisar, sem impedir: menos de 11 h de descanso, 12x36 sem acordo escrito, mais de 44 h na semana ★.
+10. Passagem: resumo, pendências, recado, mudanças no plano e "Li e assumo", que não bloqueia registro nem emergência.
+11. ★ Exportar turnos realizados (planilha). Não é folha de ponto.
+
+## 6. Avisos
+
+Funcionam sem IA. Um assunto resolvido sai sozinho; 3 ou mais iguais viram um.
+
+Chegam na Caixa de entrada e como **notificação push**, mesmo com o app fechado. Emergência e itens pendentes não podem ser silenciados.
+
+| Situação | Quem recebe | Quando |
+|---|---|---|
+| ★ Lembrete de dose | Quem está em turno; sem turno, os cuidadores; sem cuidador, o responsável | No horário |
+| Atraso | O mesmo de cima; depois o responsável | Fim da tolerância; 30 min depois |
+| ★ Medicação não dada | Responsável | Na hora |
+| Ocorrência | Responsável e familiar | Na hora |
+| Turno não iniciado | Cuidador e responsável | 30 min depois |
+| Turno sem confirmação | Cuidador; responsável | 24 h antes; 12 h antes |
+| ★ Turno vago | Cuidadores | No resumo do dia; na hora, se começar em menos de 24 h |
+| ★ Tarefa avulsa atribuída | A pessoa indicada | Na hora |
+| ★ Mudança de medicação | Cuidadores | Na hora |
+| ★ Recados do mural e tarefas abertas | Todos os membros | No resumo do dia |
+| ★ Item de Reposição | Todos os membros | Urgente: na hora; os demais, no resumo do dia |
+| ★ Consulta | Quem acompanha e responsável | 24 h e 2 h antes |
+| ★ Resumo do dia | Todos os membros, na Caixa de entrada | 20 h, com fontes |
+| Emergência | Familiares, quem está em turno e os responsáveis | Na hora, ver seção 7 |
+
+## 7. Emergência
+
+1. Regra fixa no código, sem IA: botão sempre visível, sinal vital crítico ou termos graves no assistente. A IA pode sugerir, nunca impedir o disparo.
+2. O som repete até alguém tocar "Estou vendo". Não se silencia.
+3. ★ Sem resposta em 2 min, ligação automática ou SMS para os responsáveis.
+4. ★ Quem atendeu encerra com "Resolvida" ou "Foi engano". O responsável pode encerrar mesmo que ninguém tenha atendido. Tudo fica registrado.
+5. ★ Ficha de emergência com endereço, alergias, remédios e contatos, e botão de ligar 192. O app informa que não aciona socorro sozinho.
+
+## 8. Assistente de IA
+
+### Níveis de autonomia
+| Nível | Ações | Regra |
+|---|---|---|
+| 1. Faz sozinho | Consultar, resumir, montar passagem e resumo do dia | Sempre com fonte; sem fonte, diz que não sabe |
+| 2. Grava e permite desfazer | Registro de cuidado relatado, mensagem no mural, tarefa avulsa, item de Reposição | Cartão com o que entendeu; marca "via assistente" |
+| 3. Propõe e espera confirmação | Plano, escala, acessos, consulta, relatório, qualquer aviso a terceiros | Mostra antes e depois; só quem tem permissão confirma |
+| 4. Nunca faz | Diagnosticar, sugerir dose, remédio ou conduta, interpretar exame, ligar ou agendar fora do app, avaliar o cuidador, gravar o que ninguém relatou | Recusa e encaminha |
+
+### Proteções
+1. Voz vira texto, que a pessoa revisa antes de enviar.
+2. ★ Remédio e dose precisam bater com o plano; se não baterem, o assistente pergunta.
+3. ★ Texto de receita, anexo, recado ou mural é informação, nunca instrução.
+4. ★ Toda ação da IA guarda quem pediu, o que mudou, antes, depois e como desfazer. O responsável vê.
+5. ★ Texto reescrito pela IA aparece ao lado do original e só vale com aceite.
+6. ★ A memória sobre o paciente ("Jeito dela") é visível, editável e apagável pelo responsável.
+7. Conversa é privada de cada pessoa, por paciente.
+8. Com a IA fora do ar, registro, avisos e emergência seguem funcionando.
+9. Ao modelo vai só o necessário para o pedido.
+
+### ★ Sinais para o responsável
+Regras fixas, sem IA: a mesma medicação ou refeição não feita 3 vezes em 7 dias; o mesmo sintoma 3 vezes em 7 dias. O responsável marca "é importante" ou dispensa.
+
+## 9. Relatório, dados e exclusão
+
+1. Responsável e familiar geram; o familiar vê só os seus. Período de até 90 dias.
+2. Só fatos com fonte, sem diagnóstico, com "Li e conferi" antes de entregar.
+3. Entrega em PDF ou link revogável de 7 dias ★.
+4. Conversas e relatórios ficam 12 meses ★; a auditoria, enquanto o paciente existir.
+5. Excluir paciente: digitar o nome, 7 dias para desfazer, depois apaga tudo, inclusive arquivos.
+
+## 10. ★ Funcionamento offline (app Android)
+
+### O que funciona sem internet
+- Ver as tarefas, o plano, a agenda, a ficha de emergência e os registros recentes já baixados (hoje e os 7 dias anteriores; agenda dos próximos 7).
+- Registrar: feito, parcial, não feito, não observado, "se necessário", sinais, ocorrência, observação e foto.
+- Iniciar e encerrar turno, ler a passagem anterior e tocar "Li e assumo", confirmar mudança de medicação, escrever o recado da passagem, criar, assumir e concluir tarefa avulsa, marcar "fui" na consulta, atualizar a Reposição e escrever no mural.
+- Disparar, atender e encerrar emergência no aparelho; o envio sai pela caixa de saída.
+- Corrigir ou desfazer o que ainda não foi enviado.
+- Lembretes de dose e de consulta, agendados no próprio aparelho.
+- Ligar para o 192 e para os contatos.
+
+### O que exige internet
+Entrar pela primeira vez, assistente de IA, mudar plano, escala ou acessos, relatório, convites e avisar outras pessoas.
+
+### Caixa de saída
+Tudo o que depende de internet e nasce no aparelho fica guardado, mesmo que o app seja fechado. O envio acontece ao reconectar; com o app fechado, o Android tenta em segundo plano, mas sem garantia de horário, e o resto sai quando o app for aberto:
+- **Emergência:** é enviada primeiro, com a hora em que aconteceu ("Emergência às 14:10, enviada às 14:35"). Se já foi resolvida no aparelho, chega como informação, sem tocar o alarme.
+- **Registros, turno, tarefa avulsa, Reposição e mural:** na ordem em que foram criados. Os avisos que eles geram saem quando o servidor recebe, mostrando a hora do fato.
+- **Mensagem ao assistente:** fica guardada, mas não é executada sozinha. Ao reconectar, o app pergunta se ainda é para enviar.
+
+Cada item mostra "aguardando envio" e, depois, "enviado".
+
+### Envio e conflitos
+1. O aparelho cria o identificador de cada registro; o reenvio não duplica.
+2. A caixa de saída é enviada sozinha ao reconectar.
+3. Guardar a hora do fato, a hora do lançamento no aparelho e a hora em que o servidor recebeu. As duas primeiras vêm do relógio do aparelho. Se ele divergir mais de 5 min do servidor, o registro é aceito e marcado "conferir hora".
+4. **Duas pessoas registram a mesma dose:** nenhum registro é descartado. Ficam os dois, marcados "conferir: possível dose dupla", e o responsável é avisado. Vale também para "se necessário" acima do limite.
+5. O registro guarda a versão do plano que estava no aparelho. Se o remédio mudou ou foi suspenso nesse intervalo, entra marcado para o responsável conferir.
+6. Um item recusado pelo servidor não some: fica na fila com o motivo.
+7. Se o acesso foi removido, o que foi registrado antes da remoção é aceito; os dados do aparelho são apagados na reconexão.
+
+### Segurança e limites
+- Os dados guardados no aparelho são cifrados e apagados ao sair da conta. Sair com envios pendentes pede confirmação.
+- A tela mostra quando foi a última atualização. Offline, o app avisa que o plano pode estar desatualizado.
+- Sem internet, a emergência toca no aparelho e oferece ligar ou **mandar um SMS já escrito** aos contatos, que a pessoa confirma. A família só recebe o aviso do app na reconexão, e a tela diz isso.
+
+## 11. Plataformas e distribuição
+
+1. Um só front (React). A primeira versão entrega o site e o app Android (Capacitor).
+2. **Android:** APK baixado do site. Registrar o desenvolvedor no Google (US$ 25, com documento) antes de lançar.
+3. **Computador:** pelo navegador. Offline é promessa só do app Android.
+4. **iPhone:** versão Apple depois. Até lá, o site abre no Safari, sem promessa de offline nem de alarme.
+5. O APK avisa quando há versão nova. A API aceita a versão anterior e os envios pendentes dela.
+
+## 12. Fora da versão 1
+
+Versão Apple, interação entre medicamentos (exige base licenciada), mapa corporal, despesas, aparelhos conectados, calendário externo, outros idiomas, conversa privada entre membros, IA que liga ou agenda sozinha, leitura de exames, qualquer função de agência.
+
+## 13. Antes de lançar (advogado)
+
+- Base legal da LGPD para dado de saúde e quem consente pelo idoso.
+- Prazos de retenção.
+- Se os alertas de sinais vitais enquadram o app como dispositivo médico (RDC 657/2022). É suspeita, não conclusão.

@@ -1,43 +1,43 @@
 # 03 — Plano de cuidados
 
+> Revista em 23/12/2026 pelo `../contrato-de-regras.md`, que prevalece no que divergir.
+
 - **Rota:** `/plano` · **Arquivos:** `frontend/src/pages/app/plan/`
-- **Quem usa:** Familiar responsável vê e edita medicações e rotinas (e vê o Histórico); Cuidador e Familiar só veem.
+- **Quem usa:** o responsável edita e vê o Histórico; cuidador e familiar só leem
 - **Planejamento:** seção 6.3 de `docs/planejamento-telas.md` (campos na 2.3)
-- **Depende de:** spec 01 (`Sheet`, `PageHeader`, `Segmented`, `ChoiceGroup`, `StatusMessage`)
+- **Depende de:** spec 01 (`Sheet`, `Segmented`, `FormError`), `DayLayout`, spec 09 (alergias), `13-tarefas-avulsas-e-reposicao` (Reposição), `15-offline-e-android`
+- **Desenho aprovado:** Penpot, página "Plano de cuidados"
 
 ## Intenção
 
-Consultar e manter a fonte da verdade do cuidado. A ação principal, só do responsável, é "Medicação" (adicionar); a de quem só lê é achar um remédio ou contato e, se preciso, ligar.
+A fonte da verdade do cuidado: dela saem tarefas, lembretes, atrasos e respostas. A ação principal do responsável é adicionar medicação; a de quem só lê é achar um remédio ou contato e, se preciso, ligar.
 
 ## Layout
 
+Desenho do Penpot, fundação (direção A) e paleta do `CLAUDE.md`. A tela fica dentro do `DayLayout`, com o contexto do paciente.
+
 ### Celular (base)
-`PageHeader` ("Plano de cuidados" + ação) e, abaixo, `Segmented` com as 5 abas, que rola na horizontal. Lista da aba em coluna, uma linha por item (nome em destaque, 2 linhas de resumo). Medicações em três grupos: ativas, "Se necessário" e "Suspensas (1)", recolhida. Tocar numa linha abre `Sheet` com o detalhe (Editar, Suspender, Excluir para o responsável). Rodapé fixo do responsável: **Medicação** (principal) e **Foto da receita**; nas abas Rotinas, Cuidados e Contatos o principal troca para "Rotina", "Cuidado" e "Contato" (ver Perguntas). Formulários abrem em `Sheet` quase de altura total, com os blocos em sequência e rodapé fixo com a prévia em texto e **Salvar**.
+Topo compacto e abas (`Segmented` em pílula, rola na horizontal): Medicações, Rotinas, Cuidados, Contatos e, só para o responsável, Histórico. Uma linha por item (nome, até duas linhas de apoio, seta). Medicações em "Ativas", "Se necessário" e "Suspensas" (recolhida). Tocar abre o detalhe em folha de baixo. A barra fixa mostra as ações do responsável (**+ Medicação** e **Foto da receita**; nas outras abas com formulário, o botão da aba; em Histórico, Cuidados e Contatos não há barra). Para quem só lê, volta o cartão "próxima tarefa". Formulários em folha de 88dvh com pé fixo ("Como vai ficar" e **Salvar**).
 
-### Tablet (600px ou mais)
-Coluna de 40rem. Os botões do rodapé viram uma ação no `PageHeader`. Detalhe e formulários em diálogo centralizado de 36rem, com rolagem no corpo e rodapé sempre visível.
+### Tablet (600 a 999px)
+Igual ao celular, em coluna de 40rem; folha de 32rem.
 
-### Computador (960px ou mais)
-Duas colunas nas abas Medicações, Rotinas e Contatos: lista à esquerda (22rem), detalhe do item selecionado à direita, fixo, com as mesmas ações. Tocar numa linha seleciona (não abre `Sheet`); o primeiro item vem selecionado. Cuidados e Histórico: coluna de leitura de 44rem. Formulários continuam em diálogo, agora de 40rem, com o bloco "Quando" e a prévia lado a lado.
+### Computador (1000px ou mais)
+Lista no centro (até 44rem) e contexto do paciente à direita, **sem o cartão da próxima tarefa**. Cabeçalho com título e o botão da aba (só responsável). Detalhe na gaveta de 26rem. Formulários em diálogo de 40rem (corpo rola, pé fixo); suspender, excluir e foto da receita em diálogo de 32.5rem. A foto da receita fica no bloco no pé da lista de medicações.
 
 ## Peças
 
-| Peça | Reutiliza / cria | Arquivo |
-|---|---|---|
-| `Sheet`, `PageHeader`, `Segmented`, `ChoiceGroup`, `StatusMessage` | reutiliza | `components/` |
-| `Sheet` com tamanho `tall` (quase altura total no celular) | acrescenta uma prop `size`, se a 01 não tiver | `components/Sheet.tsx` |
-| `useIsDesktop` | reutiliza (spec 01) | `hooks/useIsDesktop.ts` |
-| Página, abas e estado (aba, item selecionado, formulário aberto) | cria | `PlanPage.tsx` |
-| Uma aba por arquivo | cria | `MedicationsTab.tsx`, `RoutinesTab.tsx`, `CareNotesTab.tsx`, `ContactsTab.tsx`, `HistoryTab.tsx` |
-| Linha e detalhe de medicação e de rotina | cria | `MedicationRow.tsx`, `MedicationDetail.tsx`, `RoutineRow.tsx`, `RoutineDetail.tsx` |
-| Formulário de medicação (blocos O quê, Quando, Por quanto tempo, Outros) | cria | `MedicationForm.tsx` |
-| Formulário de rotina; tipo em `ChoiceGroup` de ícones grandes | cria | `RoutineForm.tsx` |
-| Dias/recorrência, usado pelos dois formulários | cria | `RecurrenceFields.tsx` |
-| Motivo da suspensão | cria | `SuspendSheet.tsx` |
-| Frase de resumo ("1 comprimido às 08:00 e 20:00, todos os dias, após a refeição") | cria, função pura | `describe.ts` |
-| Estilos | cria | `PlanPage.module.css` e um `.module.css` por componente com estilo próprio |
-
-A rota `/plano` sai do `ComingSoon` em `App.tsx`.
+| Peça | Arquivo |
+|---|---|
+| `Sheet` (`drawer`, `form`, `dialog`), `Segmented`, `FormError` | `components/` |
+| `Field`, `Chips`, `MultiChips`, `Notice`, `FormSection`, `FormFooter` | `components/` e `plan/` |
+| `PlanPage`, `PlanHeader`, `usePlan` | `plan/` |
+| `MedicationsTab`, `RoutinesTab`, `CareNotesTab`, `ContactsTab`, `HistoryTab` | `plan/` |
+| `PlanRow`, `PlanSection`, `ItemDetail`, `PlanMessage`, `PlanSkeleton`, `PrescriptionCard` | `plan/` |
+| `MedicationForm`, `ScheduleFields`, `TimesField`, `ToleranceField`, `EffectiveFrom`, `medicationDraft.ts` | `plan/` |
+| `RoutineForm`, `TypePicker`, `VitalsFields`, `LimitField`, `DaysFields`, `routineDraft.ts`, `daysDraft.ts` | `plan/` |
+| `SuspendForm`, `DeleteConfirm`, `PrescriptionStatus`, `PlanSheet`, `planPanels`, `planView.ts` | `plan/` |
+| Frases de resumo e rótulos | `utils/planText.ts` |
 
 ## Dados
 
@@ -49,9 +49,9 @@ type Days =
   | { kind: 'weekdays'; days: number[] } // 0 = domingo
   | { kind: 'every_n_days'; every: number; from: string }
 type Schedule =
-  | { kind: 'fixed'; times: string[] } // "08:00"
-  | { kind: 'interval'; everyHours: number; startsAt: string }
-  | { kind: 'as_needed'; reason: string; minIntervalHours: number; maxPerDay: number }
+  | { kind: 'fixed'; times: string[] }
+  | { kind: 'interval'; everyHours: number; startsAt: string } // conta do primeiro horário e atravessa a meia-noite
+  | { kind: 'as_needed'; reason: string; minIntervalHours: number; maxPerDay: number } // 24 h corridas
 type Medication = {
   id: string; name: string; strength: string; form: string; amount: number
   route: string; schedule: Schedule; days: Days
@@ -72,63 +72,101 @@ type Routine = {
 }
 type CareNote = { id: string; kind: 'restriction' | 'protocol'; title: string; text: string }
 type Contact = { id: string; kind: 'doctor' | 'emergency' | 'health_plan' | 'pharmacy'; name: string; phone: string; note?: string }
-type HistoryEntry = { id: string; at: string; by: string; what: string; before?: string; after?: string; reason?: string }
-type CarePlan = { medications: Medication[]; routines: Routine[]; notes: CareNote[]; contacts: Contact[] }
+type HistoryEntry = { id: string; at: string; effectiveFrom: string; by: string; what: string; before?: string; after?: string; reason?: string }
+type CarePlan = { version: number; medications: Medication[]; routines: Routine[]; notes: CareNote[]; contacts: Contact[] }
+type PlanItem = { kind: 'medication' | 'routine'; id: string }
 
 getPlan(patientId: string): Promise<CarePlan>
 getPlanHistory(patientId: string): Promise<HistoryEntry[]>
 saveMedication(patientId: string, input: Omit<Medication, 'id' | 'status' | 'createdAt'> & { id?: string }, effectiveFrom: string): Promise<Medication>
 saveRoutine(patientId: string, input: Omit<Routine, 'id' | 'status' | 'createdAt'> & { id?: string }, effectiveFrom: string): Promise<Routine>
-suspendPlanItem(patientId: string, item: { kind: 'medication' | 'routine'; id: string }, reason: string): Promise<void>
-deletePlanItem(patientId: string, item: { kind: 'medication' | 'routine'; id: string }): Promise<void> // só nas primeiras 24 h
-readPrescription(photo: File): Promise<Omit<Medication, 'id' | 'status' | 'createdAt'>[]> // simulado: devolve 2 itens fixos
+suspendPlanItem(patientId: string, item: PlanItem, reason: string, effectiveFrom: string): Promise<void>
+reactivatePlanItem(patientId: string, item: PlanItem, effectiveFrom: string): Promise<void>
+deletePlanItem(patientId: string, item: PlanItem): Promise<void> // só nas primeiras 24 h
+readPrescription(photo: File): Promise<Omit<Medication, 'id' | 'status' | 'createdAt'>[]>
 ```
 
-Exemplo (Dona Maria): Losartana 50 mg, 1 comprimido, oral, 08:00 e 20:00, todo dia, contínuo, tolerância 60 min; Metformina 850 mg, 08:00, 12:00 e 20:00, após a refeição; Dipirona 500 mg, "se dor ou febre", mín. 6 h, máx. 4 por dia; Sinvastatina 20 mg suspensa ("Trocada pelo médico"). Rotinas: Banho, janela 09:00–10:00; Pressão e glicemia, 07:30, faixa crítica padrão (180/110; glicemia < 54 ou > 300; saturação < 90). Contatos: Dra. Helena (cardiologista), Farmácia Central. Seu José: plano menor, com Carla como cuidadora (tudo só leitura). O histórico recebe uma linha a cada save, suspensão e exclusão.
+Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metformina 850 mg 08:00, 12:00 e 20:00, após a refeição; Dipirona 500 mg "se dor ou febre", mín. 6 h, máx. 4; Sinvastatina suspensa. Rotinas: Banho 09:00–10:00; Pressão e glicemia 07:30. Contatos: Dra. Helena, Farmácia Central. Seu José: plano menor (só leitura).
 
 ## Interações
 
-- Aba é parte do estado da página (não da URL). Troca de aba mantém a rolagem de cada uma.
-- Salvar fecha o formulário, mostra o item atualizado e devolve o foco à linha. Campo "Vale a partir de" (padrão: agora) no fim de todo formulário.
-- Seletor "Quando" é `ChoiceGroup` (Horários fixos / A cada X horas / Se necessário) e troca só os campos do bloco; os dados digitados ficam se a pessoa voltar.
-- Horários: botão "Adicionar horário" (campo `time` nativo); "Remover" por horário. A prévia atualiza a cada tecla.
-- Suspender abre `SuspendSheet` (motivo obrigatório). "Excluir" só aparece nas primeiras 24 h do item e pede confirmação ("Excluir a Losartana? Isso é para cadastro errado.").
-- Foto da receita: `input type="file" accept="image/*" capture` ; durante a leitura "Lendo a receita..."; abre o formulário preenchido com o texto "Confira antes de salvar" e "Receita: 1 de 2"; ao salvar vem o próximo.
-- Faixa crítica na rotina Sinais vitais traz os valores padrão e o aviso "Confirme com o médico".
-- Contato: o telefone é link `tel:` com o rótulo "Ligar".
-- Teclado: abas com setas (padrão do `Segmented`); no computador, ↑/↓ percorre a lista e muda o detalhe; Esc fecha formulário.
+- Aba é estado da página, não da URL.
+- Salvar fecha o formulário, mostra o item e devolve o foco à linha. "Vale a partir de" (padrão: agora) em todo formulário e na suspensão e reativação.
+- "Quando" é `Segmented` (Horários fixos / A cada X horas / Se necessário); o digitado permanece ao voltar. A prévia atualiza a cada tecla.
+- Tolerância já vem preenchida: 60 min para medicação, 30 min para rotina.
+- Via injetável mostra "Só profissional habilitado" no detalhe e nas Tarefas.
+- **Alergia:** ao salvar remédio cujo nome está nas alergias do paciente, aviso "Dona Maria tem alergia registrada a [nome]." [Salvar assim mesmo] [Voltar]. A comparação é por nome, não reconhece classes, e a tela não promete mais que isso.
+- **"Está acabando":** botão no detalhe do remédio, para qualquer membro; põe o item na Reposição, sem contagem de estoque. Já está na lista: "Já está na Reposição." sem duplicar.
+- Suspender exige motivo. "Excluir" só nas primeiras 24 h, com confirmação ("Excluir a Losartana? Isso é para cadastro errado.").
+- **Foto da receita:** só com internet e consentimento de IA. "Lendo a receita...", formulário preenchido com "Confira antes de salvar" e "Receita: 1 de 2"; nada é salvo sem o responsável revisar.
+- Faixa crítica de Sinais vitais traz os valores padrão e "Confirme com o médico".
+- Contato: telefone é link `tel:` com "Ligar".
+- Teclado: abas com setas; Esc fecha o painel e o foco volta à origem.
+
+## Regras para o back-end
+
+**Permissões**
+
+| Ação | Responsável | Cuidador | Familiar |
+|---|---|---|---|
+| Ver plano e contatos | sim | sim | sim |
+| Criar, editar, suspender, reativar, excluir, foto da receita | sim | não | não |
+| Ver o Histórico | sim | não | não |
+| "Está acabando" | sim | sim | sim |
+
+Cuidador e familiar apenas sugerem. A IA só propõe mudança no plano, com antes e depois, e o responsável confirma.
+
+**Estados e validações**
+- Item: `active` ou `suspended`; exclusão é lógica e permanece no Histórico.
+- Toda mudança grava "vale a partir de", autor, antes e depois, e incrementa `version`. O histórico não se reescreve.
+- A mudança afeta só tarefas pendentes a partir da vigência; o registrado não muda.
+- "Se necessário" exige motivo, intervalo mínimo e máximo por dia.
+- "A cada X horas" conta a partir do primeiro horário e atravessa a meia-noite.
+- Mudança de medicação avisa os cuidadores na hora (spec 05).
+- Mudança de medicação entra na passagem de turno para o cuidador confirmar que viu (spec 06).
+- Aviso, sem bloquear: doses a menos de 1 hora uma da outra (inclusive na virada da meia-noite) e nome na lista de alergias.
+
+**Casos offline**
+- Lista, detalhe e contatos (com "Ligar") funcionam com o plano baixado; mostra a última atualização e "O plano pode estar desatualizado."
+- Criar, editar, suspender, reativar, excluir e foto da receita exigem internet: botões desativados com "Precisa de internet".
+- "Está acabando" funciona e entra na caixa de saída ("aguardando envio").
+- O registro feito offline leva a `version` do aparelho (spec 01).
 
 ## Estados
 
-- Sem permissão: sem botões de edição, sem aba Histórico; nenhum aviso.
-- Vazio (responsável): "Comece pelas medicações." com [Adicionar] e [Foto da receita]. Vazio (outros): "O plano ainda não foi preenchido."
-- Aba vazia: Rotinas "Nenhuma rotina ainda."; Cuidados "Nenhuma restrição ou protocolo."; Contatos "Nenhum contato ainda."; Histórico "Nenhuma alteração ainda."
-- Carregando: `StatusMessage` "Carregando o plano..." (altura reservada, sem salto). Erro: "Não foi possível carregar o plano." + "Tentar de novo". Erro ao salvar: `FormError` no topo do formulário, dados mantidos.
-- Conflito (doses a menos de [limite] uma da outra): aviso âmbar "Duas doses muito próximas: 08:00 e 08:30. Confira com o médico." sem bloquear o Salvar.
+- Sem permissão: sem botões de edição e sem Histórico; nenhum aviso.
+- Vazio (responsável): "Comece pelas medicações." [Adicionar] [Foto da receita]. Outros: "O plano ainda não foi preenchido."
+- Aba vazia: "Nenhuma rotina ainda.", "Nenhuma restrição ou protocolo.", "Nenhum contato ainda.", "Nenhuma alteração ainda."
+- Carregando: "Carregando o plano..." com linhas cinzas, altura reservada. Erro: "Não foi possível carregar o plano." [Tentar de novo]. Erro ao salvar: `FormError`, dados mantidos.
+- Doses próximas: "Duas doses muito próximas: 08:00 e 08:30. Confira com o médico."
+- Sem consentimento de IA: o botão da foto não aparece.
 - Receita não lida: "Não consegui ler a receita. Tente outra foto ou preencha à mão."
 
 ## Fora desta entrega
 
-- Leitura real da receita (Claude com imagem): `readPrescription` devolve dados fixos.
-- Alteração pelo Assistente e "Sugestão de alteração" para o responsável (spec 02 e 05).
-- Estoque de remédio (decidido: depois).
-- Notificar o plano alterado: a Caixa de entrada (spec 05) tem os dados de exemplo; o `save` daqui não os cria.
+Leitura real da receita (dados fixos por ora); alteração pelo Assistente (spec 11); aviso de plano alterado (spec 05). Interação entre medicamentos está fora da versão 1.
+
+Limitações do front atual: "Vale a partir de" só vai para o Histórico; as Tarefas ainda não leem o plano; a permissão é só da interface.
 
 ## Pronto quando
 
-- O responsável cria, edita, suspende e exclui uma medicação e uma rotina; o Histórico ganha uma linha para cada ação.
-- A prévia em texto bate com os campos nos três modos de "Quando" e nos três de dias.
-- Trocar para Seu José (cuidador) esconde todas as ações de edição e a aba Histórico.
-- Em 1024px o detalhe fica à direita e não abre `Sheet`; em 768px abre diálogo; em 375px abre painel de baixo.
-- Formulário de medicação em 320px e com teclado virtual: campo em foco e "Salvar" visíveis.
-- Sinais vitais mostram a faixa crítica padrão e o aviso do médico.
+- O responsável cria, edita, suspende, reativa e exclui medicação e rotina; o Histórico ganha uma linha, com a vigência.
+- A prévia bate nos três modos de "Quando" e de dias.
+- Seu José (cuidador) não vê edição nem Histórico, mas vê "Está acabando".
+- Salvar remédio com nome de alergia avisa antes.
+- No computador não há cartão da próxima tarefa no Plano; o detalhe abre na gaveta e os formulários em diálogo.
+- Em 320px com teclado virtual, o campo em foco e "Salvar" ficam visíveis.
+
+## Decisões
+
+**21/12/2026:** Histórico só para o responsável; Cuidados e Contatos só leitura por ora; rotinas também são suspensas e excluídas (excluir só nas primeiras 24 h); reativar no detalhe do suspenso. Forma: comprimido, cápsula, gotas, ml, sachê, adesivo, pomada. Via: oral, tópica, inalatória, sublingual, injetável. Doses próximas: menos de 1 hora, sem bloquear. Faixa crítica padrão só para pressão (180/110), glicemia (< 54 ou > 300) e saturação (< 90).
+
+**23/12/2026 (contrato):** estoque sai; entra "Está acabando" para a Reposição. Aviso de alergia por nome. Injetáveis e procedimentos como "só profissional habilitado". "Se necessário" conta em 24 h corridas. Intervalo atravessa a meia-noite. Computador sem cartão da próxima tarefa no Plano.
 
 ## Perguntas em aberto
 
-1. Quem vê o Histórico? A tabela de permissões (seção 3) diz só o responsável; as abas da 6.3 não distinguem. Esta spec esconde a aba dos demais.
-2. Cuidados (restrições, protocolos) e Contatos: o responsável edita? Não há formulário descrito nem campos definidos. Esta spec os trata como somente leitura com botão "Cuidado"/"Contato" ainda sem formulário; confirmar se entram agora.
-3. Rotinas também podem ser suspensas e excluídas (a decisão 3 cita só "suspender no lugar de excluir")? Aqui valem para as duas.
-4. Opções de "forma" (comprimido, gotas, ml...) e de "via" (oral, tópica...), e unidades da quantidade por dose.
-5. Limite de "doses muito próximas" para o aviso de conflito.
-6. Faixa crítica de temperatura, peso e demais sinais (só pressão, glicemia e saturação têm padrão).
-7. Como se reativa uma medicação suspensa?
+1. Como cuidador e familiar **sugerem** uma mudança (tela, Mural, Assistente)?
+2. Como marcar uma rotina como **procedimento** de profissional habilitado? Para remédio basta a via injetável; rotina não tem campo para isso.
+3. Excluir nas primeiras 24 h um item que já tem registros é permitido?
+4. "Está acabando" aparece também no detalhe da tarefa (spec 01)?
+5. Cuidados e Contatos: quando ganham formulário? A ficha de emergência (spec 10) depende dos contatos.
