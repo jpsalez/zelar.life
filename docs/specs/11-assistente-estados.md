@@ -138,7 +138,7 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 - Pensando: três pontos e "Pensando…"; transcrevendo: "Ouvindo…" no campo durante a fala; campo e botão de enviar bloqueados enquanto responde.
 - Sem internet: "O assistente precisa de internet. Você ainda pode registrar em Tarefas." A mensagem escrita fica guardada com "aguardando envio" e **não** é executada sozinha: ao reconectar, "Ainda quer enviar? [Enviar] [Descartar]". Termos graves disparam a emergência mesmo assim (specs 10 e 15).
 - IA fora do ar: "O assistente está fora do ar. Registros, avisos e emergência seguem funcionando."
-- Sem consentimento de IA: chat e microfone desligados, "O assistente está desligado. O responsável pode ligar em Ficha e família, aba Dados."; as sugestões viram links para as telas.
+- Sem consentimento de IA: chat e microfone desligados, "O assistente está desligado. O responsável pode ligar em Ficha, Privacidade e dados."; as sugestões viram links para as telas.
 - Cartão resolvido: "Aceito", "Recusado", "Ativado", "Desfeito": o botão some, a frase fica.
 - Divisória vazia: não existe; só aparece onde há mensagem.
 
@@ -147,7 +147,7 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 - IA real, voz com transcrição de servidor, histórico de dias anteriores vindo do back-end (aqui só o da sessão).
 - O que o `ConfirmCard` realmente muda no Plano e o aviso ao responsável: só simulados.
 - Foto da receita (spec 03).
-- Desfazer a partir da auditoria (a lista fica na aba Dados, spec 09).
+- Desfazer a partir da auditoria (a lista fica em Privacidade e dados, spec 09).
 - Atalho "Registrar agora" abrindo o formulário já preenchido.
 - Botão flutuante do assistente nas outras telas.
 

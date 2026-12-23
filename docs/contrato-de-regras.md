@@ -190,8 +190,8 @@ Adotadas nas specs pela opção mais simples; ainda não aprovadas.
 
 1. **Cobertura necessária:** lista de janelas (dias da semana, início e fim); 24 h é uma janela só.
 2. **Convite:** além do link (seção 1, item 4), aparece na conta cujo e-mail ou telefone é igual ao do convite.
-3. **Auditoria:** acessos à ficha, edições e ações da IA numa lista só de leitura na aba Dados, para o responsável.
-4. **Revogar consentimento:** na aba Dados. Bloqueia registros novos e desliga a IA; o que existe fica para leitura; a emergência continua.
+3. **Auditoria:** acessos à ficha, edições e ações da IA numa lista só de leitura em "Privacidade e dados" (na Ficha), para o responsável.
+4. **Revogar consentimento:** em "Privacidade e dados". Bloqueia registros novos e desliga a IA; o que existe fica para leitura; a emergência continua.
 5. **12x36:** uma caixa "Há acordo escrito" no turno, que tira o aviso. O app não guarda o documento.
 6. **Profissional habilitado:** só aviso na tela; não impede registrar. Rotina não tem essa marca.
 7. **"Dar agora" antes do intervalo:** aviso e confirmação, sem justificativa nem alerta ao responsável.

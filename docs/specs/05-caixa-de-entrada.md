@@ -62,7 +62,7 @@ Uma coluna centralizada de 44rem, o item com a ação **ao lado** (botões à di
 
 ## Fluxos principais
 
-1. **Convite ou plantão recebido (cuidador):** convite ("Carla convidou você para cuidar da Dona Maria") com **Aceitar** e Recusar; plantão escalado com **Confirmar** e Não posso. O mesmo pedido aparece na aba Pessoas de Ficha e família. Respondido, o item sai de "Precisa de você"; confirmado, o turno fica "Agendado" em "Minha agenda" (spec 04).
+1. **Convite ou plantão recebido (cuidador):** convite ("Carla convidou você para cuidar da Dona Maria") com **Aceitar** e Recusar; plantão escalado com **Confirmar** e Não posso. O mesmo pedido aparece em Família e cuidadores. Respondido, o item sai de "Precisa de você"; confirmado, o turno fica "Agendado" em "Minha agenda" (spec 04).
 2. **"Me prontifico" (responsável):** item "Joana se prontificou: hoje 18:00 às 22:00" com **Aprovar** e Recusar. Até aprovar, o horário não conta como coberto. Aprovado, o turno entra na Escala; a Joana recebe "Seu plantão foi aprovado".
 3. **"Não posso":** com confirmação curta, o turno volta a vago e o responsável é avisado. O horário vago aparece sozinho aos cuidadores do paciente, com **Me prontifico**, sem o responsável precisar oferecer.
 4. **Lembrete de turno:** "Seu turno começa em 1 hora" com **Iniciar turno** (vale desde 30 min antes); resolve o item.
@@ -127,7 +127,7 @@ performAction(itemId: string, action: InboxAction, text?: string): Promise<Inbox
 undoAction(itemId: string): Promise<InboxItem>
 ```
 
-As ações chamam `schedule.ts`: `accept`, `decline`, `approve` e `reject` usam `answerRequest`; `volunteer`, `volunteerForShift`; `confirm_shift` e `decline_shift`, `confirmShift` e `declineShift`; `reply`, `answerQuestion` (spec 03); `confirm_change`, `confirmPlanChange` (spec 06); por isso a Caixa de entrada, a aba Pessoas e a Agenda sempre mostram o mesmo estado.
+As ações chamam `schedule.ts`: `accept`, `decline`, `approve` e `reject` usam `answerRequest`; `volunteer`, `volunteerForShift`; `confirm_shift` e `decline_shift`, `confirmShift` e `declineShift`; `reply`, `answerQuestion` (spec 03); `confirm_change`, `confirmPlanChange` (spec 06); por isso a Caixa de entrada, Família e cuidadores e a Agenda sempre mostram o mesmo estado.
 
 Exemplo, coerente com 04 e 09: Dona Maria (responsável): "Joana se prontificou" (Aprovar/Recusar), "Dúvida da Joana" (Responder), "Metformina das 12:00 atrasada", "Recusou almoço 3 vezes em 7 dias" (sinal), "Falta fralda" (urgente, Eu compro), "Plano alterado" (ontem, Ver mudança), "Resumo de ontem", "Ana passou a ser cuidadora" (Ver). Seu José (cuidador): "Plantão: sáb 18:00 às 22:00" (Confirmar/Não posso), "Seu turno começa em 1 hora" (Iniciar turno), "Plantão aberto: dom 06:00 às 18:00" (Me prontifico). Emergência de teste na Dona Maria: "Queda registrada às 14:10" (Ligar 192, Ver).
 
@@ -135,7 +135,7 @@ Exemplo, coerente com 04 e 09: Dona Maria (responsável): "Joana se prontificou"
 
 - **Chips:** Tudo; Precisa de você (`pending`, número fixo, não muda com o paciente escolhido); Alertas (`alert`, inclui atrasos). "Não lidas" não é filtro: o marcador e "Marcar tudo como lido" bastam.
 - **Ação com um toque:** o item vira o resultado ("Você aceitou às 10:02") e mostra **Desfazer** por 6 s em Aceitar, Aprovar, Recusar, Me prontifico e Eu compro. "Não posso" pede confirmação curta. Responder, Resolvida e Foi engano não se desfazem.
-- **Recusar:** um toque, sem motivo; o campo de motivo existe só na aba Pessoas de Ficha e família (opcional).
+- **Recusar:** um toque, sem motivo; o campo de motivo existe só em Família e cuidadores (opcional).
 - "Ligar 192" é `tel:192`. "Iniciar turno" usa o estado de turno do contexto.
 - Emergência não se silencia nem entra em "Marcar tudo como lido".
 - Teclado: Tab percorre chips, itens e ações; Enter no corpo abre a tela relacionada; Esc fecha o cartão flutuante. Marcador de não lido tem texto escondido "Não lida".
@@ -175,7 +175,7 @@ Exemplo, coerente com 04 e 09: Dona Maria (responsável): "Joana se prontificou"
 - Cada aviso da tabela tem rótulo, ícone, ação e destino certos em `kinds.ts`.
 - Confirmar o plantão no Seu José tira o item de "Precisa de você", atualiza o número no menu e deixa o turno "Agendado" em "Minha agenda".
 - Aprovar a Joana na Dona Maria cria o turno na Escala e gera `request_answered` para ela.
-- O mesmo pedido mostra o mesmo estado na Caixa de entrada e na aba Pessoas de Ficha e família.
+- O mesmo pedido mostra o mesmo estado na Caixa de entrada e em Família e cuidadores.
 - Em 1024px a ação fica ao lado do item, sem painel fixo; em 375px, embaixo no cartão, com 44px ou mais.
 - Responder dúvida funciona com teclado virtual aberto, campo e botão visíveis.
 - "Marcar tudo como lido" poupa itens "Precisa de você" e a emergência.

@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { Link, Navigate } from 'react-router'
 import {
   exportPatientData,
   getConsent,
@@ -15,11 +16,13 @@ import { useAppContext } from '../useAppContext.ts'
 import ConsentChoices, { type Choices } from './ConsentChoices.tsx'
 import DeletePatient from './DeletePatient.tsx'
 import { formatDay } from './format.ts'
+import PageHead from './PageHead.tsx'
 import styles from './Patient.module.css'
 import { useLoad } from './useLoad.ts'
 
-export default function DataTab() {
+export default function DataPage() {
   const { patient } = useAppContext()
+  const canEdit = patient.role === 'responsible'
   const load = useCallback(() => getConsent(patient.id), [patient.id])
   const { data: consent, failed, reload } = useLoad(load)
   const [draft, setDraft] = useState<Choices | null>(null)
@@ -38,17 +41,32 @@ export default function DataTab() {
     URL.revokeObjectURL(link.href)
   })
 
-  if (failed) {
+  if (!canEdit) return <Navigate to="/ficha" replace />
+
+  const head = (
+    <>
+      <Link to="/ficha" className={`${styles.textButton} ${styles.back}`}>
+        Voltar à ficha
+      </Link>
+      <PageHead title="Privacidade e dados" />
+    </>
+  )
+
+  if (failed || !consent) {
     return (
-      <StatusMessage
-        kind="error"
-        message="Não deu para carregar o consentimento."
-        onRetry={reload}
-      />
+      <div className={styles.page}>
+        {head}
+        {failed ? (
+          <StatusMessage
+            kind="error"
+            message="Não deu para carregar o consentimento."
+            onRetry={reload}
+          />
+        ) : (
+          <StatusMessage kind="loading" message="Carregando os dados…" />
+        )}
+      </div>
     )
-  }
-  if (!consent) {
-    return <StatusMessage kind="loading" message="Carregando os dados…" />
   }
 
   const { aiProcessing, photos } = draft ?? consent
@@ -57,7 +75,8 @@ export default function DataTab() {
   const erasesPhotos = consent.photos && !photos
 
   return (
-    <>
+    <div className={styles.page}>
+      {head}
       <PlanSection title="Consentimento">
         <li className={styles.value}>
           <p>
@@ -134,6 +153,6 @@ export default function DataTab() {
           />
         )}
       </Sheet>
-    </>
+    </div>
   )
 }

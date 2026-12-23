@@ -15,6 +15,7 @@ import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ContactForm from './ContactForm.tsx'
 import EditForm from './EditForm.tsx'
+import PageHead from './PageHead.tsx'
 import { telHref } from './format.ts'
 import styles from './Patient.module.css'
 import { BLOCKS, type Block } from './profileFields.ts'
@@ -34,7 +35,7 @@ function ageFrom(birthDate: string) {
   return birthdayAhead ? age - 1 : age
 }
 
-export default function PatientFile() {
+export default function FilePage() {
   const { patient } = useAppContext()
   const canEdit = patient.role === 'responsible'
   const load = useCallback(
@@ -54,17 +55,21 @@ export default function PatientFile() {
     return () => clearTimeout(timer)
   }, [saved])
 
-  if (failed) {
+  if (failed || !data) {
     return (
-      <StatusMessage
-        kind="error"
-        message="Não deu para carregar a ficha."
-        onRetry={reload}
-      />
+      <div className={styles.page}>
+        <PageHead title="Ficha" />
+        {failed ? (
+          <StatusMessage
+            kind="error"
+            message="Não deu para carregar a ficha."
+            onRetry={reload}
+          />
+        ) : (
+          <StatusMessage kind="loading" message="Carregando a ficha…" />
+        )}
+      </div>
     )
-  }
-  if (!data) {
-    return <StatusMessage kind="loading" message="Carregando a ficha…" />
   }
 
   const { profile, plan } = data
@@ -101,7 +106,8 @@ export default function PatientFile() {
     )
 
   return (
-    <>
+    <div className={styles.page}>
+      <PageHead title="Ficha" />
       <div className={styles.identity}>
         <p className={styles.fullName}>{profile.fullName}</p>
         <p className={styles.soft}>{ageFrom(profile.birthDate)} anos</p>
@@ -205,6 +211,12 @@ export default function PatientFile() {
         ])}
       </PlanSection>
 
+      {canEdit && (
+        <Link to="/ficha/dados" className={styles.discreet}>
+          Privacidade e dados
+        </Link>
+      )}
+
       <Sheet
         open={editing !== null}
         size="form"
@@ -240,6 +252,6 @@ export default function PatientFile() {
           />
         )}
       </Sheet>
-    </>
+    </div>
   )
 }

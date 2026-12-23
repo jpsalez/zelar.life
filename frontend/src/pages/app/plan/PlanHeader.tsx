@@ -5,7 +5,6 @@ import type { Option } from '../../../utils/radio.ts'
 import styles from './PlanHeader.module.css'
 
 type PlanHeaderProps<T extends string> = {
-  title?: string
   tabs: Option<T>[]
   tab: T
   onTab: (tab: T) => void
@@ -17,7 +16,6 @@ type PlanHeaderProps<T extends string> = {
 
 // Cabeçalho fixo: título e botão (computador) e as abas.
 export default function PlanHeader<T extends string>({
-  title = 'Plano de cuidados',
   tabs,
   tab,
   onTab,
@@ -28,7 +26,7 @@ export default function PlanHeader<T extends string>({
   return (
     <header className={styles.head}>
       <div className={styles.line}>
-        <h1 className={styles.title}>{title}</h1>
+        <h1 className={styles.title}>Plano de cuidados</h1>
         {addLabel && (
           <button
             type="button"
@@ -41,7 +39,7 @@ export default function PlanHeader<T extends string>({
         )}
       </div>
       <Segmented
-        label={`Abas: ${title}`}
+        label="Abas do plano"
         options={tabs}
         value={tab}
         onChange={onTab}

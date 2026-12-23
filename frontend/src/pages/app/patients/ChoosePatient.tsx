@@ -25,7 +25,7 @@ export default function ChoosePatient() {
 
   function openFile({ id }: Patient) {
     selectPatient(id)
-    navigate('/paciente')
+    navigate('/ficha')
   }
 
   function attend(patient: Patient) {

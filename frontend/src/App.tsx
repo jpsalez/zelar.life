@@ -6,8 +6,10 @@ import PlanPage from './pages/app/plan/PlanPage.tsx'
 import AssistantGate from './pages/app/AssistantGate.tsx'
 import SchedulePage from './pages/app/schedule/SchedulePage.tsx'
 import ChoosePatient from './pages/app/patients/ChoosePatient.tsx'
+import CarePage from './pages/app/patient/CarePage.tsx'
+import DataPage from './pages/app/patient/DataPage.tsx'
+import FilePage from './pages/app/patient/FilePage.tsx'
 import NewPatient from './pages/app/patient/NewPatient.tsx'
-import PatientPage from './pages/app/patient/PatientPage.tsx'
 import AuthLayout from './pages/auth/AuthLayout.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
 import InviteSignUp from './pages/auth/InviteSignUp.tsx'
@@ -32,7 +34,9 @@ export default function App() {
         <Route path="/escala" element={<SchedulePage />} />
         <Route path="/pacientes" element={<ChoosePatient />} />
         <Route path="/pacientes/novo" element={<NewPatient />} />
-        <Route path="/paciente/:tab?" element={<PatientPage />} />
+        <Route path="/ficha" element={<FilePage />} />
+        <Route path="/ficha/dados" element={<DataPage />} />
+        <Route path="/familia" element={<CarePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

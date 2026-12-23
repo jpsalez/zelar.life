@@ -12,23 +12,23 @@ import Avatar from '../../../components/Avatar.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import { initials } from '../../../utils/initials.ts'
+import PlanActions from '../plan/PlanActions.tsx'
 import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import { describeRoles, formatShift, telHref } from './format.ts'
 import InvitationRow from './InvitationRow.tsx'
 import Invite from './Invite.tsx'
 import MemberDetail from './MemberDetail.tsx'
+import PageHead from './PageHead.tsx'
 import styles from './Patient.module.css'
 import { useLoad } from './useLoad.ts'
 
-type PeopleTabProps = {
-  inviting: boolean
-  onCloseInvite: () => void
-}
+const INVITE_LABEL = 'Convidar pessoa'
 
-export default function PeopleTab({ inviting, onCloseInvite }: PeopleTabProps) {
+export default function CarePage() {
   const { patient } = useAppContext()
   const canEdit = patient.role === 'responsible'
+  const [inviting, setInviting] = useState(false)
   const load = useCallback(
     () =>
       Promise.all([
@@ -47,17 +47,29 @@ export default function PeopleTab({ inviting, onCloseInvite }: PeopleTabProps) {
   // Reenviar reabre o mesmo painel do convite pronto.
   const [resent, setResent] = useState<Invitation | null>(null)
 
-  if (failed) {
+  const head = (
+    <PageHead
+      title="Família e cuidadores"
+      addLabel={canEdit ? INVITE_LABEL : undefined}
+      onAdd={() => setInviting(true)}
+    />
+  )
+
+  if (failed || !data) {
     return (
-      <StatusMessage
-        kind="error"
-        message="Não deu para carregar a equipe."
-        onRetry={reload}
-      />
+      <div className={styles.page}>
+        {head}
+        {failed ? (
+          <StatusMessage
+            kind="error"
+            message="Não deu para carregar a equipe."
+            onRetry={reload}
+          />
+        ) : (
+          <StatusMessage kind="loading" message="Carregando a equipe…" />
+        )}
+      </div>
     )
-  }
-  if (!data) {
-    return <StatusMessage kind="loading" message="Carregando a equipe…" />
   }
 
   const { members, invitations, shifts } = data
@@ -65,12 +77,13 @@ export default function PeopleTab({ inviting, onCloseInvite }: PeopleTabProps) {
 
   function closeInvite() {
     setResent(null)
-    onCloseInvite()
+    setInviting(false)
   }
 
   return (
-    <>
-      <PlanSection title={`Quem cuida de ${patient.name}`}>
+    <div className={styles.page}>
+      {head}
+      <PlanSection title={`Equipe de ${patient.name}`}>
         {members.map((person) => (
           <li key={person.id} className={styles.person}>
             <button
@@ -162,6 +175,9 @@ export default function PeopleTab({ inviting, onCloseInvite }: PeopleTabProps) {
           <Invite invitation={resent} onCreated={reload} onDone={closeInvite} />
         )}
       </Sheet>
-    </>
+      {canEdit && (
+        <PlanActions addLabel={INVITE_LABEL} onAdd={() => setInviting(true)} />
+      )}
+    </div>
   )
 }

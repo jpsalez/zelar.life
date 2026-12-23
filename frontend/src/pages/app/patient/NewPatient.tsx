@@ -85,7 +85,7 @@ export default function NewPatient() {
           <button
             type="button"
             className="button button-secondary"
-            onClick={() => navigate('/paciente/pessoas')}
+            onClick={() => navigate('/familia')}
           >
             Convidar quem ajuda
           </button>

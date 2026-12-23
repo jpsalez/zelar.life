@@ -22,7 +22,7 @@ export default function MedicationsTab({
   onPhoto,
 }: MedicationsTabProps) {
   const noPhoto =
-    'A foto da receita precisa do consentimento de IA, em Ficha e família, aba Dados.'
+    'A foto da receita precisa do consentimento de IA, em Ficha, Privacidade e dados.'
 
   if (medications.length === 0) {
     return canEdit ? (

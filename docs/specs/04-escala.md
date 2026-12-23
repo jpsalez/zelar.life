@@ -133,7 +133,7 @@ Iniciar turno não exige papel de cuidador (contrato, seção 5); a escala conti
 
 ## Fora desta entrega
 
-Avisos na Caixa de entrada (spec 05) e solicitações na aba Pessoas de Ficha e família (spec 09); troca direta entre cuidadores; turno pelo Assistente (spec 11); calendário externo (fora da versão 1); ponto e folha (fora do produto).
+Avisos na Caixa de entrada (spec 05) e solicitações em Família e cuidadores (spec 09); troca direta entre cuidadores; turno pelo Assistente (spec 11); calendário externo (fora da versão 1); ponto e folha (fora do produto).
 
 ## Pronto quando
 

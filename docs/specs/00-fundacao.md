@@ -81,9 +81,9 @@ Regras:
 
 No celular e no tablet (menos de 1000px), depois do login ou do cadastro o app abre em "Escolher paciente" (`/pacientes`); no computador, no Assistente. Recarga e link direto ficam na própria rota.
 
-A ficha e as pessoas são **uma tela só**, "Ficha e família" (antes "Paciente"), com as abas Ficha, Pessoas e Dados (spec 09). "Escolher paciente" (`/pacientes`) é outra tela.
+"Ficha" (`/ficha`) e "Família e cuidadores" (`/familia`) são **duas telas, sem abas**, cada uma com o seu item de menu; "Privacidade e dados" (`/ficha/dados`) abre por um link no fim da Ficha, só para o responsável (spec 09). "Escolher paciente" (`/pacientes`) é outra tela.
 
-Itens do menu agora: Assistente, Tarefas, Plano, Escala e Ficha e família, mais "Trocar paciente". Depois do back-end entram Caixa de entrada, Passagem de turno, Relatório e Reposição (`/reposicao`). Consultas, tarefas avulsas, Mural, Documentos e "Aconteceu algo" não existem.
+Itens do menu agora: Assistente, Tarefas, Plano, Escala, Ficha e Família e cuidadores, mais "Trocar paciente". Depois do back-end entram Caixa de entrada, Passagem de turno, Relatório e Reposição (`/reposicao`). Consultas, tarefas avulsas, Mural, Documentos e "Aconteceu algo" não existem.
 
 A caixa de saída (`/envios`, spec 15) não é item do menu: abre pelo indicador e pelo menu da conta. Quem acumula papéis vê a soma do que cada papel permite.
 
@@ -117,7 +117,7 @@ Offline é promessa só do app Android; as regras completas são da spec 15. O q
 
 ## Telas sem protótipo
 
-No computador: **zona central** = o conteúdo da tela, uma coluna de até 44rem com cabeçalho de tela e, abaixo, régua, lista ou formulário. **Contexto** fica sempre o do paciente; só vira outro conteúdo (resumo, filtros) se a tela for sobre o paciente e precisar de um apoio fixo. **Divida o centro** em duas colunas só quando houver lista e edição lado a lado (Plano, Ficha e família na aba Pessoas): a lista à esquerda e o detalhe na gaveta, não um terceiro painel. Detalhe e formulário curto abrem na gaveta; formulário longo ocupa o centro. A tela Ficha e família e a conta escondem o contexto e deixam o centro com 44rem. No celular: uma coluna, casca móvel, ação principal fixa acima da hotbar, detalhe em folha.
+No computador: **zona central** = o conteúdo da tela, uma coluna de até 44rem com cabeçalho de tela e, abaixo, régua, lista ou formulário. **Contexto** fica sempre o do paciente; só vira outro conteúdo (resumo, filtros) se a tela for sobre o paciente e precisar de um apoio fixo. **Divida o centro** em duas colunas só quando houver lista e edição lado a lado (Plano, Família e cuidadores): a lista à esquerda e o detalhe na gaveta, não um terceiro painel. Detalhe e formulário curto abrem na gaveta; formulário longo ocupa o centro. As telas Ficha e Família e cuidadores e a conta escondem o contexto e deixam o centro com 44rem. No celular: uma coluna, casca móvel, ação principal fixa acima da hotbar, detalhe em folha.
 
 ## Processo
 

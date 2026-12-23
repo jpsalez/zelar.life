@@ -18,7 +18,7 @@ export default function AssistantGate() {
         funciona normalmente.
       </p>
       {!canTurnOn && <p>Quem liga é o familiar responsável.</p>}
-      <Link to={canTurnOn ? '/paciente/dados' : '/tarefas'} className="button">
+      <Link to={canTurnOn ? '/ficha/dados' : '/tarefas'} className="button">
         {canTurnOn ? 'Ligar o assistente' : 'Ver as tarefas'}
       </Link>
     </section>

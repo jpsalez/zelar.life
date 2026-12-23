@@ -20,7 +20,7 @@ O que cada tela tem e faz: `docs/planejamento-telas.md`. Aqui está como constru
 | 01 | `01-tarefas-e-registros.md`, tarefas do dia e registros | construída |
 | 03 | `03-plano-de-cuidados.md` | construído |
 | 04 | `04-escala.md` | construída |
-| 09 | `09-paciente-e-consentimento.md`, "Escolher paciente" e "Ficha e família" | construída em parte |
+| 09 | `09-paciente-e-consentimento.md`, "Escolher paciente", "Ficha" e "Família e cuidadores" | construída em parte |
 | 10 | `10-emergencia-e-sons.md`, Emergência | construída em parte |
 | 11 | `11-assistente-estados.md` | em construção |
 
