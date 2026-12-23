@@ -5,19 +5,19 @@
 - **Rota:** `/plano` · **Arquivos:** `frontend/src/pages/app/plan/`
 - **Quem usa:** o responsável edita e vê o Histórico; cuidador e familiar só leem
 - **Planejamento:** seção 6.3 de `docs/planejamento-telas.md` (campos na 2.3)
-- **Depende de:** spec 01 (`Sheet`, `Segmented`, `FormError`), `DayLayout`, spec 09 (alergias), `13-tarefas-avulsas-e-reposicao` (Reposição), `15-offline-e-android`
+- **Depende de:** spec 01 (`Sheet`, `Segmented`, `FormError`), `DayLayout`, spec 09 (alergias), spec 13 (Reposição, depois do back-end), `15-offline-e-android`
 - **Desenho aprovado:** Penpot, página "Plano de cuidados"
 
 ## Intenção
 
-A fonte da verdade do cuidado: dela saem tarefas, lembretes, atrasos e respostas. A ação principal do responsável é adicionar medicação; a de quem só lê é achar um remédio ou contato e, se preciso, ligar.
+A fonte da verdade do cuidado: dela saem tarefas, lembretes, atrasos e respostas. A ação principal do responsável é adicionar medicação; a de quem só lê é achar um remédio ou contato e, se preciso, ligar ou **Sugerir ao responsável**.
 
 ## Layout
 
 Desenho do Penpot, fundação (direção A) e paleta do `CLAUDE.md`. A tela fica dentro do `DayLayout`, com o contexto do paciente.
 
 ### Celular (base)
-Topo compacto e abas (`Segmented` em pílula, rola na horizontal): Medicações, Rotinas, Cuidados, Contatos e, só para o responsável, Histórico. Uma linha por item (nome, até duas linhas de apoio, seta). Medicações em "Ativas", "Se necessário" e "Suspensas" (recolhida). Tocar abre o detalhe em folha de baixo. A barra fixa mostra as ações do responsável (**+ Medicação** e **Foto da receita**; nas outras abas com formulário, o botão da aba; em Histórico, Cuidados e Contatos não há barra). Para quem só lê, volta o cartão "próxima tarefa". Formulários em folha de 88dvh com pé fixo ("Como vai ficar" e **Salvar**).
+Casca móvel (spec 00) e abas (`Segmented` em pílula, rola na horizontal): Medicações, Rotinas, Cuidados, Contatos e, só para o responsável, Histórico. Uma linha por item (nome, até duas linhas de apoio, seta). Medicações em "Ativas", "Se necessário" e "Suspensas" (recolhida). Tocar abre o detalhe em folha de baixo. A barra fixa mostra as ações do responsável (**+ Medicação** e **Foto da receita**; nas outras abas com formulário, o botão da aba; em Histórico, Cuidados e Contatos não há barra). Para quem só lê, volta o cartão "próxima tarefa" e, no pé da lista, **Sugerir ao responsável**. Formulários em folha de 88dvh com pé fixo ("Como vai ficar" e **Salvar**).
 
 ### Tablet (600 a 999px)
 Igual ao celular, em coluna de 40rem; folha de 32rem.
@@ -71,9 +71,8 @@ type Routine = {
   status: 'active' | 'suspended'; suspendedReason?: string; createdAt: string
 }
 type CareNote = { id: string; kind: 'restriction' | 'protocol'; title: string; text: string }
-type Contact = { id: string; kind: 'doctor' | 'emergency' | 'health_plan' | 'pharmacy'; name: string; phone: string; note?: string }
 type HistoryEntry = { id: string; at: string; effectiveFrom: string; by: string; what: string; before?: string; after?: string; reason?: string }
-type CarePlan = { version: number; medications: Medication[]; routines: Routine[]; notes: CareNote[]; contacts: Contact[] }
+type CarePlan = { version: number; medications: Medication[]; routines: Routine[]; notes: CareNote[] } // contatos vêm da Ficha (tipo Contact, spec 09)
 type PlanItem = { kind: 'medication' | 'routine'; id: string }
 
 getPlan(patientId: string): Promise<CarePlan>
@@ -84,23 +83,36 @@ suspendPlanItem(patientId: string, item: PlanItem, reason: string, effectiveFrom
 reactivatePlanItem(patientId: string, item: PlanItem, effectiveFrom: string): Promise<void>
 deletePlanItem(patientId: string, item: PlanItem): Promise<void> // só nas primeiras 24 h
 readPrescription(photo: File): Promise<Omit<Medication, 'id' | 'status' | 'createdAt'>[]>
+
+// api/questions.ts: dúvidas e sugestões ao responsável
+type Question = {
+  id: string; patientId: string; text: string
+  by: string; createdAt: string
+  answer?: { text: string; by: string; at: string } // sem resposta: pendente
+}
+createQuestion(patientId: string, text: string): Promise<Question> // qualquer membro
+answerQuestion(questionId: string, text: string): Promise<Question> // só o responsável, uma vez
+listQuestions(patientId: string): Promise<Question[]> // responsável: todas; os demais: as próprias
 ```
 
-Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metformina 850 mg 08:00, 12:00 e 20:00, após a refeição; Dipirona 500 mg "se dor ou febre", mín. 6 h, máx. 4; Sinvastatina suspensa. Rotinas: Banho 09:00–10:00; Pressão e glicemia 07:30. Contatos: Dra. Helena, Farmácia Central. Seu José: plano menor (só leitura).
+Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metformina 850 mg 08:00, 12:00 e 20:00, após a refeição; Dipirona 500 mg "se dor ou febre", mín. 6 h, máx. 4; Sinvastatina suspensa. Rotinas: Banho 09:00–10:00; Pressão e glicemia 07:30. Seu José: plano menor (só leitura).
 
 ## Interações
 
 - Aba é estado da página, não da URL.
+- **Nova medicação:** só **Nome**, **Dose** e **Horários** (com o "Quando"); o resto (forma, via, dias, condição, duração, tolerância, quem prescreveu, observação, "Vale a partir de") fica em **Mais opções**, com os valores padrão.
+- **Sugerir ao responsável** (cuidador e familiar; entra junto com a Caixa de entrada, onde se responde): campo de texto e **Enviar**; cria uma `Question`. Depois: "Enviei ao responsável. Você recebe a resposta na Caixa de entrada." Precisa de internet.
 - Salvar fecha o formulário, mostra o item e devolve o foco à linha. "Vale a partir de" (padrão: agora) em todo formulário e na suspensão e reativação.
 - "Quando" é `Segmented` (Horários fixos / A cada X horas / Se necessário); o digitado permanece ao voltar. A prévia atualiza a cada tecla.
 - Tolerância já vem preenchida: 60 min para medicação, 30 min para rotina.
 - Via injetável mostra "Só profissional habilitado" no detalhe e nas Tarefas.
 - **Alergia:** ao salvar remédio cujo nome está nas alergias do paciente, aviso "Dona Maria tem alergia registrada a [nome]." [Salvar assim mesmo] [Voltar]. A comparação é por nome, não reconhece classes, e a tela não promete mais que isso.
-- **"Está acabando":** botão no detalhe do remédio, para qualquer membro; põe o item na Reposição, sem contagem de estoque. Já está na lista: "Já está na Reposição." sem duplicar.
+- **"Está acabando":** botão no detalhe do remédio, para qualquer membro; põe o item na Reposição, sem contagem de estoque. Entra junto com a Reposição, depois do back-end. Já está na lista: "Já está na Reposição." sem duplicar.
 - Suspender exige motivo. "Excluir" só nas primeiras 24 h, com confirmação ("Excluir a Losartana? Isso é para cadastro errado.").
 - **Foto da receita:** só com internet e consentimento de IA. "Lendo a receita...", formulário preenchido com "Confira antes de salvar" e "Receita: 1 de 2"; nada é salvo sem o responsável revisar.
 - Faixa crítica de Sinais vitais traz os valores padrão e "Confirme com o médico".
-- Contato: telefone é link `tel:` com "Ligar".
+- Contatos: só leitura aqui, telefone como link `tel:` com "Ligar". O responsável vê **Editar na Ficha** (contatos e plano de saúde só se editam na Ficha, spec 09).
+- Horários de refeição só se editam aqui, nas rotinas do tipo refeição; a Ficha apenas mostra.
 - Teclado: abas com setas; Esc fecha o painel e o foco volta à origem.
 
 ## Regras para o back-end
@@ -113,8 +125,10 @@ Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metform
 | Criar, editar, suspender, reativar, excluir, foto da receita | sim | não | não |
 | Ver o Histórico | sim | não | não |
 | "Está acabando" | sim | sim | sim |
+| Sugerir ao responsável | | sim | sim |
+| Responder sugestão | sim | não | não |
 
-Cuidador e familiar apenas sugerem. A IA só propõe mudança no plano, com antes e depois, e o responsável confirma.
+Cuidador e familiar apenas sugerem (`Question`, que avisa o responsável, spec 05). A IA só propõe mudança no plano, com antes e depois, e o responsável confirma.
 
 **Estados e validações**
 - Item: `active` ou `suspended`; exclusão é lógica e permanece no Histórico.
@@ -165,8 +179,6 @@ Limitações do front atual: "Vale a partir de" só vai para o Histórico; as Ta
 
 ## Perguntas em aberto
 
-1. Como cuidador e familiar **sugerem** uma mudança (tela, Mural, Assistente)?
-2. Como marcar uma rotina como **procedimento** de profissional habilitado? Para remédio basta a via injetável; rotina não tem campo para isso.
-3. Excluir nas primeiras 24 h um item que já tem registros é permitido?
-4. "Está acabando" aparece também no detalhe da tarefa (spec 01)?
-5. Cuidados e Contatos: quando ganham formulário? A ficha de emergência (spec 10) depende dos contatos.
+1. Excluir nas primeiras 24 h um item que já tem registros é permitido?
+2. "Está acabando" aparece também no detalhe da tarefa (spec 01)?
+3. Cuidados: quando ganham formulário?

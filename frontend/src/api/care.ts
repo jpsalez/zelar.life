@@ -3,11 +3,13 @@
 
 export type Role = 'caregiver' | 'responsible' | 'family'
 
-export type Patient = { id: string; name: string; role: Role }
-
-export type Summary = { pending: number; late: number; unread: number }
-
-export type Reply = { text: string; record?: { title: string; detail: string } }
+export type Patient = {
+  id: string
+  name: string
+  role: Role
+  deleteAt?: string // ISO; exclusão pedida, ainda dá para desfazer
+  assistantOff?: boolean // consentimento sem IA
+}
 
 export const ROLE_LABELS: Record<Role, string> = {
   caregiver: 'Cuidador',
@@ -15,62 +17,59 @@ export const ROLE_LABELS: Record<Role, string> = {
   family: 'Familiar',
 }
 
-const patients: Patient[] = [
+// Sempre um array novo a cada mudança, para quem desenha a lista perceber.
+let patients: Patient[] = [
   { id: 'maria', name: 'Dona Maria', role: 'responsible' },
   { id: 'jose', name: 'Seu José', role: 'caregiver' },
 ]
 
-const unread: Record<string, number> = { maria: 2, jose: 1 }
+const listeners = new Set<() => void>()
 
-const medications = [
-  'Losartana 50 mg',
-  'Metformina 850 mg',
-  'Sinvastatina 20 mg',
-]
+export function subscribePatients(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
-const thinkingDelay = () => new Promise((resolve) => setTimeout(resolve, 900))
+function setPatients(next: Patient[]) {
+  patients = next
+  listeners.forEach((listener) => listener())
+}
 
 export function getPatients() {
   return patients
 }
 
-export function getUnread(patientId: string) {
-  return unread[patientId]
+export function assertResponsible(patientId: string) {
+  const patient = patients.find(({ id }) => id === patientId)
+  if (patient?.role !== 'responsible') {
+    throw new Error('Só o familiar responsável pode fazer isso.')
+  }
 }
 
-export async function sendMessage(patient: Patient, text: string) {
-  await thinkingDelay()
-  const lower = text.toLowerCase()
-  const medication = medications.find((name) =>
-    lower.includes(name.split(' ')[0].toLowerCase()),
-  )
-  const time = new Date().toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+// Quem só cuida não cadastra paciente (spec 09).
+export const canAddPatient = (list: Patient[]) =>
+  list.length === 0 || list.some(({ role }) => role === 'responsible')
 
-  if (medication) {
-    return {
-      text: 'Anotado!',
-      record: { title: medication, detail: `Dada às ${time}` },
-    } satisfies Reply
+export function addPatient(name: string) {
+  const patient: Patient = {
+    id: crypto.randomUUID(),
+    name,
+    role: 'responsible',
   }
-  if (lower.includes('ontem')) {
-    return {
-      text: `Ontem ${patient.name} tomou todos os remédios no horário. A pressão ficou em 13 por 8 de manhã e a noite foi tranquila.`,
-    }
-  }
-  if (lower.includes('falta')) {
-    return {
-      text: 'Ainda faltam a metformina das 12:00, o almoço e a caminhada das 16:00.',
-    }
-  }
-  if (lower.includes('como')) {
-    return {
-      text: `${patient.name} está bem hoje: tomou o café, os remédios da manhã e a pressão está normal. A metformina das 12:00 está atrasada.`,
-    }
-  }
-  return {
-    text: `Recebi. Quando o assistente estiver conectado, vou responder com base no histórico de ${patient.name}.`,
-  }
+  setPatients([...patients, patient])
+  return patient
+}
+
+export function updatePatient(id: string, fields: Partial<Patient>) {
+  setPatients(
+    patients.map((patient) =>
+      patient.id === id ? { ...patient, ...fields } : patient,
+    ),
+  )
+}
+
+export function removePatient(id: string) {
+  setPatients(patients.filter((patient) => patient.id !== id))
 }

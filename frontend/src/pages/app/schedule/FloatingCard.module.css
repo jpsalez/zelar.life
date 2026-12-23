@@ -1,0 +1,35 @@
+.card {
+  position: fixed;
+  inset: auto;
+  width: 21rem;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-xlarge);
+  background: var(--white);
+  box-shadow: 0 0.5rem 2rem var(--shadow);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.title {
+  padding-right: 3rem;
+  font-size: var(--text-lead);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}
+
+.close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  border: 0;
+  border-radius: 50%;
+  background: var(--rose);
+  cursor: pointer;
+}

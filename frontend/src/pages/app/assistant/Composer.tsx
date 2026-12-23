@@ -24,9 +24,15 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
 
   return (
     <form className={styles.composer} onSubmit={handleSubmit}>
+      {speech.error && (
+        <p className={styles.hint} role="alert">
+          {speech.error}
+        </p>
+      )}
       <div className={styles.field}>
         <textarea
           rows={1}
+          readOnly={disabled}
           value={text}
           aria-label="Mensagem"
           placeholder={speech.listening ? 'Ouvindo…' : 'Escreva ou fale…'}
@@ -61,7 +67,6 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
           </button>
         )}
       </div>
-      {speech.error && <p className={styles.hint}>{speech.error}</p>}
     </form>
   )
 }

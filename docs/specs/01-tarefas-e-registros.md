@@ -17,11 +17,12 @@ Ver só o que falta fazer hoje e registrar com um toque; dizer quando algo não 
 Segue `00-fundacao.md`, a paleta do `CLAUDE.md` e `prototipos/a/index.html`. Sem barra de filtros; progresso só como linha fina.
 
 - **Computador (1000px ou mais):** menu, centro e contexto do paciente. Centro: título "Tarefas", data, "6 de 12 feitas" e linha de progresso de 3px; abaixo a régua do dia em coluna de até 44rem. Contexto: paciente, quem cuida, alertas do dia e, no pé, o cartão azul-escuro da próxima tarefa com "Fiz" (pêssego) e "Não fiz".
-- **Celular e tablet:** topo compacto (menu, nome do paciente, aviso de atraso em âmbar), régua do dia e cartão "Próxima" fixo embaixo com "Fiz" e "Não fiz".
+- **Celular e tablet:** casca móvel (spec 00), aviso de atraso em âmbar abaixo do nome, régua do dia e cartão "Próxima" fixo acima da hotbar com "Fiz" e "Não fiz".
+- **Mudança de medicação:** o cuidador que ainda não confirmou vê, acima da régua, o que mudou e **Vi a mudança** (mesma confirmação da passagem e da Caixa de entrada; funciona sem internet).
 - **Régua do dia:** por hora. Feitas em cinza com "Feita às 12:05 · Joana" e marca verde; "Em parte", "Não feita" e "Não observada" em cinza com o motivo e marca neutra; a fazer com círculo de 2.75rem; atrasada em âmbar com "Atrasada"; linha "Agora" (argila) entre passado e futuro. No celular as feitas ficam recolhidas ("Feitas").
 - **Se necessário:** bloco rosado no fim ("Dipirona 500 mg · 1 de 4 nas últimas 24 h · desde 14:30") com "Dar agora".
 - **Detalhe e formulário:** gaveta de 26rem (computador) ou folha de baixo (celular). Tocar a linha abre o detalhe; o círculo registra direto.
-- **Aviso "Registrado. [Desfazer]"** (8 s): pílula acima da barra fixa (celular) ou no pé do centro (computador).
+- **Aviso de registro** (8 s): diz o que foi salvo ("Banho registrado. [Desfazer]"), sem cobrir o cartão da próxima tarefa (spec 00).
 
 ## Peças
 
@@ -38,7 +39,7 @@ Segue `00-fundacao.md`, a paleta do `CLAUDE.md` e `prototipos/a/index.html`. Sem
 
 ```ts
 // src/api/records.ts
-export type RecordType = 'medication' | 'meal' | 'bath' | 'vitals' | 'exercise' | 'sleep' | 'incident' | 'mood' | 'visit'
+export type RecordType = 'medication' | 'meal' | 'bath' | 'vitals' | 'exercise' | 'sleep' | 'incident' | 'mood' | 'visit' | 'hygiene' | 'hydration' | 'repositioning' | 'diaper' | 'walk' | 'other' // cobre todo RoutineType da spec 03
 export type RecordStatus = 'done' | 'partial' | 'notDone' | 'notObserved'
 export type TaskStatus = 'pending' | RecordStatus // "atrasada" e "agora" são calculados, não são gravados
 export type Task = {
@@ -87,12 +88,12 @@ Dados de exemplo: plano de um dia inteiro de Dona Maria (remédios, refeições,
 
 ## Interações
 
-- **Círculo e "Fiz":** grava `done` com a hora de agora e os valores padrão; aparece "Registrado. [Desfazer]". Sinais vitais, sono, ocorrência e "Se necessário" abrem o formulário.
+- **Círculo e "Fiz":** grava `done` com a hora de agora e os valores padrão; aparece "[o que foi salvo] registrado. [Desfazer]". Sinais vitais, sono, ocorrência e "Se necessário" abrem o formulário.
 - **Tocar na linha:** abre o detalhe e o formulário, com tarefa e hora preenchidas. Tarefa registrada: quem pode corrigir vê o formulário com o campo obrigatório "Por que corrigir?"; os demais, só leitura com o histórico. Mostra "corrigido" quando houver correção e "Registrado pelo Assistente às 08:02" quando for o caso.
 - **"Não fiz":** ao lado de "Fiz", no detalhe e no cartão da próxima. Abre "Não foi feito": tarefa e hora prevista, escolha entre **Não fiz** (marcada), **Em parte** e **Não observado**, "Por quê?" com frases prontas, texto obrigatório e hora. Frases por tipo: refeição ("Recusou comer", "Sem apetite", "Dormindo", "Passando mal"); medicação ("Recusou o remédio", "Vomitou", "Acabou o remédio", "Dormindo"); banho e exercício ("Recusou", "Muito cansada", "Passando mal"); sinais ("Sem o aparelho", "Recusou", "Dormindo"); outras ("Recusou", "Dormindo", "Passando mal").
 - **Hora:** "HH:MM" em 24h, no fuso do paciente. Não aceita hora futura. Registro até 24 h atrás é livre, contadas da hora do fato até o lançamento no aparelho (não até o envio); mais antigo, só o responsável. Anterior ao momento de salvar mostra "registrado depois"; fora do horário previsto, "Previsto 12:00 · registrado 14:10".
-- **Se necessário:** o detalhe mostra o motivo do plano, o intervalo mínimo e o máximo em 24 h corridas. No limite não há "Dar agora"; fica o link "Já foi dada", que exige justificativa, grava com `overLimit` e avisa o responsável.
-- **Só profissional habilitado:** injetáveis e procedimentos mostram esse texto, com ícone, na linha e no detalhe.
+- **Se necessário:** o detalhe mostra o motivo do plano, o intervalo mínimo e o máximo em 24 h corridas. "Dar agora" antes do intervalo mínimo avisa ("A última foi às 14:30. O intervalo é de 6 h.") [Dar assim mesmo] [Voltar]. No limite não há "Dar agora"; fica o link "Já foi dada", que exige justificativa, grava com `overLimit` e avisa o responsável.
+- **Só profissional habilitado:** injetáveis e procedimentos mostram esse texto, com ícone, na linha e no detalhe. É só um aviso: não impede registrar.
 - **Foto:** "Anexar foto" no formulário (lesão, pele).
 - **Observação:** campo opcional em todo formulário; "Observação" solta grava na régua, no horário dela.
 - **Sinais vitais:** fora do normal, "Acima do normal" (âmbar + ícone); crítico, "Faixa crítica" (vermelho + ícone). Salvar valor crítico pede "Está certo? [Está certo] [Corrigir]"; confirmado, dispara a emergência (spec 10).
@@ -146,7 +147,7 @@ Sem consentimento do paciente não há registro. Quem perde o acesso não lê ma
 
 ## Fora desta entrega
 
-Fila real e lembretes do aparelho (`15-offline-e-android`); push; registro pelo Assistente (spec 11; a tela só o exibe); tarefa avulsa e Reposição (`13-tarefas-avulsas-e-reposicao`); consultas (`12-consultas-e-agenda`); resumo do dia (chega na Caixa de entrada). Mapa corporal está fora da versão 1.
+Fila real e lembretes do aparelho (`15-offline-e-android`); push; registro pelo Assistente (spec 11; a tela só o exibe); Reposição (spec 13, depois do back-end); resumo do dia (chega na Caixa de entrada). Mapa corporal está fora da versão 1.
 
 ## Pronto quando
 
@@ -178,8 +179,6 @@ Fila real e lembretes do aparelho (`15-offline-e-android`); push; registro pelo 
 
 1. Onde escolher "Em parte" e "Não observado": acima está a proposta (dentro de "Não foi feito"), que precisa ser desenhada. Refeição aceita pela metade vira "Em parte" sozinha?
 2. Qual o prazo do Desfazer no servidor (a tela mostra 8 s), contado do lançamento no aparelho?
-3. No "se necessário", dar antes do intervalo mínimo segue a mesma regra do máximo? Acima assumi que sim.
-4. Cuidador sem habilitação pode marcar "Fiz" em injetável ou procedimento?
-5. Quantas fotos por registro, e de que tamanho?
-6. O ditado funciona sem internet?
-7. Observação opcional e observação solta não estão no desenho aprovado: desenhar ou retirar.
+3. Quantas fotos por registro, e de que tamanho?
+4. O ditado funciona sem internet?
+5. Observação opcional e observação solta não estão no desenho aprovado: desenhar ou retirar.

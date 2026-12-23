@@ -1,0 +1,54 @@
+.strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.weekday {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  text-transform: uppercase;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.day[aria-current="date"] .number {
+  background: var(--rose);
+}
+
+.day[aria-pressed="true"] .number {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+}
+
+.dot[data-vacant="true"] {
+  background: var(--ink);
+}

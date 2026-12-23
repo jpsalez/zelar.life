@@ -1,6 +1,7 @@
 import { Mail, Smartphone, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHomePath } from '../../hooks/useHomePath.ts'
 import { signUp } from '../../api/auth.ts'
 import FormError from '../../components/FormError.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
@@ -16,6 +17,7 @@ export default function SignUpForm({
   inviteEmail,
 }: SignUpFormProps) {
   const navigate = useNavigate()
+  const home = useHomePath()
   const [phone, setPhone] = useState('')
 
   const { handleSubmit, error, pending } = useFormSubmit(async (form) => {
@@ -26,7 +28,7 @@ export default function SignUpForm({
       password: String(form.get('password')),
       inviteCode,
     })
-    navigate('/')
+    navigate(home)
   })
 
   const submitLabel = inviteCode ? 'Criar conta e aceitar' : 'Criar conta'

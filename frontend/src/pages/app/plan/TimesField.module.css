@@ -1,0 +1,65 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.time,
+.add {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: var(--touch-small);
+  border-radius: var(--radius-pill);
+}
+
+.time {
+  padding: 0 0 0 var(--space-4);
+  border: 2px solid var(--field-border);
+  background: var(--white);
+}
+
+.time:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-ring);
+}
+
+.time input {
+  width: 4.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+}
+
+.time input:focus-visible {
+  outline: none;
+}
+
+.time input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.add {
+  padding: 0 var(--space-4);
+  border: 0;
+  background: var(--rose);
+  font-weight: 500;
+  cursor: pointer;
+}

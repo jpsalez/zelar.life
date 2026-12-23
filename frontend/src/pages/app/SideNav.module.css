@@ -1,0 +1,192 @@
+/* Celular e tablet: o menu fica atrás da tela; o conteúdo entra junto. */
+.nav {
+  position: absolute;
+  inset: 0 0 var(--hotbar-height);
+  background: var(--ink);
+  color: var(--white);
+  visibility: hidden;
+  touch-action: pan-y;
+  transition: visibility 0s 0.36s;
+}
+
+.open {
+  visibility: visible;
+  transition: none;
+}
+
+/* O arco azul que envolve a tela deslocada: mesma caixa e mesmo eixo dela, um
+   pouco maior, mais inclinado e chegando logo depois. */
+.halo {
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--hotbar-height));
+  border-radius: 30% 0 0 30% / 50% 0 0 50%;
+  background: var(--blue);
+  transform: translateX(
+      calc((var(--menu-width) - 1.25rem) * var(--menu-progress))
+    )
+    rotate(calc(-7deg * var(--menu-progress)))
+    scale(calc(1 - 0.04 * var(--menu-progress)));
+  transform-origin: 0 calc((100% - var(--hotbar-height)) / 2);
+  pointer-events: none;
+  transition: transform 0.36s var(--ease-turn);
+}
+
+.halo::before {
+  content: "";
+  position: absolute;
+  inset: -1.5% 0 -1.5% -0.75rem;
+  border: 1.5px solid var(--field-border);
+  border-radius: inherit;
+  opacity: 0.35;
+}
+
+.open .halo {
+  --menu-progress: 1;
+
+  transition: transform 0.44s var(--ease-turn) 0.03s;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--menu-width);
+  height: 100%;
+  /* A folga à direita é do arco, para ele não encostar nos nomes. */
+  padding: var(--space-6) 2.25rem var(--space-4) var(--space-4);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+@media (max-width: 359px) {
+  .body {
+    padding-left: var(--space-2);
+    font-size: var(--text-body-small);
+  }
+}
+
+/* Entram em sequência curta; saem juntos. */
+.item {
+  opacity: var(--menu-progress);
+  transform: translateX(calc((var(--menu-progress) - 1) * 1.5rem));
+  transition:
+    opacity 0.18s var(--ease-drawer),
+    transform 0.18s var(--ease-drawer);
+}
+
+.open .item {
+  --menu-progress: 1;
+
+  transition:
+    opacity 0.22s var(--ease-drawer),
+    transform 0.22s var(--ease-drawer);
+  transition-delay: calc(110ms + var(--order, 0) * 25ms);
+}
+
+.halo[data-dragging],
+.item[data-dragging] {
+  transition: none;
+}
+
+.switch {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--on-ink-faint);
+}
+
+.footer {
+  margin-top: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo.halo {
+    opacity: var(--menu-progress);
+  }
+
+  .halo.halo,
+  .item.item {
+    transition: opacity 0.15s !important;
+  }
+}
+
+.brand {
+  padding: 0 var(--space-3) var(--space-6);
+}
+
+.mark {
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 999px) {
+  .inHotbar {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .nav {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-6) var(--space-3);
+    overflow-y: auto;
+    visibility: visible;
+  }
+
+  .body {
+    display: contents;
+  }
+
+  .halo,
+  .switch {
+    display: none;
+  }
+
+  .item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .brand {
+    display: grid;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .logo {
+    display: none;
+  }
+
+  .mark {
+    display: block;
+  }
+}
+
+@media (min-width: 1280px) {
+  .nav {
+    padding-inline: var(--space-4);
+  }
+
+  .brand {
+    display: block;
+    padding-inline: var(--space-3);
+  }
+
+  .logo {
+    display: block;
+  }
+
+  .mark {
+    display: none;
+  }
+}

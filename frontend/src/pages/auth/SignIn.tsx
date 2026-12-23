@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from 'react-router'
 import { acceptInvite, signIn } from '../../api/auth.ts'
+import { useHomePath } from '../../hooks/useHomePath.ts'
 import FormError from '../../components/FormError.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
 import TextField from '../../components/TextField.tsx'
@@ -15,7 +16,10 @@ import styles from './auth.module.css'
 
 export default function SignIn() {
   const navigate = useNavigate()
-  const destination: Location | string = useLocation().state?.from ?? '/'
+  const home = useHomePath()
+  const from: Location | undefined = useLocation().state?.from
+  // Quem chegou por um link direto volta para ele.
+  const destination = from && from.pathname !== '/' ? from : home
   const [searchParams] = useSearchParams()
   const inviteCode = searchParams.get('convite')
 

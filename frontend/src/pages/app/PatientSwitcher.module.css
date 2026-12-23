@@ -1,0 +1,140 @@
+.switcher {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-3);
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bar {
+  padding: 0.375rem 0;
+}
+
+.bar .text strong {
+  font-size: 1.25rem;
+}
+
+.heading {
+  padding: 0;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.text span {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+}
+
+.heading .text strong {
+  font-size: var(--text-title);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
+}
+
+.heading .text span {
+  font-size: var(--text-base);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+}
+
+/* Lista de pacientes: abaixo do botão que a abre. */
+.menu {
+  width: min(20rem, 100vw - 1.5rem);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+/* À mão: a altura do botão que abre a lista (a barra do topo; no painel, o
+   respiro de cima mais o nome). Se esses mudarem, ajustar aqui. */
+.headingMenu {
+  inset: 6.75rem var(--space-4) auto auto;
+}
+
+.menuTitle {
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.option .avatar {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--linen);
+  color: var(--ink);
+}
+
+.option[aria-current="true"] .avatar {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.add {
+  min-height: var(--touch-small);
+  margin-top: var(--space-1);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.selected {
+  margin-left: auto;
+  color: var(--blue);
+}
+
+@media (hover: hover) {
+  .option:hover {
+    background: var(--rose);
+  }
+}
+
+@media (min-width: 1000px) {
+  /* Ao lado do menu, que ocupa `--nav-width`. */
+  .barMenu {
+    inset: 4.5rem auto auto calc(var(--nav-width) + var(--space-6));
+  }
+}

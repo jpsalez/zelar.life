@@ -1,0 +1,136 @@
+.screen {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: var(--space-6) var(--space-5)
+    max(var(--space-6), env(safe-area-inset-bottom));
+  border: 0;
+  background: var(--emergency);
+  color: var(--white);
+  font-size: 1.25rem;
+}
+
+.content,
+.info,
+.actions {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.content {
+  max-width: 36rem;
+  margin-inline: auto;
+}
+
+.screen h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.15;
+}
+
+.screen h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.address {
+  font-size: var(--text-heading);
+  font-weight: 700;
+}
+
+.call,
+.outline,
+.back {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.call,
+.outline {
+  min-height: 4rem;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--white);
+}
+
+.call {
+  background: var(--white);
+  color: var(--emergency);
+}
+
+.outline {
+  background: transparent;
+  color: var(--white);
+}
+
+.back {
+  min-height: var(--touch-small);
+  border: 0;
+  background: none;
+  color: var(--white);
+  text-decoration: underline;
+}
+
+.screen :focus-visible {
+  outline-color: var(--white);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.actions p:empty {
+  display: none;
+}
+
+.record summary {
+  min-height: var(--touch-small);
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.record h3 {
+  margin-top: var(--space-4);
+}
+
+.record ul {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.record li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (min-width: 1000px) {
+  .screen {
+    padding: var(--space-12) var(--space-8);
+  }
+
+  .content {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-12);
+    max-width: 64rem;
+  }
+
+  .address {
+    font-size: var(--text-display);
+    line-height: 1.15;
+  }
+}

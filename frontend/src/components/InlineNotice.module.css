@@ -1,0 +1,13 @@
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--rose);
+  font-size: var(--text-small);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}

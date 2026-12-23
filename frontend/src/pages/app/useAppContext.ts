@@ -1,18 +1,34 @@
 import { useOutletContext } from 'react-router'
 import type { User } from '../../api/auth.ts'
-import type { Patient, Summary } from '../../api/care.ts'
+import type { Patient } from '../../api/care.ts'
+import type { Task } from '../../api/records.ts'
 
 export type Shift = { startedAt: string }
+export type ActiveShift = Shift & { patientId: string }
 
 export type AppContext = {
   user: User
+  patients: Patient[]
   patient: Patient
-  summary: Summary
-  shift: Shift | null
+  selectPatient: (id: string) => void
+  today: string // fixo desde que o app abriu
+  todayTasks: Task[] | null
+  shift: Shift | null // o turno, se for do paciente atual
+  activeShift: ActiveShift | null
+  shiftElsewhere: string | null // nome de quem tem o turno, se for outro
+  startShiftFor: (patientId: string) => void
   startShift: () => void
-  endShift: () => void
+  requestEndShift: () => void // pede confirmação
+  endShift: () => void // direto: só quem já confirmou
   refreshSummary: () => void
+  callEmergency: () => void
 }
+
+// O que o cadastro usa; é o único que abre sem nenhum paciente.
+export type NewPatientContext = Pick<
+  AppContext,
+  'user' | 'patients' | 'selectPatient'
+>
 
 export function useAppContext() {
   return useOutletContext<AppContext>()

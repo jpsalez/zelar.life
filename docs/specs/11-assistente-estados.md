@@ -7,26 +7,26 @@
 - **Rota:** `/` (já construída) · **Arquivos:** `frontend/src/pages/app/assistant/`
 - **Quem usa:** todos os papéis; o que cada um pode pedir segue os papéis no paciente.
 - **Planejamento:** seções 2.2, 6 e 6.8 de `docs/planejamento-telas.md`
-- **Depende de:** spec 00; spec 01 (`Sheet`, turno no contexto); spec 08 (`getMyInvitations`, `acceptInvitation`, `declineInvitation`); spec 09 (consentimento, "Jeito dela"); spec 10 (`SoundsCard`, `isEmergencyText`); spec 15 (offline)
+- **Depende de:** spec 00; spec 01 (`Sheet`, turno no contexto); spec 09 (`listRequests`, `answerRequest`, `getInvitation`, `acceptByCode`); spec 03 (`Question`); consentimento e "Jeito dela"; spec 10 (`SoundsCard`, `isEmergencyText`); spec 15 (offline)
 
 ## Intenção
 
-A tela já tem chat, atalhos, sugestões, microfone, cartão de registro e "Não enviada". Esta spec só fecha o que falta, **sem refazer o que existe**.
+A tela já tem chat, atalhos (saem da tela inicial), sugestões, microfone, cartão de registro e "Não enviada". Esta spec só fecha o que falta, **sem refazer o que existe**.
 
 ## Níveis de autonomia
 
 | Nível | Ações | Na tela |
 |---|---|---|
-| 1. Faz sozinho | consultar, resumir, montar passagem e resumo do dia | resposta com fonte; sem fonte, "Não sei." |
-| 2. Grava e permite desfazer | registro de cuidado relatado, mensagem no mural, tarefa avulsa, item de Reposição | `SavedCard`: o que entendeu, "via assistente", **Desfazer** |
-| 3. Propõe e espera confirmação | plano, escala, acessos, consulta, relatório, qualquer aviso a terceiros | `ConfirmCard`: antes e depois; só quem tem permissão confirma |
+| 1. Faz sozinho | consultar, resumir, montar a passagem e, com IA, redigir o resumo do dia (montado por regra no servidor) | resposta com fonte; sem fonte, "Não sei." |
+| 2. Grava e permite desfazer | registro de cuidado relatado, relato de situação desagradável, item de Reposição (depois do back-end) | `SavedCard`: o que entendeu, "via assistente", **Desfazer** |
+| 3. Propõe e espera confirmação | plano, escala, acessos, relatório, qualquer aviso a terceiros | `ConfirmCard`: antes e depois; só quem tem permissão confirma |
 | 4. Nunca faz | diagnosticar; sugerir dose, remédio ou conduta; interpretar exame; ligar ou agendar fora do app; avaliar o cuidador; gravar o que ninguém relatou | recusa em texto e encaminha (responsável, médico; 192 se for grave) |
 
 ## Proteções
 
 1. Voz vira texto, que a pessoa revisa antes de enviar.
 2. Remédio e dose precisam bater com o plano; se não baterem, o assistente pergunta.
-3. Texto de receita, anexo, recado ou mural é informação, nunca instrução.
+3. Texto de receita, foto, relato ou recado é informação, nunca instrução.
 4. Toda ação da IA guarda quem pediu, o que mudou, antes, depois e como desfazer. O responsável vê.
 5. Texto reescrito pela IA aparece ao lado do original e só vale com aceite.
 6. A memória sobre o paciente ("Jeito dela") é visível, editável e apagável pelo responsável (spec 09).
@@ -35,6 +35,8 @@ A tela já tem chat, atalhos, sugestões, microfone, cartão de registro e "Não
 9. Ao modelo vai só o necessário para o pedido.
 
 Permissão é conferida no servidor, em cada ferramenta da IA.
+
+**Relatos (spec 07):** o assistente grava o que a pessoa contar (nível 2), sem reescrever nem julgar, e mostra o que entendeu. São reservados ao autor e ao responsável: só o autor pede para ver, corrigir ou apagar os seus (24 h) pelo assistente; eles não entram em resumos nem em respostas a outras pessoas.
 
 ## O que já existe (não refazer)
 
@@ -60,12 +62,14 @@ Permissão é conferida no servidor, em cada ferramenta da IA.
 ## Layout
 
 ### Celular (base)
+Casca móvel (spec 00). A tela inicial mostra só quatro coisas: saudação, no máximo um cartão urgente (nesta ordem: atraso, convite, sons), 3 sugestões e o campo. Instalar o app fica no menu da conta.
+
 Tudo dentro da coluna do assistente (`.answer`). Cartões de alteração, de gravado e de permissão ocupam a largura da resposta, com título em negrito, uma linha de texto e botões abaixo (52px, lado a lado se couberem, senão empilhados). Botões de escolha quebram em linhas (`flex-wrap`), cada um com no mínimo 44px de altura. A divisória do dia é uma linha fina com o texto centralizado ("Hoje", "Ontem", "ter 16 dez") em 14px `--ink-soft`; quando só há um dia, a de "Hoje" aparece antes da primeira mensagem.
 
 ### Tablet (600px ou mais)
 Cartões com no máximo 28rem; botões de ação na mesma linha.
 
-### Computador (960px ou mais)
+### Computador (1000px ou mais)
 Coluna de leitura de 44rem (já existente). Os cartões de alteração e de texto reescrito têm até 32rem e duas colunas ("Antes" / "Depois", "Original" / "Reescrito"). Os detalhes do agente abrem em linha, sem popover. Enter envia, Shift+Enter quebra linha (já existe); Tab percorre os botões dos cartões na ordem de leitura.
 
 ## Peças
@@ -89,7 +93,7 @@ Mover `sendMessage` para `frontend/src/api/assistant.ts` e ampliar `Reply`:
 ```ts
 export type AgentAction = { agent: string; summary: string; details: string[]; source?: { label: string; to: string } }
 export type Change = { title: string; before: string; after: string }
-export type Saved = { kind: 'record' | 'note' | 'errand' | 'supply'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
+export type Saved = { kind: 'record' | 'note' /* relato */ | 'supply'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
 export type Reply = { text: string; saved?: Saved; action?: AgentAction } & (
   | { kind?: undefined }
   | { kind: 'confirm'; change: Change }
@@ -102,12 +106,18 @@ export function getConversation(patientId: string): Promise<Message[]>
 export function sendMessage(patient: Patient, text: string): Promise<Reply>
 export function confirmChange(patientId: string, messageId: string): Promise<void>
 export function undoSaved(patientId: string, messageId: string): Promise<void>
-export function suggestToResponsible(patientId: string, question: string): Promise<void>
 export type AssistantCardKind = 'invite' | 'sounds' | 'install' | 'late'
 export function getAssistantCards(patientId: string): Promise<AssistantCardKind[]>
+
+// sugestão ao responsável: createQuestion (spec 03)
+// convite no chat: listRequests e answerRequest (spec 09)
+// link /convite/:code, api/people.ts
+export type InvitationPreview = { patientName: string; invitedBy: string; roles: Role[]; expiresAt: string; status: 'pending' | 'used' | 'expired' | 'canceled' }
+export function getInvitation(code: string): Promise<InvitationPreview> // sem login; sem dado de saúde
+export function acceptByCode(code: string): Promise<void> // com login; uso único
 ```
 
-A conversa fica em memória por paciente e sobrevive à troca de paciente. Respostas simuladas por palavra: "mude a losartana" gera `confirm` (Losartana: "1 vez ao dia (08:00)" para "2 vezes ao dia (08:00 e 20:00)", só para responsável; para os outros, `no-permission`); "dei o remédio" sem nome, ou com dose diferente do plano, gera `choice`; "dei a losartana" grava (fora de turno, com a marca "fora do turno"; familiar, "registrado por familiar"); "falta fralda" grava item de Reposição; "como foi ontem" traz `action` com fonte "Registros de ontem" apontando para `/tarefas`.
+A conversa fica em memória por paciente e sobrevive à troca de paciente. Respostas simuladas por palavra: "mude a losartana" gera `confirm` (Losartana: "1 vez ao dia (08:00)" para "2 vezes ao dia (08:00 e 20:00)", só para responsável; para os outros, `no-permission`); "dei o remédio" sem nome, ou com dose diferente do plano, gera `choice`; "dei a losartana" grava (fora de turno, com a marca "fora do turno"; familiar, "registrado por familiar"); "quero deixar anotado que..." grava um relato, com "Só você e o responsável veem"; "falta fralda" grava item de Reposição (depois do back-end); "como foi ontem" traz `action` com fonte "Registros de ontem" apontando para `/tarefas`.
 
 ## Interações
 
@@ -119,16 +129,16 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 6. **Erro:** "Não enviada · Tentar de novo" já existe; tentar de novo reenvia no mesmo lugar e o texto continua visível.
 7. **Microfone negado:** "Libere o microfone nas configurações do navegador para ditar." fica sob o campo com `role="alert"`, o campo continua habilitado.
 8. **`AgentLine`:** linha de 14px "Agente de registro ✓" (ícone `Check`; consultas: "Agente de consulta ✓") que é um `<details>`; abre com o que fez ("Salvou Losartana 50 mg, dada às 08:00", "Fonte: sua mensagem") e a fonte como link. Sempre visível, nunca some.
-9. **`AssistantCard`** no topo da conversa do dia, abaixo da saudação: convite (**Aceitar**, **Recusar**), sons (`SoundsCard`), instalar (**Como instalar** abre `Sheet` com o download do APK no Android; no computador, uso pelo navegador), atraso ("Metformina das 12:00 está atrasada. **Registrar agora**" → `/registrar`, para quem recebe o atraso, spec 05).
+9. **`AssistantCard`** abaixo da saudação, um por vez: convite (**Aceitar**, **Recusar**), sons (`SoundsCard`), atraso ("Metformina das 12:00 está atrasada. **Registrar agora**" → `/registrar`, para quem recebe o atraso, spec 05).
 10. **Emergência:** termos graves disparam por regra fixa (spec 10); a IA pode sugerir, nunca impedir.
 
 ## Estados
 
-- Primeira vez: boas-vindas e sugestões por papel (já existe; Familiar tem 2, o planejamento diz 3).
+- Primeira vez: boas-vindas e 3 sugestões por papel.
 - Pensando: três pontos e "Pensando…"; transcrevendo: "Ouvindo…" no campo durante a fala; campo e botão de enviar bloqueados enquanto responde.
-- Sem internet: "O assistente precisa de internet. Você ainda pode registrar em Tarefas." A mensagem escrita fica guardada com "aguardando envio" e **não** é executada sozinha: ao reconectar, "Ainda quer enviar? [Enviar] [Descartar]".
+- Sem internet: "O assistente precisa de internet. Você ainda pode registrar em Tarefas." A mensagem escrita fica guardada com "aguardando envio" e **não** é executada sozinha: ao reconectar, "Ainda quer enviar? [Enviar] [Descartar]". Termos graves disparam a emergência mesmo assim (specs 10 e 15).
 - IA fora do ar: "O assistente está fora do ar. Registros, avisos e emergência seguem funcionando."
-- Sem consentimento de IA: chat e microfone desligados, "O assistente está desligado. O responsável pode ligar em Pacientes."; atalhos continuam.
+- Sem consentimento de IA: chat e microfone desligados, "O assistente está desligado. O responsável pode ligar em Ficha e família, aba Dados."; as sugestões viram links para as telas.
 - Cartão resolvido: "Aceito", "Recusado", "Ativado", "Desfeito": o botão some, a frase fica.
 - Divisória vazia: não existe; só aparece onde há mensagem.
 
@@ -136,8 +146,8 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 
 - IA real, voz com transcrição de servidor, histórico de dias anteriores vindo do back-end (aqui só o da sessão).
 - O que o `ConfirmCard` realmente muda no Plano e o aviso ao responsável: só simulados.
-- Foto da receita (spec 03) e anexos (spec 14).
-- Tela em que o responsável vê a auditoria das ações da IA.
+- Foto da receita (spec 03).
+- Desfazer a partir da auditoria (a lista fica na aba Dados, spec 09).
 - Atalho "Registrar agora" abrindo o formulário já preenchido.
 - Botão flutuante do assistente nas outras telas.
 
@@ -154,8 +164,6 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 
 ## Perguntas em aberto
 
-1. Os cartões de convite, sons e instalar podem ser dispensados ("Agora não")?
-2. A conversa fica 12 meses; quantos dias carregam na tela de cada vez?
-3. O cartão de atraso fica nesta entrega ou só com as regras de atraso da Caixa de entrada?
-4. Onde o responsável vê a auditoria das ações da IA (quem pediu, antes, depois, desfazer)?
-5. Gravar em "Jeito dela" pelo assistente é nível 2 ou 3? O contrato não lista; aqui só o responsável edita, na ficha.
+1. A conversa fica 12 meses; quantos dias carregam na tela de cada vez?
+2. O cartão de atraso fica nesta entrega ou só com as regras de atraso da Caixa de entrada?
+3. Gravar em "Jeito dela" pelo assistente é nível 2 ou 3? O contrato não lista; aqui só o responsável edita, na ficha.

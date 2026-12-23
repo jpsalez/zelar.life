@@ -1,0 +1,33 @@
+.form {
+  display: grid;
+}
+
+.fields {
+  display: grid;
+  gap: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+/* No celular o botão fica preso ao fim do painel, sempre à vista. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--sheet-gutter));
+  padding: 1rem var(--sheet-gutter) calc(1rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--linen);
+}
+
+.footer > :global(.button) {
+  width: 100%;
+}
+
+/* Em tela baixa o botão preso ocuparia espaço demais. */
+@media (max-height: 480px) {
+  .footer {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+    border-top: 0;
+  }
+}

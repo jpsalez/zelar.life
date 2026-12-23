@@ -12,12 +12,16 @@ export type Template = {
   time: string // "HH:mm", ou início da janela
   windowMinutes?: number // banho 09:00–10:00
   data: RecordData
-  asNeeded?: { takenBefore: number; maxPerDay: number; availableFrom: string }
+  asNeeded?: {
+    takenBefore: number
+    lastAt: string // "HH:mm" da última dose antes de o app abrir
+    maxPerDay: number
+    minIntervalHours: number
+  }
 }
 
 const given = (dose: string): RecordData => ({
   type: 'medication',
-  outcome: 'given',
   dose,
 })
 const meal = (food: string, accepted: 'all' | 'threeQuarters'): RecordData => ({
@@ -26,8 +30,8 @@ const meal = (food: string, accepted: 'all' | 'threeQuarters'): RecordData => ({
   accepted,
   fluidsMl: accepted === 'all' ? 0 : 200,
 })
-const bath: RecordData = { type: 'bath', kind: 'shower', outcome: 'done' }
-const exercise: RecordData = { type: 'exercise', outcome: 'done' }
+const bath: RecordData = { type: 'bath', kind: 'shower' }
+const exercise: RecordData = { type: 'exercise' }
 
 type Fields = Pick<Template, 'time' | 'title' | 'data'> & Partial<Template>
 
@@ -119,7 +123,12 @@ export const TEMPLATES: Record<string, Template[]> = {
       title: 'Dipirona 500 mg',
       time: '14:30',
       data: given('500 mg'),
-      asNeeded: { takenBefore: 1, maxPerDay: 4, availableFrom: '14:30' },
+      asNeeded: {
+        takenBefore: 1,
+        lastAt: '08:30',
+        maxPerDay: 4,
+        minIntervalHours: 6,
+      },
     },
   ],
   jose: [

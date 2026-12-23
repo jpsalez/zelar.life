@@ -1,16 +1,19 @@
-import { Check, ChevronsUpDown } from 'lucide-react'
-import { useRef } from 'react'
-import { type Patient, ROLE_LABELS } from '../../api/care.ts'
-import styles from './AppLayout.module.css'
+import { Check, ChevronsUpDown, UserPlus } from 'lucide-react'
+import { useId, useRef } from 'react'
+import { Link } from 'react-router'
+import { canAddPatient, type Patient, ROLE_LABELS } from '../../api/care.ts'
+import Avatar from '../../components/Avatar.tsx'
+import { initial } from '../../utils/initials.ts'
+import styles from './PatientSwitcher.module.css'
 
 type PatientSwitcherProps = {
   patients: Patient[]
   current: Patient
   onSelect: (id: string) => void
+  // "bar": na barra do topo. "heading": o nome grande do painel.
+  variant: 'bar' | 'heading'
+  className?: string
 }
-
-// Inicial do nome sem o tratamento: "Dona Maria" vira "M".
-const initial = (name: string) => name.split(' ').at(-1)?.[0]
 
 // O papel é de quem usa, não do paciente: "Você é familiar responsável".
 const yourRole = (patient: Patient) =>
@@ -20,26 +23,33 @@ export default function PatientSwitcher({
   patients,
   current,
   onSelect,
+  variant,
+  className = '',
 }: PatientSwitcherProps) {
   const list = useRef<HTMLDivElement>(null)
+  const listId = useId()
 
   return (
     <>
       <button
         type="button"
-        popoverTarget="patients"
-        className={styles.switcher}
+        popoverTarget={listId}
+        className={`${styles.switcher} ${styles[variant]} ${className}`}
         aria-label={`Paciente: ${current.name}. Trocar de paciente`}
       >
-        <span className={styles.avatar}>{initial(current.name)}</span>
-        <span className={styles.patientText}>
+        <span className={styles.text}>
           <strong>{current.name}</strong>
           <span>{yourRole(current)}</span>
         </span>
         <ChevronsUpDown size={16} aria-hidden className={styles.chevron} />
       </button>
 
-      <div id="patients" popover="auto" ref={list} className={styles.menu}>
+      <div
+        id={listId}
+        popover="auto"
+        ref={list}
+        className={`${styles.menu} ${styles[`${variant}Menu`]}`}
+      >
         <p className={styles.menuTitle}>Trocar de paciente</p>
         {patients.map((patient) => (
           <button
@@ -52,8 +62,8 @@ export default function PatientSwitcher({
               list.current?.hidePopover()
             }}
           >
-            <span className={styles.avatar}>{initial(patient.name)}</span>
-            <span className={styles.patientText}>
+            <Avatar label={initial(patient.name)} className={styles.avatar} />
+            <span className={styles.text}>
               <strong>{patient.name}</strong>
               <span>{yourRole(patient)}</span>
             </span>
@@ -62,6 +72,16 @@ export default function PatientSwitcher({
             )}
           </button>
         ))}
+        {canAddPatient(patients) && (
+          <Link
+            to="/pacientes/novo"
+            className={`${styles.option} ${styles.add}`}
+            onClick={() => list.current?.hidePopover()}
+          >
+            <UserPlus size={20} aria-hidden />
+            Adicionar familiar
+          </Link>
+        )}
       </div>
     </>
   )

@@ -1,0 +1,62 @@
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--emergency);
+  color: var(--white);
+}
+
+.text {
+  min-height: var(--touch-small);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.text small {
+  display: block;
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.action {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--white);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--white);
+  font-size: var(--text-body-small);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.banner :focus-visible {
+  outline-color: var(--white);
+}
+
+.ended {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--rule);
+  background: var(--rose);
+  font-weight: 600;
+  text-align: center;
+}

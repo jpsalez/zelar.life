@@ -1,25 +1,102 @@
 :root {
   --row-height: 3.5rem;
-  /* Paleta: fundo branco, ~30% preto, ~20% cinza e ~10% azul (só destaques).
-     Ver CLAUDE.md. */
-  --white: #fff;
-  --mist: #f5f5f7;
-  --ink: #1d1d1f;
-  --gray: #aaa;
-  --blue: #007aff;
-  /* Derivados: #aaa no branco não tem contraste para texto (WCAG). */
-  --ink-soft: #6e6e73;
-  --rule: color-mix(in srgb, var(--gray) 45%, var(--white));
-  --blue-ring: color-mix(in srgb, var(--blue) 18%, transparent);
-  --done: #2e7d4f;
-  --done-soft: #e7f4ec;
+  /* Paleta W1: neutros quentes dominam; azul-mirtilo é ação, argila só o "Agora". */
+  --linen: #f7f4ef;
+  --white: #fdfbf8;
+  --ink: #2f3a55;
+  --ink-soft: #5a5e70;
+  --gray: #6c6f7b;
+  --blue: #44506f;
+  --veil: #1b2338;
+  --rule: #e6e0d8;
+  --field-border: #cfc6bc;
+  --clay: #b96f58;
+  --clay-text: #9a4f3b;
+  --peach: #edbfab;
+  --rose: #f1e7e3;
+  --rose-deep: #ebd9d2;
+  --blue-ring: color-mix(in srgb, var(--blue) 22%, transparent);
+  --done: #5a6932;
+  --done-soft: #e8ecda;
   --warning: #b7791f;
+  --warning-text: color-mix(in srgb, var(--warning) 65%, var(--ink));
   --warning-soft: #fdf6e7;
   --emergency: #c62828;
   --font: "Manrope", system-ui, sans-serif;
   --touch: 3.25rem;
-  --radius: 0.75rem;
+  --touch-small: 2.75rem;
+  --duration-press: 0.15s;
+  --duration-state: 0.2s;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Escala de tipografia, espaçamento e raios (a mesma em todas as telas). */
+  --text-caption: 0.8125rem;
+  --text-small: 0.875rem;
+  --text-body-small: 0.9375rem;
+  --text-base: 1rem;
+  --text-large: 1.375rem;
+  --text-heading: 1.5rem;
+  --text-title: 1.75rem;
+  --text-lead: 1.125rem;
+  --text-display: 2.5rem;
+  --tracking-tight: -0.035em;
+  --tracking-heading: -0.02em;
+  --tracking-display: -0.04em;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --radius: 0.75rem;
+  --radius-large: 1rem;
+  --radius-xlarge: 1.5rem;
+  --radius-pill: 999px;
+
+  /* Camadas sobre o azul-mirtilo e sobre o fundo da tela. */
+  --scrim: color-mix(in srgb, var(--veil) 40%, transparent);
+  --shadow: color-mix(in srgb, var(--veil) 14%, transparent);
+  --on-ink-soft: var(--field-border);
+  --on-ink-hover: rgb(247 244 239 / 0.06);
+  --on-ink-faint: rgb(247 244 239 / 0.12);
+
+  /* Zonas da casca: menu, leitura e painel de contexto. */
+  --nav-width: 4.5rem;
+  --context-width: 20rem;
+  --measure: 56rem;
+  --measure-narrow: 40rem;
+  --drawer-width: 26rem;
+
+  /* Celular e tablet: a barra de baixo e o menu que a tela deslocada revela. */
+  --hotbar-height: calc(4.25rem + env(safe-area-inset-bottom));
+  --menu-width: min(18rem, 80vw);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A tela que gira: começa e termina devagar, para o movimento ser visto. */
+  --ease-turn: cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+@media (min-width: 1000px) {
+  :root {
+    --hotbar-height: 0px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --nav-width: 16rem;
+    --context-width: 22rem;
+  }
+}
+
+/* 0 fechado, 1 aberto: o menu do celular. Não herda, para o arraste não
+   recalcular o estilo da tela inteira. */
+@property --menu-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
 }
 
 *,
@@ -28,9 +105,18 @@
   box-sizing: border-box;
 }
 
+/* Tudo rola por roda, toque e teclado, sem barra visível. */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 body {
   margin: 0;
-  background: var(--white);
+  background: var(--linen);
   color: var(--ink);
   font: 1.0625rem / 1.5 var(--font);
   font-variant-numeric: tabular-nums;
@@ -38,6 +124,7 @@ body {
 }
 
 h1,
+h2,
 p,
 ul {
   margin: 0;
@@ -46,7 +133,7 @@ ul {
 h1 {
   font-size: clamp(1.75rem, 1.6rem + 0.6vw, 2rem);
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: var(--tracking-tight);
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -72,10 +159,10 @@ button {
   justify-content: center;
   min-height: var(--touch);
   padding: 0 1.5rem;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
   background: var(--ink);
-  color: #fff;
+  color: var(--white);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -121,8 +208,13 @@ button {
   cursor: progress;
 }
 
+.button-done {
+  border-color: var(--peach);
+  background: var(--peach);
+  color: var(--ink);
+}
+
 .button-secondary {
-  border-color: var(--gray);
   background: transparent;
   color: var(--ink);
 }
@@ -135,13 +227,20 @@ button {
   }
 
   .button-secondary:hover {
-    border-color: var(--ink);
-    color: #fff;
+    color: var(--white);
   }
 
   .button-secondary:hover::before {
     transform: translateY(0);
   }
+}
+
+.label {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .link {

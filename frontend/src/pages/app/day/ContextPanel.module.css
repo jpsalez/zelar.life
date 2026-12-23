@@ -1,0 +1,42 @@
+/* O `--gutter` vem do `.day` (DayLayout). */
+.context {
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.patient {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .context {
+    gap: var(--space-8);
+    padding: var(--space-10) var(--space-6);
+    overflow-y: auto;
+    background: var(--rose);
+    border-bottom: 0;
+  }
+
+  .patient {
+    display: block;
+  }
+
+  .emergency {
+    width: fit-content;
+    margin-bottom: var(--space-6);
+  }
+
+  /* A próxima tarefa fica no pé do painel. */
+  .context > :global([data-next-task]) {
+    order: 1;
+    margin-top: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .context {
+    padding-inline: var(--space-8);
+  }
+}

@@ -1,9 +1,12 @@
 # 15 — Offline e app Android
 
+> Implementada depois que o back-end estiver pronto.
+
 - **Rota:** `/envios` (caixa de saída); o resto atravessa todas as telas · **Arquivos:** `frontend/src/offline/`, `frontend/src/pages/app/sync/`, `frontend/android/` (Capacitor)
 - **Quem usa:** quem usa o app Android, em qualquer papel
+- **Casca móvel:** spec 00
 - **Contrato:** seções 7, 8, 10 e 11
-- **Depende de:** specs 01, 06, 10, 13 e 14; API real (sincronizar não existe com o simulado)
+- **Depende de:** specs 01, 06, 10 e 13; API real (sincronizar não existe com o simulado)
 
 ## Intenção
 
@@ -19,18 +22,18 @@ As mesmas do papel, conferidas no servidor **no envio**. O aparelho só mostra o
 
 | Funciona | Exige internet |
 |---|---|
-| Ver tarefas, plano, agenda, ficha de emergência e registros recentes | Entrar pela primeira vez |
+| Ver tarefas, plano, escala, ficha de emergência e registros recentes | Entrar pela primeira vez |
 | Registrar: feito, parcial, não feito, não observado, "se necessário", sinais, ocorrência, observação, foto | Assistente de IA |
 | Iniciar e encerrar turno; ler a passagem anterior e "Li e assumo"; confirmar mudança de medicação; recado da passagem | Mudar plano, escala ou acessos |
-| Criar, assumir e concluir tarefa avulsa; "Fui" na consulta; Reposição; mural | Relatório e convites |
+| Reposição | Relatório e convites |
 | Disparar, atender e encerrar emergência no aparelho | Avisar outras pessoas |
 | Corrigir ou desfazer o que não foi enviado | |
-| Lembretes de dose e consulta; ligar 192 e contatos | |
+| Lembretes de dose; ligar 192 e contatos | |
 
 Ação que exige internet fica desligada com o texto "Precisa de internet.".
 
 ### O que é baixado
-Por paciente: registros de hoje e dos 7 dias anteriores, agenda dos próximos 7, plano vigente (com a versão) e o que já vale no futuro, ficha de emergência, contatos, turnos, passagem mais recente, tarefas avulsas, Reposição e mural recente. Atualiza ao abrir, ao voltar ao app, ao reconectar e após cada envio.
+Por paciente: registros de hoje e dos 7 dias anteriores, escala dos próximos 7, plano vigente (com a versão) e o que já vale no futuro, ficha de emergência, contatos, turnos, passagem mais recente, e a Reposição. Atualiza ao abrir, ao voltar ao app, ao reconectar e após cada envio.
 
 ### Caixa de saída
 1. Tudo o que depende de internet e nasce no aparelho é gravado antes de qualquer tentativa de envio; sobrevive a fechar o app e reiniciar o aparelho.
@@ -55,7 +58,7 @@ Guardar a hora do fato (relógio do aparelho), a hora do lançamento no aparelho
 
 ### Emergência sem internet
 1. A regra é a mesma do código, no aparelho: botão, sinal crítico ou termos graves.
-2. Toca no aparelho e oferece **Ligar 192** e **Enviar SMS** (mensagem já escrita aos contatos; a pessoa confirma no app de mensagens).
+2. Toca no aparelho e oferece **Ligar 192** e **Enviar SMS** (mensagem já escrita aos contatos; a pessoa confirma no app de mensagens). Quem disparou vê também o endereço e **Foi engano** (spec 10).
 3. A tela diz: "Sem internet. A família só recebe o aviso do app quando a conexão voltar."
 4. Ao reconectar: "Emergência às 14:10, enviada às 14:35". Se já foi resolvida no aparelho, chega como informação, sem alarme.
 
@@ -79,7 +82,7 @@ Item da caixa: `queued` ("aguardando envio") → `sending` → `sent` ("enviado"
 type OutboxItem = {
   id: string // UUID criado no aparelho; chave de idempotência
   patientId: string
-  kind: 'emergency' | 'record' | 'shift' | 'handoff' | 'errand' | 'appointment' | 'post' | 'assistant_message'
+  kind: 'emergency' | 'record' | 'shift' | 'handoff' | 'supply' | 'assistant_message'
   operation: 'create' | 'update' | 'delete'
   payload: unknown // o mesmo DTO da API
   occurredAt: string // hora do fato
@@ -121,7 +124,7 @@ Direção A, paleta W1.
 
 ## Avisos
 
-- Lembretes de dose e consulta agendados no aparelho; reagendados a cada atualização de plano, turno ou agenda; cancelados quando o item é registrado. O push do mesmo lembrete não toca duas vezes.
+- Lembretes de dose agendados no aparelho; reagendados a cada atualização de plano ou turno; cancelados quando o item é registrado. O push do mesmo lembrete não toca duas vezes.
 - Quem recebe o lembrete local segue a seção 6 do contrato, com os turnos já baixados.
 - Recusa de envio: notificação para a própria pessoa.
 - Sem permissão de notificação: aviso fixo "As notificações estão desligadas. Você pode perder um remédio. [Ligar]".

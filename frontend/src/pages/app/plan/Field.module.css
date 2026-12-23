@@ -1,0 +1,48 @@
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.control {
+  position: relative;
+  display: block;
+}
+
+.control :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--field-border);
+  border-radius: var(--radius-large);
+  background: var(--white);
+  font-size: var(--text-base);
+  appearance: none;
+  transition:
+    border-color var(--duration-state),
+    box-shadow var(--duration-state);
+}
+
+.control select {
+  padding-right: var(--space-10);
+}
+
+.control :is(input, select, textarea)::placeholder {
+  color: var(--gray);
+}
+
+.control :is(input, select, textarea):focus-visible {
+  border-color: var(--blue);
+  outline: none;
+  box-shadow: 0 0 0 4px var(--blue-ring);
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  color: var(--ink);
+  pointer-events: none;
+  transform: translateY(-50%);
+}

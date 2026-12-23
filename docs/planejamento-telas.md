@@ -514,6 +514,8 @@ Um registro feito pelo Assistente mostra "Registrado pelo Assistente às 08:02" 
 3. Novo registro rápido **"Estado geral"**: [Animada][Normal][Abatida][Confusa][Agitada] (ajuda a IA a encontrar padrões).
 4. **Fotos** (por exemplo, da pele) só para o responsável e os cuidadores.
 
+**Nota de 22/12/2026: o Diário foi retirado.** Repetia as Tarefas. O registro rápido e o "Não fiz" com motivo e observação ficam na tela Tarefas (`docs/specs/01-tarefas-e-registros.md`). O texto abaixo é histórico.
+
 **Nota de 20/12/2026:** o usuário escolheu o nome **Diário** (rota `/diario`) e o modelo **resumo + linha do tempo**, como o extrato de um app de banco: resumo curto, quem cuida agora e a linha do tempo, em coluna única como a Tarefas. Saem os quatro cartões, os filtros e a linha de estado geral (vira entrada da linha do tempo). Spec: `docs/specs/02-diario.md`.
 
 ---

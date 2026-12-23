@@ -8,25 +8,36 @@ O que cada tela tem e faz: `docs/planejamento-telas.md`. Aqui está como constru
 
 ## Ordem e andamento
 
-| # | Spec | Por que nesta ordem | Estado |
-|---|---|---|---|
-| — | Entrar e cadastro | | pronta (17/12) |
-| — | Início / Assistente | | pronta (17/12), faltam estados (spec 11) |
-| 01 | `01-tarefas-e-registros.md` | A tela mais usada pelo cuidador e a mais "celular". Cria as peças compartilhadas e os dados de plano e registros que as outras reutilizam. | em refação (direção A); falta o "Não fiz" |
-| 02 | — | Diário retirado em 22/12/2026: repetia as Tarefas. O número fica vazio para os arquivos não mudarem de nome. | removida |
-| 03 | `03-plano-de-cuidados.md` | Edita o que as Tarefas já leem; os formulários maiores do sistema. | em construção (direção A) |
-| 04 | `04-escala.md` | Calendário; define quem está em turno. | a fazer |
-| 05 | `05-caixa-de-entrada.md` | Reúne avisos que as telas anteriores geram (turnos, atrasos, plano). | a fazer |
-| 06 | `06-passagem-de-turno.md` | Junta turno, registros e pendências; liga o "Iniciar/Encerrar turno" do topo. | a fazer |
-| 07 | `07-relatorio.md` | Só leitura dos dados que já existem; gráficos e impressão. | a fazer |
-| 08 | `08-pessoas-e-acesso.md` | Administração; independente das demais. | a fazer |
-| 09 | `09-paciente-e-consentimento.md` | Administração; independente das demais. | a fazer |
-| 10 | `10-emergencia-e-sons.md` | Atravessa todas as telas; entra quando elas existem. | a fazer |
-| 11 | `11-assistente-estados.md` | Completa o chat com os cartões que dependem das outras telas. | a fazer |
-| 12 | `12-consultas-e-agenda.md` | Tela nova; gera lembretes que a Caixa de entrada mostra. | a fazer |
-| 13 | `13-tarefas-avulsas-e-reposicao.md` | Tela nova; reutiliza lista e avisos já prontos. | a fazer |
-| 14 | `14-mural-e-documentos.md` | Tela nova; anexos e recados do grupo. | a fazer |
-| 15 | `15-offline-e-android.md` | Atravessa os registros das telas anteriores; entra quando existirem, junto do app Android. | a fazer |
+**Decisão de 23/12/2026:** o front agora tem só as telas que já existem. Caixa de entrada, Passagem de turno, Relatório e Reposição são implementados **depois que o back-end estiver pronto**. Consultas e agenda, tarefas avulsas, mural, documentos e a tela "Aconteceu algo" saíram do produto.
+
+### Front agora
+
+| # | Spec | Estado |
+|---|---|---|
+| — | Entrar e cadastro | pronta (17/12) |
+| — | Escolher paciente (spec 09) | construída |
+| — | Assistente (spec 11) | construído, faltam estados |
+| 01 | `01-tarefas-e-registros.md`, tarefas do dia e registros | construída |
+| 03 | `03-plano-de-cuidados.md` | construído |
+| 04 | `04-escala.md` | construída |
+| 09 | `09-paciente-e-consentimento.md`, "Escolher paciente" e "Ficha e família" | construída em parte |
+| 10 | `10-emergencia-e-sons.md`, Emergência | construída em parte |
+| 11 | `11-assistente-estados.md` | em construção |
+
+### Depois do back-end
+
+| # | Spec | O que é |
+|---|---|---|
+| 05 | `05-caixa-de-entrada.md` | Avisos num lugar só |
+| 06 | `06-passagem-de-turno.md` | Recado, resumo e pendências na troca de turno |
+| 07 | `07-relatorio.md` | Quatro tipos de relatório em PDF, montados por agente |
+| 13 | `13-tarefas-avulsas-e-reposicao.md` | Só a lista de Reposição de insumos |
+| 15 | `15-offline-e-android.md` | Offline e app Android (depende da API real) |
+
+### Sem tela própria ou retiradas
+
+- 02 (Diário, retirado em 22/12) e 08 (unida à 09): os números ficam vazios.
+- 12 (Consultas) e 14 (Mural e Documentos): retiradas em 23/12.
 
 ## Ciclo de cada tela
 

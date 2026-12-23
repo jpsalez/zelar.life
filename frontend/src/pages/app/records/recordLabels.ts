@@ -1,0 +1,78 @@
+import type {
+  BathData,
+  IncidentData,
+  MealData,
+  RecordData,
+  RecordType,
+  TaskStatus,
+} from '../../../api/records.ts'
+
+// Os tipos que têm formulário. "Estado geral" e "Observação de visita" entram
+// pelo Assistente.
+export type FormType = Exclude<RecordType, 'mood' | 'visit'>
+
+export const FORM_TYPES: FormType[] = [
+  'medication',
+  'meal',
+  'bath',
+  'vitals',
+  'exercise',
+  'sleep',
+  'incident',
+]
+
+export const TYPE_LABELS: Record<FormType, string> = {
+  medication: 'Medicação',
+  meal: 'Refeição',
+  bath: 'Banho e higiene',
+  vitals: 'Sinais vitais',
+  exercise: 'Exercício',
+  sleep: 'Sono',
+  incident: 'Ocorrência',
+}
+
+// O nome do registro quando ele não pertence a uma tarefa.
+export const recordTitle = ({ type }: RecordData) =>
+  type === 'mood' ? 'Estado geral' : TYPE_LABELS[type]
+
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  pending: 'Pendente',
+  late: 'Atrasada',
+  done: 'Feita',
+  doneLate: 'Feita com atraso',
+  skipped: 'Não feita',
+}
+
+export const toFormType = (type: RecordType) =>
+  FORM_TYPES.find((formType) => formType === type)
+
+export const MEAL_AMOUNTS: Record<MealData['accepted'], string> = {
+  all: 'Tudo',
+  threeQuarters: '3/4',
+  half: 'Metade',
+  quarter: '1/4',
+}
+
+export const BATH_KINDS: Record<BathData['kind'], string> = {
+  shower: 'Chuveiro',
+  bed: 'Leito',
+  seat: 'Assento',
+}
+
+export const SEVERITIES: Record<IncidentData['severity'], string> = {
+  mild: 'Leve',
+  moderate: 'Moderada',
+  severe: 'Grave',
+}
+
+const REASONS_BY_TYPE: Partial<Record<FormType, string[]>> = {
+  meal: ['Recusou comer', 'Sem apetite', 'Dormindo', 'Passando mal'],
+  medication: ['Recusou o remédio', 'Vomitou', 'Acabou o remédio', 'Dormindo'],
+  bath: ['Recusou', 'Muito cansada', 'Passando mal'],
+  exercise: ['Recusou', 'Muito cansada', 'Passando mal'],
+  vitals: ['Sem o aparelho', 'Recusou', 'Dormindo'],
+}
+
+// Frases prontas do "Não fiz"; só preenchem o texto, que continua livre.
+export const skipReasons = (type: FormType) =>
+  REASONS_BY_TYPE[type] ?? ['Recusou', 'Dormindo', 'Passando mal']

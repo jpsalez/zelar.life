@@ -28,7 +28,7 @@ Mobile first: o CSS base é o do celular. Pontos de quebra, os únicos: **600**,
 
 | Faixa | Largura | Estrutura |
 |---|---|---|
-| Celular | até 599px | Uma coluna, margem de 1.25rem. Topo compacto (botão de menu 2.75rem, nome do paciente, avisos). Menu em gaveta azul-mirtilo (`min(19rem, 86vw)`) com fundo escurecido. Cartão azul-escuro "próxima tarefa" fixo embaixo. Detalhe em folha de baixo. |
+| Celular | até 599px | Uma coluna, margem de 1.25rem. Casca móvel (abaixo). Cartão azul-escuro "próxima tarefa" fixo acima da hotbar. Detalhe em folha de baixo. |
 | Tablet | 600–999px | Igual ao celular, com tudo em coluna de 40rem centralizada (margem `max(1.5rem, (100% - 40rem) / 2)`); folha de baixo com 32rem. |
 | Computador | 1000–1279px | Três zonas em grade: menu só de ícones **4.5rem** \| centro \| contexto **20rem**. |
 | Computador largo | 1280px ou mais | Menu com texto **16rem** \| centro \| contexto **22rem**. |
@@ -37,7 +37,16 @@ Zonas do computador (tela de `100dvh`, o centro rola sozinho):
 
 - **Menu (azul-mirtilo `--ink`):** logotipo "Zelar." (luz em pêssego), itens de 3rem de altura com ícone de 1.5rem e texto claro, item ativo em `--blue`, contagem clara (na faixa estreita vira um ponto), usuário e turno no pé.
 - **Zona central (linho `--linen`):** cabeçalho da tela (título 2.5rem, data, ação), conteúdo em coluna de **no máximo 44rem**, centralizada, padding lateral `clamp(2rem, 4vw, 4rem)`.
-- **Contexto do paciente (rosado #F1E7E3):** nome e idade, quem cuida agora, alertas do dia e, no pé, o cartão azul-escuro da próxima tarefa. Padding 2.5rem 1.5rem (2.5rem 2rem a partir de 1280px). No celular o contexto vira o topo (botão de menu, nome, avisos em âmbar) e a próxima tarefa vira a barra fixa de baixo.
+- **Contexto do paciente (rosado #F1E7E3):** nome e idade, quem cuida agora, alertas do dia e, no pé, o cartão azul-escuro da próxima tarefa. Padding 2.5rem 1.5rem (2.5rem 2rem a partir de 1280px). No celular o contexto vira o topo (só o nome; alertas do dia logo abaixo) e a próxima tarefa vira o cartão fixo acima da hotbar.
+
+### Casca móvel (menos de 1000px)
+
+- **Topo:** só o nome do paciente. Sem seletor de paciente, sem "Iniciar turno" e sem botão de menu. Em "Escolher paciente" o topo não aparece.
+- **Hotbar** (barra fixa de baixo): Tarefas, Assistente, **Menu** (no meio), Escala e **Emergência**.
+- **Menu:** a tela se desloca e mostra o menu azul-mirtilo atrás dela, com "Trocar paciente" no topo.
+- **Turno:** começa em "Escolher paciente" (`/pacientes`, spec 09), com "Vou cuidar agora".
+
+As demais specs seguem esta casca e não a repetem. No computador, o seletor de paciente e o turno ficam na barra de cima.
 
 Regras:
 
@@ -70,14 +79,11 @@ Regras:
 
 ## Navegação das telas novas (23/12/2026)
 
-O menu ganha **um só item**, "Combinados", que reúne o que é da casa do paciente em abas; cada aba mantém a sua rota. No celular ele fica em "Mais"; as regras são das specs indicadas.
+No celular e no tablet (menos de 1000px), depois do login ou do cadastro o app abre em "Escolher paciente" (`/pacientes`); no computador, no Assistente. Recarga e link direto ficam na própria rota.
 
-| Aba | Rota | Spec | Quem vê |
-|---|---|---|---|
-| Consultas (consultas e exames) | `/consultas` | 12 | todos |
-| Afazeres (tarefas avulsas e Reposição) | `/afazeres` | 13 | todos |
-| Mural | `/mural` | 14 | todos |
-| Documentos | `/documentos` | 14 | responsável e cuidadores |
+A ficha e as pessoas são **uma tela só**, "Ficha e família" (antes "Paciente"), com as abas Ficha, Pessoas e Dados (spec 09). "Escolher paciente" (`/pacientes`) é outra tela.
+
+Itens do menu agora: Assistente, Tarefas, Plano, Escala e Ficha e família, mais "Trocar paciente". Depois do back-end entram Caixa de entrada, Passagem de turno, Relatório e Reposição (`/reposicao`). Consultas, tarefas avulsas, Mural, Documentos e "Aconteceu algo" não existem.
 
 A caixa de saída (`/envios`, spec 15) não é item do menu: abre pelo indicador e pelo menu da conta. Quem acumula papéis vê a soma do que cada papel permite.
 
@@ -87,7 +93,7 @@ A caixa de saída (`/envios`, spec 15) não é item do menu: abre pelo indicador
 - Emergência e itens pendentes não podem ser silenciados.
 - Tocar no push abre a tela do item. Um assunto resolvido sai sozinho; 3 ou mais iguais viram um.
 - O pedido de permissão é o cartão "Ativar sons e notificações" (spec 10).
-- Lembretes de dose e de consulta também são agendados no próprio aparelho (app Android, spec 15).
+- Lembretes de dose também são agendados no próprio aparelho (app Android, spec 15).
 
 ## Sem internet e envio (23/12/2026)
 
@@ -106,12 +112,12 @@ Offline é promessa só do app Android; as regras completas são da spec 15. O q
 - **Cartão escuro de ação principal:** fundo `--ink`, rótulo, título, hora e botão claro em pílula "Registrar". Um por tela, no pé do contexto (computador) ou fixo embaixo (celular, raio 1.5rem, 0.75rem da borda).
 - **Painel de contexto:** o do paciente, igual em todas as telas do paciente; não muda ao trocar de tela.
 - **Detalhe:** gaveta lateral de 26rem à direita no computador (padding 2rem, divisória à esquerda); folha de baixo no celular (até 88dvh, raio 1.5rem no topo). Título 1.75rem, texto, campo só com linha inferior, botões em pílula empilhados. Fecha com Esc, toque fora e botão.
-- **Aviso com "Desfazer":** pílula de cartão com anel `--rule`, texto 600 e botão rosado, por 8 s, acima da barra fixa (celular) ou no pé da zona central (computador).
+- **Aviso com "Desfazer":** pílula de cartão com anel `--rule`, texto 600 e botão rosado, por 8 s; diz o que foi salvo ("Banho registrado. [Desfazer]") e não cobre o cartão da próxima tarefa: no celular fica acima dele; no computador, no pé da zona central.
 - **Botões:** pílula de 3.25rem; cheio azul-escuro (principal), contorno azul-escuro de 2px (secundário), texto sublinhado (terciário), claro (sobre azul-escuro).
 
 ## Telas sem protótipo
 
-No computador: **zona central** = o conteúdo da tela, uma coluna de até 44rem com cabeçalho de tela e, abaixo, régua, lista ou formulário. **Contexto** fica sempre o do paciente; só vira outro conteúdo (resumo, filtros) se a tela for sobre o paciente e precisar de um apoio fixo. **Divida o centro** em duas colunas só quando houver lista e edição lado a lado (Plano, Pessoas): a lista à esquerda e o detalhe na gaveta, não um terceiro painel. Detalhe e formulário curto abrem na gaveta; formulário longo ocupa o centro. Telas sem paciente (Pessoas, conta) escondem o contexto e deixam o centro com 44rem. No celular: uma coluna, topo compacto, ação principal na barra de baixo, detalhe em folha.
+No computador: **zona central** = o conteúdo da tela, uma coluna de até 44rem com cabeçalho de tela e, abaixo, régua, lista ou formulário. **Contexto** fica sempre o do paciente; só vira outro conteúdo (resumo, filtros) se a tela for sobre o paciente e precisar de um apoio fixo. **Divida o centro** em duas colunas só quando houver lista e edição lado a lado (Plano, Ficha e família na aba Pessoas): a lista à esquerda e o detalhe na gaveta, não um terceiro painel. Detalhe e formulário curto abrem na gaveta; formulário longo ocupa o centro. A tela Ficha e família e a conta escondem o contexto e deixam o centro com 44rem. No celular: uma coluna, casca móvel, ação principal fixa acima da hotbar, detalhe em folha.
 
 ## Processo
 
@@ -124,11 +130,7 @@ No computador: **zona central** = o conteúdo da tela, uma coluna de até 44rem 
 - Toda função é `async` e tem a assinatura que a API real terá: na integração só o corpo muda.
 - Os dados simulados são um conjunto só e coerente: as Tarefas saem do Plano, o Relatório sai dos registros, a Caixa de entrada reflete a Escala. O que se registra numa tela aparece nas outras durante a sessão.
 - Pacientes de exemplo: Dona Maria (Carla é responsável) e Seu José (Carla é cuidadora), para ver os papéis.
-- Permissão vem dos papéis no paciente (responsável, cuidador, familiar; acumuláveis) e é conferida no servidor em cada operação e em cada ferramenta da IA. Estar fora do turno não impede registrar cuidado; o registro é marcado "fora do turno". O estado do turno hoje é local do `ShiftControl`: a primeira tela que precisar dele o sobe para o contexto do `AppLayout`.
-
-## Perguntas em aberto
-
-1. Um item de menu "Combinados" (proposta desta spec) ou um item por tela, como sugere a spec 12? **Depende do usuário.**
+- Permissão vem dos papéis no paciente (responsável, cuidador, familiar; acumuláveis) e é conferida no servidor em cada operação e em cada ferramenta da IA. Responsável, familiar e cuidador podem iniciar turno quando forem cuidar, com "Vou cuidar agora" em "Escolher paciente", um paciente por vez; encerrar pede confirmação (contrato, seção 5). Estar fora do turno não impede registrar cuidado; o registro é marcado "fora do turno". O estado do turno hoje é local do `ShiftControl`: a primeira tela que precisar dele o sobe para o contexto do `AppLayout`.
 
 ## Como uma tela fica pronta
 

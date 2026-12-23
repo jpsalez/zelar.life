@@ -1,0 +1,49 @@
+.alerts {
+  display: grid;
+}
+
+/* No celular só as atrasadas aparecem; sem nenhuma, a seção some. */
+.calm {
+  display: none;
+}
+
+.alerts h2 {
+  display: none;
+  padding-bottom: var(--space-1);
+}
+
+.alert {
+  padding: 0 0 var(--space-3);
+  font-size: var(--text-body-small);
+  font-weight: 600;
+}
+
+.late {
+  color: var(--warning-text);
+}
+
+.info {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .calm {
+    display: grid;
+  }
+
+  .alerts h2,
+  .info {
+    display: block;
+  }
+
+  .alert {
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--rule);
+    font-size: var(--text-base);
+    font-weight: 500;
+  }
+
+  .late {
+    font-weight: 600;
+  }
+}

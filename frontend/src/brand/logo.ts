@@ -1,6 +1,7 @@
 // A marca do Zelar, em traço fino: a casa (o "lar"), a vovó de vestido e
-// coque e o vovô careca e de bengala de mãos dadas, e um coração de balão
-// amarrado no telhado. Coordenadas numa grade 96x96.
+// coque e o vovô careca e de bengala de mãos dadas, e a luz acesa
+// no sótão. Coordenadas numa grade 96x96.
+// O public/favicon.svg repete as cores da paleta e deve acompanhá-la.
 export const LOGO_SIZE = 96
 export const LOGO_STROKE_WIDTH = 2.6
 
@@ -22,10 +23,4 @@ export const LOGO_HEADS = [
   { x: 58, y: 52.5, r: 5.5 }, // vovô
 ]
 
-export const LOGO_BALLOON = {
-  string: 'M76 28 C76 31 72 30 72 33 C72 35.2 69.6 34.2 68.6 31.4',
-  knot: 'M74.5 28 L76 25.4 L77.5 28 Z',
-  heart:
-    'M76 26 C68 21 66.5 15 70 12 C72.6 9.8 75.2 11 76 13 C76.8 11 79.4 9.8 82 12 C85.5 15 84 21 76 26 Z',
-  shine: { x: 72.4, y: 15.2, rx: 1.6, ry: 2.6, angle: -32 },
-}
+export const LOGO_LIGHT = { x: 48, y: 34, r: 9 }

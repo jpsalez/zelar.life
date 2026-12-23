@@ -1,0 +1,22 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+  padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
+}
+
+.actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-3);
+}
+
+.body .confirm {
+  border-color: var(--emergency);
+  background: var(--emergency);
+}
+
+@media (min-width: 1000px) {
+  .body {
+    padding-bottom: var(--space-8);
+  }
+}

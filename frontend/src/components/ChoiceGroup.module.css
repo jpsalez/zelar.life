@@ -21,9 +21,9 @@
   justify-content: center;
   min-height: var(--touch);
   padding: 0 0.5rem;
-  border: 1px solid var(--gray);
-  border-radius: var(--radius);
-  background: var(--white);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--rose);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
@@ -37,7 +37,6 @@
 }
 
 .choice[aria-checked="true"] {
-  border-color: var(--ink);
   background: var(--ink);
   color: var(--white);
 }

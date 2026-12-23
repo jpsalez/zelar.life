@@ -1,0 +1,177 @@
+import {
+  canDeletePlanItem,
+  isMedication,
+  type Medication,
+  type Routine,
+  type Schedule,
+} from '../../../api/plan.ts'
+import FormError from '../../../components/FormError.tsx'
+import { useAction } from '../../../hooks/useAction.ts'
+import {
+  CONDITION_LABELS,
+  daysText,
+  describeMedicationDetail,
+  describeRoutine,
+  formatDate,
+  hoursText,
+  joinList,
+  limitsText,
+  VITAL_LABELS,
+} from '../../../utils/planText.ts'
+import styles from './ItemDetail.module.css'
+
+type Fact = [label: string, value: string | undefined]
+
+function scheduleFacts(schedule: Schedule): Fact[] {
+  switch (schedule.kind) {
+    case 'fixed':
+      return [['Horários', joinList(schedule.times.toSorted())]]
+    case 'interval':
+      return [
+        [
+          'De quanto em quanto tempo',
+          `${hoursText(schedule.everyHours)}, a partir das ${schedule.startsAt}`,
+        ],
+      ]
+    case 'as_needed':
+      return [
+        ['Para quê', schedule.reason],
+        ['Mínimo entre doses', hoursText(schedule.minIntervalHours)],
+        ['Máximo por dia', String(schedule.maxPerDay)],
+      ]
+  }
+}
+
+function medicationFacts(medication: Medication): Fact[] {
+  const { schedule, days, condition, duration } = medication
+  const scheduled = schedule.kind !== 'as_needed'
+  return [
+    ...scheduleFacts(schedule),
+    [
+      'Dias',
+      scheduled && days.kind !== 'every_day' ? daysText(days) : undefined,
+    ],
+    [
+      'Junto com a comida',
+      condition === 'none' ? undefined : CONDITION_LABELS[condition],
+    ],
+    [
+      'Por quanto tempo',
+      duration.kind === 'continuous'
+        ? 'Contínuo'
+        : `Até ${formatDate(duration.until)}`,
+    ],
+    [
+      'Atrasada depois de',
+      scheduled ? `${medication.lateToleranceMinutes} minutos` : undefined,
+    ],
+    ['Receitada por', medication.prescribedBy],
+    ['Observações', medication.notes],
+  ]
+}
+
+function routineFacts(routine: Routine): Fact[] {
+  const { timing, recurrence, vitals } = routine
+  return [
+    [
+      'Quando',
+      timing.kind === 'fixed'
+        ? timing.time
+        : `Entre ${timing.from} e ${timing.to}`,
+    ],
+    ['Repete', daysText(recurrence)],
+    [
+      'O que medir',
+      vitals && joinList(vitals.measure.map((kind) => VITAL_LABELS[kind])),
+    ],
+    [
+      'Avisa a família',
+      vitals &&
+        vitals.measure
+          .map((kind) => limitsText(kind, vitals.critical[kind] ?? {}))
+          .join('; '),
+    ],
+    ['Atrasada depois de', `${routine.lateToleranceMinutes} minutos`],
+    ['Instruções', routine.instructions],
+  ]
+}
+
+type ItemDetailProps = {
+  item: Medication | Routine
+  canEdit: boolean
+  onEdit: () => void
+  onSuspend: () => void
+  onDelete: () => void
+  onReactivate: () => Promise<void>
+}
+
+// O detalhe de uma medicação ou rotina, com as ações do responsável.
+export default function ItemDetail({
+  item,
+  canEdit,
+  onEdit,
+  onSuspend,
+  onDelete,
+  onReactivate,
+}: ItemDetailProps) {
+  const reactivate = useAction(onReactivate)
+  const suspended = item.status === 'suspended'
+  const facts = (
+    isMedication(item) ? medicationFacts(item) : routineFacts(item)
+  ).filter((fact): fact is [string, string] => fact[1] !== undefined)
+
+  return (
+    <div className={styles.detail}>
+      <p className={styles.summary}>
+        {isMedication(item)
+          ? describeMedicationDetail(item)
+          : `${describeRoutine(item)}${item.vitals ? '' : '.'}`}
+      </p>
+      <dl className={styles.facts}>
+        {suspended && (
+          <div>
+            <dt className="label">Suspensa</dt>
+            <dd>{item.suspendedReason}</dd>
+          </div>
+        )}
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="label">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {canEdit && (
+        <div className={styles.actions}>
+          <FormError message={reactivate.error} />
+          <button type="button" className="button" onClick={onEdit}>
+            Editar
+          </button>
+          {suspended ? (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={reactivate.pending}
+              onClick={reactivate.run}
+            >
+              Reativar
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={onSuspend}
+            >
+              Suspender
+            </button>
+          )}
+          {canDeletePlanItem(item) && (
+            <button type="button" className={styles.delete} onClick={onDelete}>
+              Excluir
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

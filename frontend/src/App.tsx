@@ -1,8 +1,13 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import AppLayout from './pages/app/AppLayout.tsx'
+import DayLayout from './pages/app/day/DayLayout.tsx'
 import Tasks from './pages/app/tasks/Tasks.tsx'
-import Assistant from './pages/app/assistant/Assistant.tsx'
-import ComingSoon from './pages/app/ComingSoon.tsx'
+import PlanPage from './pages/app/plan/PlanPage.tsx'
+import AssistantGate from './pages/app/AssistantGate.tsx'
+import SchedulePage from './pages/app/schedule/SchedulePage.tsx'
+import ChoosePatient from './pages/app/patients/ChoosePatient.tsx'
+import NewPatient from './pages/app/patient/NewPatient.tsx'
+import PatientPage from './pages/app/patient/PatientPage.tsx'
 import AuthLayout from './pages/auth/AuthLayout.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
 import InviteSignUp from './pages/auth/InviteSignUp.tsx'
@@ -19,9 +24,16 @@ export default function App() {
         <Route path="/esqueci-a-senha" element={<ForgotPassword />} />
       </Route>
       <Route element={<AppLayout />}>
-        <Route path="/" element={<Assistant />} />
-        <Route path="/tarefas" element={<Tasks />} />
-        <Route path="*" element={<ComingSoon />} />
+        <Route path="/" element={<AssistantGate />} />
+        <Route element={<DayLayout />}>
+          <Route path="/tarefas" element={<Tasks />} />
+          <Route path="/plano" element={<PlanPage />} />
+        </Route>
+        <Route path="/escala" element={<SchedulePage />} />
+        <Route path="/pacientes" element={<ChoosePatient />} />
+        <Route path="/pacientes/novo" element={<NewPatient />} />
+        <Route path="/paciente/:tab?" element={<PatientPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   )

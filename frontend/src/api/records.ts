@@ -1,13 +1,21 @@
 // Simulado até o back-end existir: as funções já têm a assinatura da API real,
 // então só o corpo delas muda na integração.
 import { firstName, getCurrentUser } from './auth.ts'
+import { getPatients } from './care.ts'
 import {
   seedRecord,
   TEMPLATES,
   type Template,
   VITALS_RANGES,
 } from './recordsSeed.ts'
-import { parseISODate, toMinutes, todayISO } from '../utils/date.ts'
+import {
+  atClock,
+  fromMinutes,
+  parseISODate,
+  toMinutes,
+  toISODate,
+  todayISO,
+} from '../utils/date.ts'
 
 export type RecordType =
   | 'medication'
@@ -24,21 +32,17 @@ export type TaskStatus = 'pending' | 'late' | 'done' | 'doneLate' | 'skipped'
 
 export type MedicationData = {
   type: 'medication'
-  outcome: 'given' | 'notGiven' | 'refused'
   dose: string
-  reason?: 'vomited' | 'asleep' | 'ranOut' | 'other'
-  reasonText?: string
 }
 export type MealData = {
   type: 'meal'
   food: string
-  accepted: 'all' | 'threeQuarters' | 'half' | 'quarter' | 'refused'
+  accepted: 'all' | 'threeQuarters' | 'half' | 'quarter'
   fluidsMl: number
 }
 export type BathData = {
   type: 'bath'
   kind: 'shower' | 'bed' | 'seat'
-  outcome: 'done' | 'refused'
   skin?: string
 }
 export type VitalsData = {
@@ -52,7 +56,6 @@ export type VitalsData = {
 }
 export type ExerciseData = {
   type: 'exercise'
-  outcome: 'done' | 'refused'
   minutes?: number
   reaction?: string
 }
@@ -84,7 +87,12 @@ export type CareRecord = {
   taskId?: string
   at: string // ISO: hora em que aconteceu
   recordedLate: boolean // "registrado depois"
+  skipped?: { reason: string } // "Não fiz": texto livre; as frases prontas só o preenchem
+  note?: string // observação opcional, em qualquer registro
   by: { name: string; via: 'form' | 'assistant' }
+  offShift?: boolean // "fora do turno"
+  overLimit?: { reason: string } // "se necessário" fora do intervalo ou do máximo
+  byFamily?: boolean // "registrado por familiar"
   data: RecordData
   edits: { name: string; at: string; before: RecordData }[]
 }
@@ -95,20 +103,36 @@ export type Task = {
   recordType: RecordType
   title: string // "Losartana 50 mg"
   time: string // "HH:mm", ou início da janela
+  windowEnd?: string // fim da janela (banho 09:00–10:00)
   status: TaskStatus
   record?: CareRecord
-  asNeeded?: { takenToday: number; maxPerDay: number; availableFrom?: string }
+  asNeeded?: AsNeededState
 }
 
-export type RecordDraft = Pick<CareRecord, 'taskId' | 'at' | 'data'>
+export type AsNeededState = {
+  takenInDay: number // nas últimas 24 h corridas
+  maxPerDay: number
+  minIntervalHours: number
+  availableAt?: string // ISO: fim do intervalo mínimo
+}
+
+// Um registro do dia fora da régua: "se necessário" ou "Outro registro".
+export type ExtraRecord = { record: CareRecord; taskTitle?: string }
+
+export type RecordDraft = Pick<
+  CareRecord,
+  'taskId' | 'at' | 'data' | 'skipped' | 'note' | 'overLimit'
+>
 
 export type VitalsRange = {
   normal: [number, number]
   critical: [number, number]
 }
 
+const HOUR_MS = 60 * 60_000
+const DAY_MS = 24 * HOUR_MS
 const LATE_AFTER_MS = 2 * 60_000 // depois disso o registro é "registrado depois"
-const TOLERANCE = 30 // minutos de "Agora" depois da hora marcada
+export const TOLERANCE_MINUTES = 30 // depois disso a tarefa fica atrasada
 const records = new Map<string, CareRecord>()
 const seededDays = new Set<string>()
 
@@ -134,7 +158,7 @@ function seedDay(patientId: string, date: string, now: number) {
   const closed = (TEMPLATES[patientId] ?? []).filter(
     (template) =>
       !template.asNeeded &&
-      (date < today || endOf(template) + TOLERANCE <= now),
+      (date < today || endOf(template) + TOLERANCE_MINUTES <= now),
   )
   const seeded = date === today ? closed.slice(0, -1) : closed
   seeded.forEach((template, index) => {
@@ -156,20 +180,42 @@ function statusOf(
   template: Template,
 ) {
   if (record) {
-    const { data } = record
-    const skipped =
-      (data.type === 'medication' && data.outcome !== 'given') ||
-      (data.type === 'meal' && data.accepted === 'refused') ||
-      ((data.type === 'bath' || data.type === 'exercise') &&
-        data.outcome === 'refused')
-    if (skipped) return 'skipped'
-    const late = minutesOf(new Date(record.at)) > endOf(template) + TOLERANCE
+    if (record.skipped) return 'skipped'
+    const late =
+      minutesOf(new Date(record.at)) > endOf(template) + TOLERANCE_MINUTES
     return late ? 'doneLate' : 'done'
   }
   const today = todayISO()
   if (date > today) return 'pending'
-  if (date < today || now >= endOf(template) + TOLERANCE) return 'late'
+  if (date < today || now >= endOf(template) + TOLERANCE_MINUTES) return 'late'
   return 'pending'
+}
+
+const taskId = (patientId: string, date: string, key: string) =>
+  `${patientId}:${date}:${key}`
+
+// Doses das últimas 24 h (mesmo as de ontem) e o fim do intervalo mínimo.
+function asNeededState(
+  patientId: string,
+  date: string,
+  { key, asNeeded }: Template & Required<Pick<Template, 'asNeeded'>>,
+): AsNeededState {
+  const given = [...records.values()]
+    .filter(
+      (record) =>
+        record.patientId === patientId &&
+        record.taskId?.endsWith(`:${key}`) &&
+        Date.now() - new Date(record.at).getTime() < DAY_MS,
+    )
+    .map(({ at }) => new Date(at).getTime())
+  const { takenBefore, maxPerDay, minIntervalHours, lastAt } = asNeeded
+  const last = Math.max(atClock(lastAt, parseISODate(date)).getTime(), ...given)
+  return {
+    takenInDay: takenBefore + given.length,
+    maxPerDay,
+    minIntervalHours,
+    availableAt: new Date(last + minIntervalHours * HOUR_MS).toISOString(),
+  }
 }
 
 function toTask(
@@ -178,7 +224,7 @@ function toTask(
   now: number,
   template: Template,
 ): Task {
-  const id = `${patientId}:${date}:${template.key}`
+  const id = taskId(patientId, date, template.key)
   const matching = [...records.values()].filter(({ taskId }) => taskId === id)
   const base = {
     id,
@@ -186,18 +232,17 @@ function toTask(
     recordType: template.recordType,
     title: template.title,
     time: template.time,
+    windowEnd: template.windowMinutes
+      ? fromMinutes(endOf(template))
+      : undefined,
   }
 
-  if (template.asNeeded) {
-    const { takenBefore, maxPerDay, availableFrom } = template.asNeeded
+  const { asNeeded } = template
+  if (asNeeded) {
     return {
       ...base,
       status: 'pending',
-      asNeeded: {
-        takenToday: takenBefore + matching.length,
-        maxPerDay,
-        availableFrom,
-      },
+      asNeeded: asNeededState(patientId, date, { ...template, asNeeded }),
     }
   }
   const record = matching.at(-1)
@@ -220,9 +265,34 @@ export async function getTasks(
     .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
 }
 
+export async function getExtraRecords(
+  patientId: string,
+  date: string,
+): Promise<ExtraRecord[]> {
+  await networkDelay()
+  const asNeeded = (TEMPLATES[patientId] ?? []).filter(
+    (template) => template.asNeeded,
+  )
+  return [...records.values()]
+    .filter(
+      (record) =>
+        record.patientId === patientId &&
+        toISODate(new Date(record.at)) === date,
+    )
+    .flatMap((record) => {
+      if (!record.taskId) return [{ record }]
+      const template = asNeeded.find(({ key }) =>
+        record.taskId?.endsWith(`:${key}`),
+      )
+      return template ? [{ record, taskTitle: template.title }] : []
+    })
+    .sort((a, b) => a.record.at.localeCompare(b.record.at))
+}
+
 export async function saveRecord(
   patientId: string,
   draft: RecordDraft,
+  offShift: boolean, // o servidor calcula; o simulado não conhece o turno
 ): Promise<CareRecord> {
   await networkDelay()
   const saved: CareRecord = {
@@ -231,6 +301,9 @@ export async function saveRecord(
     ...draft,
     recordedLate: Date.now() - new Date(draft.at).getTime() > LATE_AFTER_MS,
     by: { name: author(), via: 'form' },
+    offShift,
+    byFamily:
+      getPatients().find(({ id }) => id === patientId)?.role === 'family',
     edits: [],
   }
   records.set(saved.id, saved)
@@ -241,6 +314,7 @@ export async function updateRecord(
   recordId: string,
   data: RecordData,
   at: string,
+  skipped?: CareRecord['skipped'],
 ): Promise<CareRecord> {
   await networkDelay()
   const record = records.get(recordId)
@@ -249,6 +323,7 @@ export async function updateRecord(
     ...record,
     data,
     at,
+    skipped,
     edits: [
       ...record.edits,
       { name: author(), at: new Date().toISOString(), before: record.data },

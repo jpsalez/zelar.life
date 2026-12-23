@@ -1,0 +1,108 @@
+.block {
+  display: grid;
+  gap: 0.125rem;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--rose-deep);
+  color: var(--ink);
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+}
+
+button.block {
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+button.block:active {
+  transform: scale(0.98);
+}
+
+.name {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.range {
+  font-size: var(--text-caption);
+  opacity: 0.85;
+}
+
+.status {
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.in_progress {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.awaiting_approval {
+  background: var(--rose);
+  border-color: var(--field-border);
+}
+
+.gap {
+  border-color: var(--ink);
+  background: var(--white);
+}
+
+.cover {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* Na grade o botão é um círculo com "+". Na lista, uma pílula. */
+[data-layout="grid"] .cover svg {
+  box-sizing: content-box;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+}
+
+[data-layout="list"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.125rem var(--space-3);
+  align-items: center;
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
+}
+
+[data-layout="list"] .name {
+  font-size: var(--text-lead);
+}
+
+[data-layout="list"] .range {
+  grid-column: 1;
+  font-size: var(--text-body-small);
+}
+
+[data-layout="list"] .status {
+  grid-area: 1 / 2;
+}
+
+[data-layout="list"] .cover {
+  grid-area: 1 / 2 / 3;
+  min-height: var(--touch-small);
+  margin: 0;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--white);
+}
+
+[data-layout="list"] .cover svg {
+  display: none;
+}

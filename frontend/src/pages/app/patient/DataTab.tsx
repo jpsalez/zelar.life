@@ -1,0 +1,139 @@
+import { Download } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import {
+  exportPatientData,
+  getConsent,
+  requestPatientDeletion,
+  saveConsentChoices,
+} from '../../../api/patient.ts'
+import FormError from '../../../components/FormError.tsx'
+import Sheet from '../../../components/Sheet.tsx'
+import StatusMessage from '../../../components/StatusMessage.tsx'
+import { useAction } from '../../../hooks/useAction.ts'
+import PlanSection from '../plan/PlanSection.tsx'
+import { useAppContext } from '../useAppContext.ts'
+import ConsentChoices, { type Choices } from './ConsentChoices.tsx'
+import DeletePatient from './DeletePatient.tsx'
+import { formatDay } from './format.ts'
+import styles from './Patient.module.css'
+import { useLoad } from './useLoad.ts'
+
+export default function DataTab() {
+  const { patient } = useAppContext()
+  const load = useCallback(() => getConsent(patient.id), [patient.id])
+  const { data: consent, failed, reload } = useLoad(load)
+  const [draft, setDraft] = useState<Choices | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const save = useAction(async (choices: Choices) => {
+    await saveConsentChoices(patient.id, choices)
+    setDraft(null)
+    reload()
+  })
+  const download = useAction(async () => {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(await exportPatientData(patient.id))
+    link.download = `dados-${patient.name.toLowerCase().replaceAll(' ', '-')}.json`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  })
+
+  if (failed) {
+    return (
+      <StatusMessage
+        kind="error"
+        message="Não deu para carregar o consentimento."
+        onRetry={reload}
+      />
+    )
+  }
+  if (!consent) {
+    return <StatusMessage kind="loading" message="Carregando os dados…" />
+  }
+
+  const { aiProcessing, photos } = draft ?? consent
+  const changed =
+    aiProcessing !== consent.aiProcessing || photos !== consent.photos
+  const erasesPhotos = consent.photos && !photos
+
+  return (
+    <>
+      <PlanSection title="Consentimento">
+        <li className={styles.value}>
+          <p>
+            {consent.givenByName} consentiu em {formatDay(consent.givenAt)}{' '}
+            (texto {consent.version}). Guardamos dados de saúde, remédios,
+            registros e contatos; dá para ver, corrigir e apagar.
+          </p>
+        </li>
+        <li className={styles.value}>
+          <ConsentChoices
+            choices={{ aiProcessing, photos }}
+            onChange={setDraft}
+          />
+          {changed && (
+            <>
+              {erasesPhotos && (
+                <p>Desmarcar apaga as fotos já enviadas. Isso não volta.</p>
+              )}
+              <FormError message={save.error} />
+              <button
+                type="button"
+                className="button"
+                disabled={save.pending}
+                onClick={() => save.run({ aiProcessing, photos })}
+              >
+                {erasesPhotos ? 'Apagar fotos e salvar' : 'Salvar'}
+              </button>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => setDraft(null)}
+              >
+                Voltar
+              </button>
+            </>
+          )}
+        </li>
+      </PlanSection>
+
+      <button
+        type="button"
+        className={`button button-secondary ${styles.today}`}
+        disabled={download.pending}
+        onClick={download.run}
+      >
+        <Download size={20} aria-hidden />
+        Baixar todos os dados
+      </button>
+      <FormError message={download.error} />
+
+      {!patient.deleteAt && (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={() => setDeleting(true)}
+        >
+          Excluir paciente
+        </button>
+      )}
+      <Sheet
+        open={deleting}
+        size="dialog"
+        title={`Excluir ${patient.name}`}
+        onClose={() => setDeleting(false)}
+      >
+        {deleting && (
+          <DeletePatient
+            name={patient.name}
+            onDownload={download.run}
+            onConfirm={async () => {
+              await requestPatientDeletion(patient.id)
+              setDeleting(false)
+            }}
+          />
+        )}
+      </Sheet>
+    </>
+  )
+}

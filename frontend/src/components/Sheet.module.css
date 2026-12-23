@@ -1,16 +1,17 @@
 .sheet {
-  --sheet-gutter: 1.25rem;
+  --sheet-gutter: var(--space-5);
+
   inset: auto 0 0;
   flex-direction: column;
-  width: 100%;
+  width: min(32rem, 100%);
   max-width: 100%;
-  max-height: 90dvh;
-  margin: 0;
+  max-height: 88dvh;
+  margin: 0 auto;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 1.25rem 1.25rem 0 0;
-  background: var(--white);
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--linen);
   color: var(--ink);
   transform: translateY(100%);
   transition:
@@ -22,7 +23,7 @@
 .sheet[open] {
   display: flex;
   transform: none;
-  transition-duration: 0.3s;
+  transition-duration: 0.4s;
   transition-timing-function: var(--ease-out);
 }
 
@@ -33,7 +34,7 @@
 }
 
 .sheet::backdrop {
-  background: rgb(29 29 31 / 0);
+  background: transparent;
   transition:
     background-color 0.2s,
     display 0.2s allow-discrete,
@@ -41,12 +42,12 @@
 }
 
 .sheet[open]::backdrop {
-  background: rgb(29 29 31 / 0.4);
+  background: var(--scrim);
 }
 
 @starting-style {
   .sheet[open]::backdrop {
-    background: rgb(29 29 31 / 0);
+    background: transparent;
   }
 }
 
@@ -54,17 +55,27 @@
   flex-shrink: 0;
   width: 2.5rem;
   height: 0.25rem;
-  margin: 0.5rem auto 0;
-  border-radius: 999px;
-  background: var(--rule);
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-pill);
+  background: var(--field-border);
+}
+
+.eyebrow {
+  flex-shrink: 0;
+  padding: var(--space-4) 4rem 0 var(--sheet-gutter);
 }
 
 .title {
   flex-shrink: 0;
-  margin: 0;
-  padding: 0.75rem 4rem 0.75rem var(--sheet-gutter);
-  font-size: 1.25rem;
+  padding: var(--space-5) 4rem var(--space-4) var(--sheet-gutter);
+  font-size: var(--text-heading);
   font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.1;
+}
+
+.eyebrow + .title {
+  padding-top: var(--space-2);
 }
 
 .body {
@@ -76,45 +87,37 @@
 
 .close {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: var(--space-3);
+  right: var(--space-3);
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--touch-small);
+  height: var(--touch-small);
   border: 0;
   border-radius: 50%;
-  background: none;
+  background: var(--rose);
+  color: var(--ink);
   cursor: pointer;
 }
 
-@media (min-width: 600px) {
+/* Computador: gaveta que entra pela direita. */
+@media (min-width: 1000px) {
   .sheet {
-    inset: 0;
-    width: min(32rem, 100vw - 2rem);
-    max-height: 85dvh;
-    margin: auto;
-    border: 1px solid var(--rule);
-    border-radius: 1rem;
-    opacity: 0;
-    transform: scale(0.98);
-    transition:
-      opacity 0.15s,
-      transform 0.15s,
-      display 0.15s allow-discrete,
-      overlay 0.15s allow-discrete;
-  }
+    --sheet-gutter: var(--space-8);
 
-  .sheet[open] {
-    opacity: 1;
-    transform: none;
-    transition-duration: 0.2s;
+    inset: 0 0 0 auto;
+    width: var(--drawer-width);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: -1px 0 0 var(--rule);
+    transform: translateX(100%);
   }
 
   @starting-style {
     .sheet[open] {
-      opacity: 0;
-      transform: scale(0.98);
+      transform: translateX(100%);
     }
   }
 
@@ -122,12 +125,75 @@
     display: none;
   }
 
+  .eyebrow {
+    padding-top: var(--space-8);
+  }
+
   .title {
-    padding-top: 1.25rem;
+    padding-top: var(--space-10);
+  }
+
+  .eyebrow + .title {
+    padding-top: var(--space-2);
   }
 
   .close {
-    top: 0.75rem;
+    top: var(--space-6);
+    right: var(--space-6);
+  }
+}
+
+/* Formulário: a altura não muda quando o conteúdo muda. */
+.form {
+  height: 88dvh;
+}
+
+@media (min-width: 1000px) {
+  .form,
+  .dialog {
+    --sheet-gutter: var(--space-8);
+
+    inset: 0;
+    width: min(40rem, 100%);
+    height: min(52.5rem, calc(100dvh - 3.75rem));
+    max-height: none;
+    margin: auto;
+    border-radius: var(--radius-xlarge);
+    box-shadow: none;
+    transform: translateY(1rem) scale(0.98);
+    opacity: 0;
+    transition:
+      transform 0.2s var(--ease-out),
+      opacity 0.2s,
+      display 0.2s allow-discrete,
+      overlay 0.2s allow-discrete;
+  }
+
+  .form[open],
+  .dialog[open] {
+    transform: none;
+    opacity: 1;
+    transition-duration: 0.3s;
+  }
+
+  @starting-style {
+    .form[open],
+    .dialog[open] {
+      transform: translateY(1rem) scale(0.98);
+      opacity: 0;
+    }
+  }
+
+  .dialog {
+    width: min(32.5rem, 100%);
+    height: fit-content;
+    max-height: calc(100dvh - 3.75rem);
+  }
+
+  .form .close,
+  .dialog .close {
+    top: var(--space-6);
+    right: var(--space-6);
   }
 }
 

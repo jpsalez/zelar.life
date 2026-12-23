@@ -1,0 +1,77 @@
+/* O formulário ocupa o corpo do painel; o pé fica preso embaixo e o resto rola. */
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.fields {
+  display: grid;
+  padding-top: var(--space-4);
+  flex: 1;
+  gap: var(--space-8);
+  align-content: start;
+  padding-bottom: var(--space-8);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.2;
+}
+
+.pair > * {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--sheet-gutter));
+  padding: var(--space-4) var(--sheet-gutter)
+    max(var(--space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--linen);
+}
+
+.error {
+  grid-column: 1 / -1;
+}
+
+.error:empty {
+  display: none;
+}
+
+.previewText {
+  line-height: 1.35;
+}
+
+@media (min-width: 600px) {
+  .footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-6);
+    align-items: center;
+  }
+}
+
+.more summary {
+  min-height: var(--touch-small);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}

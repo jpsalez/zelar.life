@@ -1,0 +1,54 @@
+.card {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-large);
+  background: var(--rose);
+}
+
+.text {
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.detail {
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+button.action {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.warning {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.warning svg {
+  flex-shrink: 0;
+  margin-top: 0.15em;
+  color: var(--warning);
+}
+
+/* Fora do limite não há botão: só o link "Já foi dada". */
+.late {
+  flex-shrink: 0;
+  min-height: var(--touch-small);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}

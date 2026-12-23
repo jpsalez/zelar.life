@@ -1,0 +1,113 @@
+.hotbar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  align-items: center;
+  height: var(--hotbar-height);
+  padding: 0 max(var(--space-2), (100% - 32rem) / 2) env(safe-area-inset-bottom);
+  border-top: 1px solid var(--rule);
+  background: var(--white);
+}
+
+.menu,
+.hotbar .emergency {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  align-items: center;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.menu {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+
+/* O botão do meio salta para fora da barra. */
+.menu span {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-top: -1.25rem;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-state);
+}
+
+/* As três linhas giram e viram o X. */
+.menu svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.32s var(--ease-drawer),
+    opacity 0.2s;
+}
+
+.menu svg:last-child,
+.menu[aria-expanded="true"] svg:first-child {
+  opacity: 0;
+  transform: rotate(-90deg);
+}
+
+.menu[aria-expanded="true"] svg:last-child {
+  opacity: 1;
+  transform: none;
+}
+
+.menu[data-active="true"] span {
+  background: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-ring);
+}
+
+.menu:active span {
+  transform: scale(0.94);
+}
+
+.hotbar .emergency {
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  transition: color 0.4s;
+}
+
+.hotbar .emergency svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 1.6;
+}
+
+.hotbar .emergency:active {
+  color: var(--emergency);
+  transition: none;
+}
+
+/* Tela estreita: "Escala" cede largura a "Emergência"; o menu segue no meio. */
+@media (max-width: 359px) {
+  .hotbar {
+    grid-template-columns: 1fr 1fr 3.25rem minmax(0, 0.75fr) minmax(0, 1.25fr);
+    gap: 0.125rem;
+    padding-inline: 0.125rem;
+  }
+}
+
+@media (min-width: 1000px) {
+  .hotbar {
+    display: none;
+  }
+}

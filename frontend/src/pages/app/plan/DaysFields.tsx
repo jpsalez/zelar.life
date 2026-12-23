@@ -1,0 +1,74 @@
+import type { Days } from '../../../api/plan.ts'
+import { WEEKDAY_SHORT } from '../../../utils/planText.ts'
+import Chips from './Chips.tsx'
+import { daysOfKind } from './daysDraft.ts'
+import Field from './Field.tsx'
+import MultiChips from './MultiChips.tsx'
+
+type DaysFieldsProps = {
+  label: string
+  days: Days
+  onChange: (days: Days) => void
+}
+
+const KINDS = [
+  { value: 'every_day', label: 'Todos os dias' },
+  { value: 'weekdays', label: 'Dias da semana' },
+  { value: 'every_n_days', label: 'A cada N dias' },
+] as const
+
+const WEEKDAY_OPTIONS = WEEKDAY_SHORT.map((label, day) => ({
+  value: String(day),
+  label,
+}))
+
+// Todos os dias, alguns dias da semana ou a cada N dias; usado pelos dois
+// formulários.
+export default function DaysFields({ label, days, onChange }: DaysFieldsProps) {
+  return (
+    <>
+      <Chips
+        label={label}
+        options={[...KINDS]}
+        value={days.kind}
+        onChange={(kind) => onChange(daysOfKind(kind))}
+      />
+      {days.kind === 'weekdays' && (
+        <MultiChips
+          label="Quais dias"
+          options={WEEKDAY_OPTIONS}
+          values={days.days.map(String)}
+          onChange={(values) =>
+            onChange({ kind: 'weekdays', days: values.map(Number) })
+          }
+        />
+      )}
+      {days.kind === 'every_n_days' && (
+        <>
+          <Field label="A cada quantos dias">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={2}
+              required
+              value={days.every}
+              onChange={(event) =>
+                onChange({ ...days, every: Number(event.target.value) })
+              }
+            />
+          </Field>
+          <Field label="Começando em">
+            <input
+              type="date"
+              required
+              value={days.from}
+              onChange={(event) =>
+                onChange({ ...days, from: event.target.value })
+              }
+            />
+          </Field>
+        </>
+      )}
+    </>
+  )
+}

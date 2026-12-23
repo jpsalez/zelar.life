@@ -13,7 +13,7 @@ Uma ou duas frases: o que a pessoa resolve aqui e qual é a ação principal.
 
 ### Celular (base)
 ### Tablet (600px ou mais)
-### Computador (960px ou mais)
+### Computador (1000px ou mais)
 
 Só o que muda em relação à faixa anterior. Desenho em texto quando ajudar.
 

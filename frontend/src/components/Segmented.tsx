@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { type Option, radioKeyHandler } from '../utils/radio.ts'
 import styles from './Segmented.module.css'
 
@@ -6,6 +7,7 @@ type SegmentedProps<T extends string> = {
   options: Option<T>[]
   value: T
   onChange: (value: T) => void
+  selectedRef?: Ref<HTMLButtonElement> // para devolver o foco à opção marcada
 }
 
 export default function Segmented<T extends string>({
@@ -13,6 +15,7 @@ export default function Segmented<T extends string>({
   options,
   value,
   onChange,
+  selectedRef,
 }: SegmentedProps<T>) {
   const values = options.map((option) => option.value)
 
@@ -27,6 +30,7 @@ export default function Segmented<T extends string>({
         <button
           key={option.value}
           type="button"
+          ref={option.value === value ? selectedRef : undefined}
           role="radio"
           aria-checked={option.value === value}
           tabIndex={option.value === value ? 0 : -1}

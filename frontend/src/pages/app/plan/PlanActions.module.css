@@ -1,0 +1,32 @@
+/* O `--next-bar-height` vem do DayLayout, que reserva o espaço no fim da tela. */
+.bar {
+  position: fixed;
+  inset: auto 0 var(--hotbar-height);
+  z-index: 10;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--gutter);
+  border-top: 1px solid var(--rule);
+  background: var(--linen);
+}
+
+.add {
+  flex: 1;
+  padding-inline: var(--space-4);
+}
+
+.photo {
+  flex-shrink: 0;
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+}
+
+.bar svg {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1000px) {
+  .bar {
+    display: none;
+  }
+}

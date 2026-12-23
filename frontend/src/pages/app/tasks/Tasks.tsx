@@ -1,99 +1,37 @@
-import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
-import type { Task } from '../../../api/records.ts'
-import DayNavigator from '../../../components/DayNavigator.tsx'
-import Dock from '../../../components/Dock.tsx'
 import FormError from '../../../components/FormError.tsx'
-import PageHeader from '../../../components/PageHeader.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
-import { todayISO } from '../../../utils/date.ts'
-import { useAppContext } from '../useAppContext.ts'
-import RecordSheet, { type Selection } from './RecordSheet.tsx'
-import { canQuickRecord, defaultData } from './recordData.ts'
-import { toFormType } from './recordLabels.ts'
-import ShiftBanner from './ShiftBanner.tsx'
-import styles from './Tasks.module.css'
-import TaskList from './TaskList.tsx'
-import { SAVE_ERROR, useRecorder } from './useRecorder.tsx'
-import { useTasks } from './useTasks.ts'
-
-function dayOf(date: string) {
-  const today = todayISO()
-  if (date < today) return 'past'
-  return date === today ? 'today' : 'future'
-}
+import { getTasks } from '../../../api/records.ts'
+import DayHeader from '../day/DayHeader.tsx'
+import { useDay } from '../day/useDay.ts'
+import { useDayQuery } from '../day/useDayQuery.ts'
+import { asNeededWarning, isDone, scheduledOf } from '../records/recordData.ts'
+import ActionCard from './ActionCard.tsx'
+import ExtraRecords from './ExtraRecords.tsx'
+import TaskTimeline from './TaskTimeline.tsx'
 
 export default function Tasks() {
-  const { patient, shift, refreshSummary } = useAppContext()
-  // O atalho "Registrar" do Assistente chega aqui com #registrar.
-  const { hash } = useLocation()
-  const navigate = useNavigate()
-  const [date, setDate] = useState(todayISO)
-  const [selection, setSelection] = useState<Selection | null>(null)
-  const [choosingType, setChoosingType] = useState(hash === '#registrar')
-  const [error, setError] = useState('')
-  const { tasks, failed, reload, retry } = useTasks(patient.id, date)
-  const recorder = useRecorder(patient.id, () => {
-    refreshSummary()
-    reload()
-  })
-
-  const today = todayISO()
-  const canRecord = shift !== null && date === today
-
-  function closeSheet() {
-    setSelection(null)
-    setChoosingType(false)
-    if (hash) navigate('/tarefas', { replace: true })
-  }
-
-  const chooseType = () => setChoosingType(true)
-
-  function showDetails(task: Task) {
-    const type = toFormType(task.recordType)
-    if (type) setSelection({ type, task })
-  }
-
-  // Um toque registra com os valores padrão; o que exige valores abre o formulário.
-  async function check(task: Task) {
-    const type = toFormType(task.recordType)
-    if (!type) return
-    if (!canQuickRecord(task)) {
-      setSelection({ type, task })
-      return
-    }
-    setError('')
-    try {
-      await recorder.save({
-        taskId: task.id,
-        at: new Date().toISOString(),
-        data: defaultData(type, task),
-      })
-    } catch {
-      setError(SAVE_ERROR)
-    }
-  }
+  const { patient, today, date, revision, recording } = useDay()
+  const { canRecord, error, open, check, chooseType } = recording
+  const {
+    data: tasks,
+    failed,
+    retry,
+  } = useDayQuery(getTasks, patient.id, date, revision)
+  const scheduled = tasks ? scheduledOf(tasks) : []
+  const finished = scheduled.filter(isDone).length
 
   return (
-    <div className={styles.page}>
-      <PageHeader title="Tarefas">
-        <button
-          type="button"
-          className={`button ${styles.headerAction}`}
-          onClick={chooseType}
-        >
-          <Plus size={18} aria-hidden />
-          Registrar
-        </button>
-      </PageHeader>
-      <ShiftBanner />
-      <DayNavigator
-        date={date}
-        onChange={(next) => {
-          setDate(next)
-          closeSheet()
-        }}
+    <>
+      <DayHeader
+        title="Tarefas"
+        summary={
+          tasks && (
+            <>
+              <strong>{finished}</strong> de {scheduled.length} feitas
+            </>
+          )
+        }
+        progress={tasks ? finished / (scheduled.length || 1) : undefined}
       />
       <FormError message={error} />
       {failed && (
@@ -110,33 +48,41 @@ export default function Tasks() {
         <StatusMessage kind="empty" message="Nada marcado para este dia." />
       )}
       {tasks && tasks.length > 0 && (
-        <TaskList
-          key={date}
-          tasks={tasks}
-          day={dayOf(date)}
-          canRecord={canRecord}
-          onOpen={showDetails}
-          onCheck={check}
-        />
+        <>
+          <TaskTimeline
+            key={date}
+            tasks={scheduled}
+            isToday={date === today}
+            canRecord={canRecord}
+            onOpen={open}
+            onCheck={check}
+          />
+          {tasks.map((task) => {
+            const { asNeeded } = task
+            if (!asNeeded) return null
+            const warning = asNeededWarning(task)
+            return (
+              <ActionCard
+                key={task.id}
+                title={task.title}
+                detail={`Se necessário · ${asNeeded.takenInDay} de ${asNeeded.maxPerDay} em 24 h`}
+                warning={warning}
+                action={warning ? 'Já foi dada' : 'Dar agora'}
+                disabled={!canRecord}
+                onAction={() => check(task)}
+              />
+            )
+          })}
+          <ActionCard
+            title="Outro registro"
+            detail="Sono, ocorrência ou o que não está na lista"
+            action="Registrar"
+            disabled={!canRecord}
+            onAction={chooseType}
+          />
+        </>
       )}
-      <Dock>
-        {recorder.toast}
-        <button
-          type="button"
-          className={`button ${styles.floating}`}
-          onClick={chooseType}
-        >
-          <Plus size={20} aria-hidden />
-          Registrar
-        </button>
-      </Dock>
-      <RecordSheet
-        selection={selection}
-        choosingType={choosingType}
-        onSelectType={(type) => setSelection({ type })}
-        onClose={closeSheet}
-        onSubmit={recorder.save}
-      />
-    </div>
+      <ExtraRecords />
+    </>
   )
 }

@@ -29,3 +29,11 @@ export function radioKeyHandler<T extends string>(
       [next].focus()
   }
 }
+
+// De um mapa de rótulos para as opções de um grupo de escolha.
+export function toOptions<T extends string>(labels: Record<T, string>) {
+  return (Object.keys(labels) as T[]).map((value) => ({
+    value,
+    label: labels[value],
+  }))
+}

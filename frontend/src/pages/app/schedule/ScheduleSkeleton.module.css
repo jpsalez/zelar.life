@@ -1,0 +1,24 @@
+.text {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.blocks {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  height: 4rem;
+  border-radius: var(--radius-large);
+  background: var(--rose);
+}
+
+@media (min-width: 1000px) {
+  .block {
+    height: 7rem;
+  }
+}

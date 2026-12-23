@@ -5,7 +5,7 @@
 - **Rota:** nenhuma; vive no `AppLayout` · **Arquivos:** `frontend/src/pages/app/emergency/`, `frontend/src/sounds/`
 - **Quem usa:** qualquer membro dispara; ouvem e respondem os familiares, quem está em turno e os responsáveis
 - **Planejamento:** seção 6 (estado Emergência), 6.2 e 6.11 de `docs/planejamento-telas.md`
-- **Depende de:** specs 00, 01 (`Sheet`, sinais vitais), 03 (remédios e contatos), 09 (endereço e alergias), `15-offline-e-android`
+- **Depende de:** specs 00 (casca móvel), 01 (`Sheet`, sinais vitais), 03 (remédios e contatos), 09 (endereço e alergias), `15-offline-e-android`
 
 ## Intenção
 
@@ -15,7 +15,7 @@ Quando alguém passa mal, a pessoa certa vê e age em segundos: **Ligar 192**, i
 
 1. O botão "Emergência", sempre visível.
 2. Sinal vital em faixa crítica (spec 01).
-3. Termos graves no Assistente (queda, caí, falta de ar, dor no peito, desmaio).
+3. Termos graves no Assistente (queda, caí, falta de ar, dor no peito, desmaio), por regra no aparelho, também sem internet (spec 15).
 
 A IA pode sugerir o disparo, nunca impedir.
 
@@ -23,8 +23,9 @@ A IA pode sugerir o disparo, nunca impedir.
 
 ### Celular (base)
 - **Tela cheia vermelha** (`<dialog>`, `100dvh`, texto branco de 20px ou mais): "Dona Maria está passando mal", motivo e hora, **Endereço para informar ao 192** (24px, "Copiar"), botões de 64px: **Ligar 192**, **Estou indo**, **Estou vendo**; link **Ficha de emergência**. Frase fixa: "O app não aciona socorro sozinho. Ligue 192."
-- **Faixa** (depois de respondida): no topo, 56px, empurra o conteúdo: texto, **Ligar 192** e **Estou indo** (ou "Carla está indo · 14:12"); para quem atendeu e para o responsável, **Resolvida** e **Foi engano** (o responsável os tem também na tela cheia, mesmo sem ninguém ter atendido). Tocar no texto reabre a tela.
-- **Botão "Emergência":** no topo, contorno vermelho, ícone e texto, 44px, em todas as telas.
+- **Para quem disparou:** a tela mostra só **Ligar 192**, o endereço (com "Copiar") e **Foi engano**, mesmo que a pessoa seja responsável. Sem internet, também **Mandar SMS** (spec 15).
+- **Faixa** (depois de respondida): no topo, 56px, empurra o conteúdo: texto, **Ligar 192** e **Estou indo** (ou "Carla está indo · 14:12"); para quem atendeu e para o responsável, **Resolvida** e **Foi engano**; para quem disparou, só **Foi engano** (o responsável os tem também na tela cheia, mesmo sem ninguém ter atendido). Tocar no texto reabre a tela.
+- **Botão "Emergência":** contorno vermelho, ícone e texto, 44px, em todas as telas. No celular e no tablet (menos de 1000px) fica na barra de baixo (hotbar), e não no topo, a pedido do usuário (23/12/2026).
 - **Aviso de sons:** barra "Os sons não estão ativados. Você pode não ouvir os alertas. [Ativar]".
 - **Ficha de emergência:** endereço, alergias, remédios, contatos (com "Ligar") e **Ligar 192**.
 
@@ -72,7 +73,7 @@ isEmergencyText(text: string): boolean
 ## Interações
 
 - **Estou vendo:** para o som de todos e deixa a faixa. **Estou indo:** também conta como visto e mostra o nome e a hora para os demais.
-- **Resolvida** e **Foi engano:** para quem atendeu e para o responsável, que pode usá-los mesmo sem ninguém ter atendido; encerra para todos.
+- **Resolvida** e **Foi engano:** para quem atendeu e para o responsável, que pode usá-los mesmo sem ninguém ter atendido; quem disparou tem **Foi engano**. Encerra para todos.
 - **Ligar 192:** `tel:192`. **Copiar:** "Endereço copiado" por 3 s.
 - **Botão:** `Sheet` "Chamar emergência?" ("Os familiares, quem está em turno e os responsáveis serão avisados com som alto.") com **Sim, é emergência** e **Voltar**.
 - **Cartão "Ativar sons e notificações":** Passando mal, Atenção e Informativo, cada um com **Ouvir**; **Ativar e testar** pede a permissão e libera o áudio. Não há opção de desligar o som de emergência.
@@ -87,7 +88,8 @@ isEmergencyText(text: string): boolean
 | Disparar e ver a ficha | qualquer membro do paciente |
 | Receber o alarme | familiares, quem está em turno e os responsáveis |
 | "Estou vendo" / "Estou indo" | quem recebe |
-| "Resolvida" / "Foi engano" | quem atendeu; o responsável, mesmo sem ninguém ter atendido |
+| "Resolvida" | quem atendeu; o responsável, mesmo sem ninguém ter atendido |
+| "Foi engano" | os mesmos e quem disparou |
 
 **Estados e validações**
 - Ativa (tocando) → atendida → encerrada (`resolved` ou `mistake`). O responsável pode encerrar direto da ativa.
@@ -97,7 +99,7 @@ isEmergencyText(text: string): boolean
 - Push com o app fechado.
 
 **Casos offline**
-- Os três disparos por regra local: botão e sinal crítico (o Assistente não funciona sem internet). A emergência toca no aparelho e oferece **Ligar** ou **Mandar SMS já escrito** aos contatos, que a pessoa confirma.
+- Os três disparos valem por regra local: botão, sinal crítico e termos graves escritos no campo do Assistente (a IA fica desligada, a regra não). A emergência toca no aparelho e oferece **Ligar** ou **Mandar SMS já escrito** aos contatos, que a pessoa confirma.
 - Atender e encerrar valem no aparelho e sobem pela fila de envio.
 - A tela diz: "Sem internet. A família só recebe o aviso do app quando a conexão voltar."
 - É a primeira da fila de envio, com a hora do fato: "Emergência às 14:10, enviada às 14:35". Se já foi encerrada no aparelho, chega como informação, sem alarme.
@@ -119,9 +121,9 @@ Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e
 
 ## Pronto quando
 
-- "Ela caiu" no Assistente e um sinal crítico confirmado abrem a tela cheia com som, endereço e três botões.
+- "Ela caiu" no Assistente e um sinal crítico confirmado abrem a tela cheia com som e endereço; quem recebe vê três botões, quem disparou vê "Ligar 192" e "Foi engano".
 - O botão aparece em todas as telas para os três papéis.
-- "Estou vendo" para o som e deixa a faixa; só quem atendeu e o responsável veem "Resolvida" e "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido.
+- "Estou vendo" para o som e deixa a faixa; só quem atendeu e o responsável veem "Resolvida"; "Foi engano" também aparece para quem disparou; o responsável encerra mesmo sem ninguém ter atendido.
 - Sem internet, a tela oferece ligar ou o SMS pronto e diz que a família ainda não foi avisada.
 - Em 320px cabe sem rolagem; em 1024px há duas colunas; a faixa não cobre conteúdo nem menu.
 - Nenhum vermelho fora da emergência.
@@ -132,7 +134,7 @@ Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e
 2. Disparo por regra fixa: botão, sinal crítico ou termos graves.
 3. "Estou vendo" encerra o som de todos.
 4. Sem resposta em 2 min, ligação ou SMS aos responsáveis.
-5. Quem atendeu encerra com "Resolvida" ou "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido.
+5. Quem atendeu encerra com "Resolvida" ou "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido; quem disparou pode marcar "Foi engano" e vê a tela reduzida.
 6. Ficha de emergência; o app não aciona socorro sozinho.
 7. "Avisar família" não existe: o disparo já avisa.
 

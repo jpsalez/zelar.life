@@ -1,23 +1,12 @@
-import { useState, type FormEvent } from 'react'
-
-const CONNECTION_ERROR =
-  'Não foi possível concluir. Verifique a conexão e tente de novo.'
+import type { FormEvent } from 'react'
+import { useAction } from './useAction.ts'
 
 export function useFormSubmit(action: (form: FormData) => Promise<void>) {
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const { run, error, pending } = useAction(action)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setError('')
-    setPending(true)
-    try {
-      await action(new FormData(event.currentTarget))
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : CONNECTION_ERROR)
-    } finally {
-      setPending(false)
-    }
+    return run(new FormData(event.currentTarget))
   }
 
   return { handleSubmit, error, pending }

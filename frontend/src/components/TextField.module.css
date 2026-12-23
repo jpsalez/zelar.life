@@ -26,8 +26,8 @@
   width: 100%;
   min-height: var(--touch);
   padding: 0 1rem 0 2.875rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border: 2px solid var(--field-border);
+  border-radius: var(--radius-large);
   background: var(--white);
   transition:
     border-color 0.15s,
@@ -36,10 +36,6 @@
 
 .plain {
   padding-left: 1rem;
-}
-
-.input:hover {
-  border-color: var(--gray);
 }
 
 .input:focus-visible {
@@ -53,8 +49,7 @@
 }
 
 .input::placeholder {
-  color: var(--ink-soft);
-  opacity: 0.6;
+  color: var(--gray);
 }
 
 .control:has(button) .input {

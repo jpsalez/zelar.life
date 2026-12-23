@@ -1,0 +1,88 @@
+.field {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px solid var(--field-border);
+  border-radius: var(--radius-large);
+  background: var(--white);
+}
+
+.box:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px var(--blue-ring);
+}
+
+.text {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  resize: none;
+}
+
+.text:focus-visible {
+  outline: none;
+}
+
+.text::placeholder {
+  color: var(--gray);
+}
+
+.bar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--blue);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.dictate,
+.stop {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-small);
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--white);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dictate {
+  background: var(--blue);
+}
+
+.stop {
+  background: var(--ink);
+}
+
+.dictate:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

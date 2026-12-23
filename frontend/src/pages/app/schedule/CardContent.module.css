@@ -1,0 +1,102 @@
+/* O miolo dos cartões "Quem cobre?" e do turno. */
+.subtitle {
+  margin-top: var(--space-1);
+  color: var(--ink-soft);
+}
+
+.status {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.sheetBody {
+  padding-bottom: var(--space-8);
+}
+
+.label {
+  margin-top: var(--space-4);
+}
+
+.people,
+.actions {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.actions {
+  margin-top: var(--space-4);
+}
+
+.person {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+}
+
+.person:hover,
+.person:focus-within {
+  background: var(--rose);
+}
+
+.person .avatar {
+  background: var(--rose-deep);
+  color: var(--ink);
+}
+
+.name {
+  flex: 1;
+  font-size: var(--text-lead);
+  font-weight: 500;
+}
+
+.choose {
+  min-height: var(--touch-small);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--white);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actions button {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch-small);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: var(--text-lead);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.actions button:hover {
+  background: var(--rose);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}

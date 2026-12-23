@@ -1,46 +1,48 @@
 import { Play } from 'lucide-react'
-import styles from './AppLayout.module.css'
-import type { Shift } from './useAppContext.ts'
+import styles from './ShiftControl.module.css'
 
 type ShiftControlProps = {
-  shift: Shift | null
-  onStart: () => void
-  onEnd: () => void
+  started: boolean
+  elsewhere: string | null // nome do paciente do turno em andamento
+  onClick: () => void
+  className?: string
 }
 
-// O turno ainda é local; a passagem de turno (6.6) entra quando aquela tela
-// existir.
+// O turno ainda é local, até o back-end existir.
 export default function ShiftControl({
-  shift,
-  onStart,
-  onEnd,
+  started,
+  elsewhere,
+  onClick,
+  className = '',
 }: ShiftControlProps) {
-  if (!shift) {
+  if (elsewhere) {
+    return (
+      <p className={`${styles.elsewhere} ${className}`}>
+        Em turno com {elsewhere}
+      </p>
+    )
+  }
+  if (!started) {
     return (
       <button
         type="button"
-        className={`button ${styles.startShift}`}
-        onClick={onStart}
+        className={`button ${className}`}
+        aria-label="Iniciar turno"
+        onClick={onClick}
       >
         <Play size={16} aria-hidden />
-        Iniciar turno
+        <span data-label>Iniciar turno</span>
       </button>
     )
   }
 
   return (
-    <div className={styles.shift}>
-      <p className={styles.shiftStatus}>
-        <span>Em turno</span>
-        <strong>desde {shift.startedAt}</strong>
-      </p>
-      <button
-        type="button"
-        className={`button button-secondary ${styles.startShift}`}
-        onClick={onEnd}
-      >
-        Encerrar turno
-      </button>
-    </div>
+    <button
+      type="button"
+      className={`button button-secondary ${className}`}
+      onClick={onClick}
+    >
+      Encerrar turno
+    </button>
   )
 }
