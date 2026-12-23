@@ -65,6 +65,7 @@ Um módulo usa outro chamando a classe de regras dele, direto. Nada de eventos e
 | 409 | código próprio | regra de negócio (ex.: `shift_already_active`); é o padrão dos códigos dos módulos |
 | 426 | `app_outdated` | versão do app antiga demais (contrato 11.5); a fila do aparelho não é descartada |
 | 429 | `rate_limited`, `too_many_attempts` | limite de uso; login bloqueado |
+| 500 | `internal_error` | falha inesperada do servidor |
 | 503 | `ai_unavailable`, `transcription_failed` | serviço externo indisponível |
 
 ## 4. Padrões transversais
@@ -165,5 +166,5 @@ Construir: solução, API, projeto de testes, `docker-compose` do banco e migra�
 **Pronto quando:** um teste sobe a API e responde.
 
 ### 0.3 Base comum
-Construir: erros padronizados (seção 3), `TimeProvider`, fuso do paciente, identificador criado pelo cliente, versão de linha, `AuditEntry` e o laço de `Jobs/`.
+Construir: erros padronizados (seção 3), `TimeProvider`, fuso do paciente, versão de linha e `AuditEntry`. O laço de `Jobs/` nasce com o primeiro trabalho agendado (3.1 ou 4.2); o identificador criado no aparelho, com o registro (2.3); o 409 `conflict` passa a devolver o estado atual no módulo dono de cada entidade.
 **Pronto quando:** há teste do formato de erro, do relógio falso, do conflito de versão e da auditoria gravada na mesma transação.

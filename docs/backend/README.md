@@ -1,6 +1,6 @@
 # Back-end do Zelar: como executar
 
-Ponto de partida de quem vai construir. Status: **em construção; fase 0.** A pergunta 1 foi respondida: sim.
+Ponto de partida de quem vai construir. Status: **em construção; fase 0 concluída.** A pergunta 1 foi respondida: sim.
 
 ## Ler nesta ordem
 
@@ -32,7 +32,7 @@ Detalhe: `00-arquitetura.md`
 
 - [x] 0.1 Atualizar `.claude/agents/backend-engineer.md` e `test-engineer.md` para apontarem ao contrato, e a linha desatualizada do topo do celular em `CLAUDE.md`.
 - [x] 0.2 Criar solução, API, projeto de testes, `docker-compose` do banco e migração inicial. **Pronto:** um teste sobe a API e responde.
-- [ ] 0.3 Base comum: erros padronizados, relógio injetável, fuso do paciente, identificador criado pelo cliente, versão de linha para concorrência, registro de auditoria.
+- [x] 0.3 Base comum: erros padronizados, relógio injetável, fuso do paciente, versão de linha para concorrência, registro de auditoria.
 
 ### Fase 1: pessoas e acesso (contrato 1)
 Detalhe: `01-acesso.md`
