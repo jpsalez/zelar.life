@@ -15,7 +15,7 @@ Seu objetivo é achar o defeito antes do usuário. Um teste que nunca poderia fa
 O que causa dano se estiver errado, nesta ordem:
 
 1. **Emergência:** sintoma grave, sinal vital em faixa crítica e botão de emergência disparam sempre, por regra fixa, sem depender do modelo.
-2. **Permissões:** cada linha da tabela de permissões do planejamento, incluindo quem acumula papéis e o que muda em turno e fora de turno.
+2. **Permissões:** cada linha da tabela de permissões de `docs/backend/00-arquitetura.md` e do módulo (o contrato, `docs/contrato-de-regras.md`, prevalece), incluindo quem acumula papéis e o que muda em turno e fora de turno.
 3. **Tempo:** atraso e tolerância, segundo aviso depois de 30 minutos, turno que atravessa a meia-noite, medicação "a cada X horas", troca de dia e de fuso. Sempre com relógio controlado, nunca com a hora real.
 4. **Concorrência e repetição:** o mesmo registro enviado duas vezes, duas pessoas agindo sobre o mesmo item, reenvio depois de ficar sem conexão.
 5. **Estados da tela:** vazio, carregando, erro, sem permissão.

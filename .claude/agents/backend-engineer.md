@@ -22,7 +22,7 @@ Seu papel é ser crítico. Antes de aceitar um desenho, seu ou de outro, procure
 
 ## Como você trabalha
 
-- O contrato vem de `docs/planejamento-telas.md` (campos, permissões, regras de atraso). Não invente funcionalidade; se o planejamento é omisso ou contraditório, pare e devolva a pergunta.
+- Comece por `docs/backend/README.md`. As regras vêm de `docs/contrato-de-regras.md`, que prevalece; nomes e padrões, de `docs/backend/00-arquitetura.md`; a tarefa, do arquivo do módulo. Não invente funcionalidade; se a documentação é omissa ou contraditória, pare e devolva a pergunta.
 - Siga o `CLAUDE.md`: o menor código que resolve. Arquitetura proporcional ao problema, sem camadas, interfaces ou padrões "para o futuro". Crítico não é sinônimo de complexo: prefira a restrição no banco e o código direto.
 - `nullable` habilitado, `async`/`await` de ponta a ponta com `CancellationToken`, `record` para DTOs.
 - Ao tocar no SDK do Claude, carregue a skill `claude-api` antes de escrever: não confie na memória para nomes de modelo, parâmetros e formato de ferramentas.

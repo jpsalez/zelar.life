@@ -30,7 +30,7 @@ A sessão principal coordena. Cada tarefa vai para um agente novo.
 ### Fase 0: preparação
 Detalhe: `00-arquitetura.md`
 
-- [ ] 0.1 Atualizar `.claude/agents/backend-engineer.md` e `test-engineer.md` para apontarem ao contrato, e a linha desatualizada do topo do celular em `CLAUDE.md`.
+- [x] 0.1 Atualizar `.claude/agents/backend-engineer.md` e `test-engineer.md` para apontarem ao contrato, e a linha desatualizada do topo do celular em `CLAUDE.md`.
 - [ ] 0.2 Criar solução, API, projeto de testes, `docker-compose` do banco e migração inicial. **Pronto:** um teste sobe a API e responde.
 - [ ] 0.3 Base comum: erros padronizados, relógio injetável, fuso do paciente, identificador criado pelo cliente, versão de linha para concorrência, registro de auditoria.
 

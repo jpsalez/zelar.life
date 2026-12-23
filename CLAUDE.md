@@ -13,7 +13,15 @@ Assistente de IA para o cuidado de idosos. Back-end C# (ASP.NET Core + EF Core),
 
 ## Paleta (vale para todas as telas)
 
-Fundo branco, com as cores nesta proporção aproximada: **30% preto** (`--ink` #1D1D1F: painéis, menu lateral, botões principais, títulos), **20% cinza** (`--gray` #AAAAAA, `--mist` #F5F5F7, `--ink-soft` #6E6E73: textos de apoio, bordas, superfícies) e **10% azul** (`--blue` #007AFF: só destaques, como foco, microfone, números e item ativo). Vermelho só para emergência; verde e âmbar só para estados (feito, atrasado).
+Paleta W1: neutros quentes (70 a 90%: linho `--linen` #F7F4EF de fundo, `--white` #FDFBF8 de cartão, `--rule` #E6E0D8, `--field-border` #CFC6BC), azul-mirtilo (`--ink` #2F3A55: menu lateral, botão principal, títulos; `--blue` #44506F: item ativo e foco) e argila só para o "Agora" (`--clay`, `--clay-text`) e pequenos toques (`--peach` #EDBFAB: botão "Fiz", luz da logo). Texto de apoio `--ink-soft` #5A5E70 e `--gray` #6C6F7B. Vermelho só para emergência; verde (`--done`) e âmbar (`--warning`) só para estados. Contraste de texto mínimo 4,5:1.
+
+Cada cor tem um papel só (a referência visual é a página "Design system" do Penpot, quadro "Regras de uso"):
+- **Linho** é o fundo das telas, folhas e diálogos; **cartão** (#FDFBF8) é de campos, cartões e menus flutuantes; **rosado** (#F1E7E3) é de painel de contexto, chips, trilho do seletor, botões de ícone e avisos informativos.
+- **Azul-escuro** é botão principal, seleção (chip, aba, dia) e turno em andamento. Botão secundário é contorno azul-escuro de 2px; terciário é texto sublinhado.
+- **Argila** é só o "Agora"; **pêssego** é só o botão "Fiz" (texto azul-escuro). Microfone e foco usam o mirtilo.
+- Horário vago na Escala é cartão branco com contorno azul-escuro; turno coberto é rosado médio (#EBD9D2).
+- Topo do celular: só o nome do paciente; menu e emergência ficam na hotbar. Folhas fecham com botão de ícone rosado.
+- Estado nunca depende só da cor: sempre ícone e texto.
 
 ## Regras de código (valem para todo código do projeto)
 
