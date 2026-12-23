@@ -7,6 +7,8 @@ using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
+// O log de requisições traz o caminho, e o dos convites leva o código.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Services.AddDbContext<ZelarDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar")));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -42,5 +44,6 @@ api.MapAuth();
 api.MapPatients();
 api.MapConsents();
 api.MapTeam();
+api.MapInvitations();
 
 app.Run();

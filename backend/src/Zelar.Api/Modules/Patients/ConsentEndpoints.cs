@@ -42,7 +42,8 @@ public static class ConsentEndpoints
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var patient = await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, userId, patientId, Permission.ManageData, cancellationToken);
         var current = await PatientAccess.FindConsentAsync(database, patientId, cancellationToken);
         var next = NewConsent(patient, userId, request, clock.GetUtcNow());
         var saved = await ReplaceAsync(database, current, next, cancellationToken);
@@ -56,7 +57,7 @@ public static class ConsentEndpoints
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
+        await PatientAccess.LockAsync(database, userId, patientId, Permission.ManageData, cancellationToken);
         var current = await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         var next = new Consent
         {
@@ -80,7 +81,7 @@ public static class ConsentEndpoints
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
+        await PatientAccess.LockAsync(database, userId, patientId, Permission.ManageData, cancellationToken);
         var current = await PatientAccess.FindConsentAsync(database, patientId, cancellationToken);
         if (current is not null)
         {

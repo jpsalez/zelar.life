@@ -16,6 +16,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<CoverageWindow> CoverageWindows => Set<CoverageWindow>();
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,6 +60,19 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             membership.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
             membership.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             membership.HasIndex(entity => new { entity.UserId, entity.PatientId }).IsUnique();
+        });
+        modelBuilder.Entity<Invitation>(invitation =>
+        {
+            invitation.PrimitiveCollection(entity => entity.Roles).ElementType().HasConversion<string>();
+            invitation.Property(entity => entity.Name).HasMaxLength(120);
+            invitation.Property(entity => entity.Relation).HasMaxLength(30);
+            invitation.Property(entity => entity.Contact).HasMaxLength(254);
+            invitation.Property(entity => entity.DeclineNote).HasMaxLength(500);
+            invitation.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            invitation.HasOne<User>().WithMany().HasForeignKey(entity => entity.CreatedByUserId);
+            invitation.HasIndex(entity => entity.CodeHash).IsUnique();
+            invitation.HasIndex(entity => new { entity.PatientId, entity.Contact }).IsUnique()
+                .HasFilter("\"AcceptedAt\" IS NULL AND \"CanceledAt\" IS NULL AND \"DeclinedAt\" IS NULL");
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

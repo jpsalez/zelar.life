@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223195737_Patients";
+    public override string LastMigrationId => "20261223201926_LastRemovedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -352,6 +352,77 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Patients");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("AcceptedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("CanceledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Contact")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("DeclineNote")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTimeOffset?>("DeclinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Relation")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.PrimitiveCollection<string[]>("Roles")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CodeHash")
+                    .IsUnique();
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("PatientId", "Contact")
+                    .IsUnique()
+                    .HasFilter("\"AcceptedAt\" IS NULL AND \"CanceledAt\" IS NULL AND \"DeclinedAt\" IS NULL");
+
+                b.ToTable("Invitations");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Membership", b =>
             {
                 b.Property<Guid>("Id")
@@ -359,6 +430,9 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("LastRemovedAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid>("PatientId")
@@ -427,6 +501,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Zelar.Api.Modules.Patients.CoverageWindow", b =>
             {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
                     .WithMany()
                     .HasForeignKey("PatientId")

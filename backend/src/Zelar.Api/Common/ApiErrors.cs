@@ -12,6 +12,8 @@ public class ApiError(int status, string code, string message, object? current =
 
     /// <summary>Estado atual, devolvido a quem editou uma versão antiga.</summary>
     public object? Current { get; } = current;
+
+    public static ApiError NotFound() => new(404, "not_found", "Não encontrado.");
 }
 
 public static class ApiErrors

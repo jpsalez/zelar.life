@@ -213,3 +213,11 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - Guardar as chaves do Data Protection; sem isso, cada publicação invalida acessos e links de confirmação.
 - Limitar pedidos por IP (cadastro, login e nova senha).
 - O front faz uma renovação de acesso por vez; duas juntas encerram a sessão.
+
+## Ajustes do front vindos da 1.4 (para a 7.1 e a 7.2)
+
+- O link do convite só vem ao criar e ao reenviar. "Copiar link" de um convite já enviado vira "Reenviar", que invalida o link anterior.
+- A página do convite não mostra o e-mail do convidado.
+- Convite só admite quem está fora do cuidado (`already_member`). Mais um papel para quem já é da equipe sai por "mudar papéis".
+- No cadastro, omitir `inviteCode` quando não houver convite; vazio dá `invitation_invalid`.
+- O servidor da publicação não pode registrar o caminho de `/invitations/{code}` no log.

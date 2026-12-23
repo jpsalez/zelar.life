@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Auth;
 
@@ -53,6 +54,8 @@ public static class AuthEndpoints
             CreatedAt = now,
         };
         user.PasswordHash = Hasher.HashPassword(user, request.Password);
+        // Convite recusado desfaz a conta: ou entram os dois, ou nenhum.
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         database.Add(user);
         var (session, _) = sessions.Issue(user, now + Sessions.Lifetime);
         try
@@ -65,6 +68,12 @@ public static class AuthEndpoints
             throw EmailTaken();
         }
 
+        if (request.InviteCode is { } inviteCode)
+        {
+            await InvitationEndpoints.JoinAsync(database, user.Id, inviteCode, now, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         var token = ConfirmationProtector(protection).Protect(user.Id.ToString());
         await email.SendAsync(
             user.Email, "Confirme seu e-mail no Zelar",

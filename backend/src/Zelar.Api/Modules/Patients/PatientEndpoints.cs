@@ -111,7 +111,8 @@ public static class PatientEndpoints
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var patient = await LockPatientAsync(database, patientId, cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, userId, patientId, Permission.Edit, cancellationToken);
         var coverage = await CoverageAsync(database, patientId, cancellationToken);
         var before = ProfileResponse.From(patient, coverage);
         var now = clock.GetUtcNow();

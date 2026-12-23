@@ -37,23 +37,31 @@ public static class PatientAccess
         });
 
     /// <summary>
-    /// Sem vínculo ativo responde 404, para não revelar que o paciente existe. Não rastreia o vínculo: chamar de
-    /// novo depois de travar o paciente relê os papéis, que podem ter mudado enquanto se esperava a trava.
+    /// Para escrever: trava o paciente e confere a permissão de novo, porque o vínculo pode ter mudado enquanto
+    /// se esperava a trava.
     /// </summary>
-    public static async Task<Membership> RequireAsync(
+    public static async Task<Patient> LockAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
+        CancellationToken cancellationToken)
+    {
+        var patient = await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
+        await RequireAsync(database, userId, patientId, permission, cancellationToken);
+        return patient;
+    }
+
+    /// <summary>Sem vínculo ativo responde 404, para não revelar que o paciente existe.</summary>
+    public static async Task RequireAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
         CancellationToken cancellationToken)
     {
         var membership = await database.Memberships.AsNoTracking().SingleOrDefaultAsync(
             entity => entity.UserId == userId && entity.PatientId == patientId && entity.RemovedAt == null,
             cancellationToken)
-            ?? throw new ApiError(404, "not_found", "Não encontrado.");
+            ?? throw ApiError.NotFound();
         if (!membership.Roles.Any(RolesAllowedTo(permission).Contains))
         {
             throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
         }
-
-        return membership;
     }
 
     public static Task<Consent?> FindConsentAsync(

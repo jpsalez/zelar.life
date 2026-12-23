@@ -16,4 +16,7 @@ public class Membership
     public required string Relation { get; set; }
     public required DateTimeOffset JoinedAt { get; init; }
     public DateTimeOffset? RemovedAt { get; set; }
+
+    /// <summary>Não é apagada na volta: convites enviados até ela não valem mais para esta conta.</summary>
+    public DateTimeOffset? LastRemovedAt { get; set; }
 }

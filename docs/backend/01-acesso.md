@@ -23,8 +23,8 @@ Todas com `Id` Guid v7; `?` marca nulo permitido.
 | `Patient` | `FullName`, `Nickname`; `BirthDate` date; `Street`, `Complement`, `City`; `HealthPlanName?`, `HealthPlanNumber?`; `Conditions`, `Allergies` text[]; `Mobility`, `Personality`; `WakeUp?`, `Bedtime?` time; `TimeZone` (`America/Sao_Paulo`); `PlanVersion` int, começa em 0 (usado a partir da 2.1, ver `02-plano.md`); `DeleteAt?`; `CreatedAt`, `CreatedByUserId`; `xmin` | índice `DeleteAt` onde não nulo |
 | `CoverageWindow` | `PatientId`; `Days` int[] (0 = domingo); `From`, `To` time (`To <= From` cruza a meia-noite; `00:00` a `00:00` = 24 h) | índice `PatientId` |
 | `Consent` | `PatientId`; `GivenAs` (`patient`, `curator`, `family`); `GivenByUserId`, `GivenByName`; `OnBehalfOf`; `GivenAt`; `Version` (`1.0`); `HealthData`, `AiProcessing`, `Photos` bool; `RevokedAt?`, `RevokedByUserId?`; `SupersededAt?` | único `PatientId` onde `RevokedAt` e `SupersededAt` nulos |
-| `Membership` | `UserId`, `PatientId`; `Roles` flags; `Relation` string(30); `JoinedAt`; `RemovedAt?` | único (`UserId`, `PatientId`); índice `PatientId` |
-| `Invitation` | `PatientId`; `Name`, `Relation`; `Roles`; `Contact` (e-mail minúsculo ou dígitos); `Code` (aleatório, 128 bits ou mais); `CreatedByUserId`; `SentAt`, `ExpiresAt`; `AcceptedAt?`, `AcceptedByUserId?`; `CanceledAt?`; `DeclinedAt?`, `DeclineNote?` | único `Code`; único (`PatientId`, `Contact`) onde não aceito, cancelado nem recusado |
+| `Membership` | `UserId`, `PatientId`; `Roles` flags; `Relation` string(30); `JoinedAt`; `RemovedAt?`; `LastRemovedAt?` | único (`UserId`, `PatientId`); índice `PatientId` |
+| `Invitation` | `PatientId`; `Name`, `Relation`; `Roles`; `Contact` (e-mail minúsculo ou dígitos); `CodeHash` (hash do código aleatório de 256 bits); `CreatedByUserId` (quem criou ou reenviou por último); `SentAt`, `ExpiresAt`; `AcceptedAt?`, `AcceptedByUserId?`; `CanceledAt?`; `DeclinedAt?`, `DeclineNote?` | único `CodeHash`; único (`PatientId`, `Contact`) onde não aceito, cancelado nem recusado |
 
 ## 3. Endpoints
 
@@ -65,7 +65,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 
 ### 3.3 Equipe e convites (1.3 e 1.4)
 
-`Member` = `{id (= UserId), name, relation, phone, roles, isYou}`. `Invitation` = `{id, name, relation, roles, contact, sentAt, expiresAt, code, expired}`. `Preview` = `{patientName, invitedBy, roles, expiresAt, email?, status: pending|used|expired|canceled}` (recusado aparece como `canceled`).
+`Member` = `{id (= UserId), name, relation, phone, roles, isYou}`. `Invitation` = `{id, name, relation, roles, contact, sentAt, expiresAt, code, expired}`; `code` só vem na resposta de criar e de reenviar, e é nulo na lista (o servidor guarda apenas o hash). `Preview` = `{patientName, invitedBy, roles, expiresAt, status: pending|used|expired|canceled}` (recusado aparece como `canceled`; sem contato). Repetir cancelar, recusar ou remover devolve sucesso.
 
 | Método e rota | Permissão | Corpo | Resposta | Erros |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 | POST `{p}/invitations/{id}/resend` | resp. | | `Invitation` | `invitation_invalid` |
 | DELETE `{p}/invitations/{id}` | resp. | | 204 | `invitation_invalid` |
 | GET `/invitations/{code}` | anônimo | | `Preview` | 404 |
-| POST `/invitations/{code}/accept` | conta | | `PatientListItem` | `invitation_invalid` |
+| POST `/invitations/{code}/accept` | conta | | `PatientListItem` | `invitation_invalid`, `already_member` |
 | POST `/invitations/{code}/decline` | conta | `{note?}` | 204 | `invitation_invalid` |
 
 ### 3.4 Dados e exclusão (1.5)
@@ -115,9 +115,11 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 - R17 (C1.7, C10.7): remover ou sair preenche `RemovedAt` e corta o acesso na requisição seguinte; o nome continua nos registros. Envio offline feito antes de `RemovedAt` é tratado em 2.4.
 
 **Convites**
-- R18 (C1.4): vale 7 dias, uso único, serve para a conta que abrir o link, qualquer que seja o contato. Até existir verificação de contato, só vale o link: nenhuma conta é casada com convite por e-mail ou telefone. O uso é marcado por atualização condicional (`AcceptedAt is null`).
-- R19 (spec 09): reenviar mantém o código e renova para 7 dias, inclusive vencido; cancelado não volta. Novo convite para o mesmo contato cancela o vencido; com um válido, `invitation_exists`.
-- R20: aceitar cria ou reativa o `Membership` com os papéis e a relação do convite; quem já é membro ativo soma os papéis. Repetir o aceite pela mesma conta devolve 200.
+- R18 (C1.4): vale 7 dias, uso único, serve para a conta que abrir o link, qualquer que seja o contato. Até existir verificação de contato, só vale o link: nenhuma conta é casada com convite por e-mail ou telefone. O uso é conferido depois de travar o paciente.
+- R19 (spec 09): reenviar gera um código novo, invalida o anterior e renova para 7 dias, inclusive vencido; cancelado não volta. Novo convite para o mesmo contato cancela o vencido; com um válido, `invitation_exists`.
+- R20: convite só admite quem está fora do cuidado: aceitar cria ou reativa o `Membership` com os papéis e a relação do convite. Membro ativo recebe `already_member`, nada muda e o convite continua pendente; papéis de quem já é membro mudam só pela rota de papéis. Repetir o próprio aceite, estando no cuidado, devolve 200 sem mudar nada; fora dele, `invitation_invalid`.
+- R20a (C1.7): quem já saiu ou foi removido só usa convite criado ou reenviado depois da última saída (`LastRemovedAt`, que a readmissão não apaga); os anteriores dão `invitation_invalid`, esteja a pessoa fora ou já de volta.
+- R20b: quem perde o papel de responsável (rebaixado, removido ou ao sair) tem cancelados os convites pendentes que criou ou reenviou por último.
 - R21 (spec 09): a prévia não traz dado de saúde; `patientName` é o apelido.
 - R22 (spec 09 A.6): recusar encerra o convite; o motivo é opcional.
 
@@ -183,7 +185,7 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **D1. Decidido:** 1.2 cria `Membership` e `PatientAccess` mínimos; 1.3 completa.
 - **D2. Decidido:** até existir verificação de contato, só vale o link; não há `/invitations/mine` nem casamento por e-mail ou telefone (README, Perguntas abertas).
 - **D3. Confirmação de e-mail (6.9):** o planejamento a exige para recuperar senha; contrato e front não falam dela. *Recomendo:* enviar na 1.1, sem bloquear; redefinir senha pelo link também confirma.
-- **D4. Prévia do convite:** `auth.Invite` (`inviterName`, `role` em texto, `valid`) difere da `InvitationPreview` da spec 11. *Recomendo:* a da spec 11 com `email?`; o front adapta.
+- **D4. Prévia do convite:** `auth.Invite` (`inviterName`, `role` em texto, `valid`) difere da `InvitationPreview` da spec 11. **Decidido:** a da spec 11, sem `email`, porque a prévia pública não revela contato; o front adapta.
 - **D5. Decidido:** recusar convite entra na 1.4.
 - **D6. Decidido:** `Profile.coverage` em janelas; `CoverageWindow` é do módulo `Patients`, criada na 1.2. O front grava texto ("12 h") e se ajusta na 7.1.
 - **D7. Refeições e contatos:** o front grava refeições como texto na ficha; a spec diz que vêm do Plano. *Recomendo:* não gravar; devolver calculado a partir das rotinas `meal` (2.1) e ignorar na escrita. Contatos ficam no `Plan` (ver `02-plano.md`).

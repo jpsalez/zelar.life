@@ -329,7 +329,8 @@ public sealed partial class PatientTests : IDisposable
         {
             foreach (var request in PatientRequests(patientId)
                 .Append(new(HttpMethod.Get, Route(patientId, "profile")))
-                .Append(new(HttpMethod.Get, Route(patientId, "members"))))
+                .Append(new(HttpMethod.Get, Route(patientId, "members")))
+                .Append(new(HttpMethod.Post, Route(patientId, "leave"))))
             {
                 await AssertErrorAsync(
                     await client.SendAsync(request, Cancellation), HttpStatusCode.NotFound, "not_found");
@@ -390,6 +391,15 @@ public sealed partial class PatientTests : IDisposable
         },
         new(HttpMethod.Post, Route(patientId, "consent/revoke")),
         new(HttpMethod.Get, Route(patientId, "audit")),
+        new(HttpMethod.Get, Route(patientId, "invitations")),
+        new(HttpMethod.Post, Route(patientId, "invitations")) { Content = JsonContent.Create(NewInvitation()) },
+        new(HttpMethod.Post, Route(patientId, $"invitations/{Guid.NewGuid()}/resend")),
+        new(HttpMethod.Delete, Route(patientId, $"invitations/{Guid.NewGuid()}")),
+        new(HttpMethod.Put, Route(patientId, $"members/{Guid.NewGuid()}/roles"))
+        {
+            Content = JsonContent.Create(new { roles = new[] { "family" } }),
+        },
+        new(HttpMethod.Delete, Route(patientId, $"members/{Guid.NewGuid()}")),
     ];
 
     private static JsonObject NewPatient() => JsonNode.Parse("""
@@ -409,23 +419,27 @@ public sealed partial class PatientTests : IDisposable
         }
         """)!.AsObject();
 
-    private async Task<(HttpClient Client, Guid UserId)> SignUpAsync()
+    private async Task<(HttpClient Client, Guid UserId)> SignUpAsync(string? email = null)
     {
         var client = _api.CreateClient();
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/auth/sign-up",
-            new
-            {
-                name = "Carla",
-                email = $"{Guid.NewGuid():N}@exemplo.com",
-                phone = "11912345678",
-                password = "senha-boa-1",
-                acceptedTerms = true,
-            },
-            Cancellation);
-        var session = (await response.Content.ReadFromJsonAsync<Session>(Cancellation))!;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        return (client, session.User.Id);
+        var response = await client.PostAsJsonAsync("/api/v1/auth/sign-up", NewAccount(email), Cancellation);
+        return (client, Authorize(client, await response.Content.ReadFromJsonAsync<Session>(Cancellation)));
+    }
+
+    private static object NewAccount(string? email = null, string? inviteCode = null) => new
+    {
+        name = "Carla",
+        email = email ?? $"{Guid.NewGuid():N}@exemplo.com",
+        phone = "11912345678",
+        password = "senha-boa-1",
+        acceptedTerms = true,
+        inviteCode,
+    };
+
+    private static Guid Authorize(HttpClient client, Session? session)
+    {
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.AccessToken);
+        return session.User.Id;
     }
 
     private static async Task<Guid> CreatePatientAsync(HttpClient client) =>

@@ -17,7 +17,8 @@ public record SignUpRequest(
     [StringLength(128, MinimumLength = 8, ErrorMessage = "A senha precisa ter de 8 a 128 caracteres.")]
     string Password,
     [AllowedValues(true, ErrorMessage = "Aceite os termos para continuar.")]
-    bool AcceptedTerms);
+    bool AcceptedTerms,
+    string? InviteCode = null);
 
 public record SignInRequest(
     [Required(ErrorMessage = "Informe o e-mail.")]
