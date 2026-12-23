@@ -6,6 +6,7 @@ using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -52,5 +53,6 @@ api.MapTeam();
 api.MapInvitations();
 api.MapPlan();
 api.MapContacts();
+api.MapRecords();
 
 app.Run();

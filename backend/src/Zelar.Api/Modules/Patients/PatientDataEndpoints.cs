@@ -5,6 +5,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -67,6 +68,7 @@ public static class PatientDataEndpoints
             .ToListAsync(cancellationToken);
         var meals = await PlanQueries.MealsAsync(database, patientId, now, cancellationToken);
         var plan = await PlanQueries.ExportAsync(database, patient, cancellationToken);
+        var records = await RecordQueries.ExportAsync(database, patientId, cancellationToken);
         var audit = await PatientEndpoints.ReadAuditAsync(
             database, database.AuditEntries.Where(entry => entry.PatientId == patientId), null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -75,7 +77,7 @@ public static class PatientDataEndpoints
             now, ProfileResponse.From(patient, coverage, meals), [.. consents.Select(ExportedConsent.From)], members,
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
-            plan, audit);
+            plan, records, audit);
         return Results.File(
             JsonSerializer.SerializeToUtf8Bytes(export, ApiJson.Options), "application/json", "dados-paciente.json");
     }

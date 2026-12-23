@@ -11,6 +11,8 @@ public static partial class PlanRules
     private const int MedicationTolerance = 60;
     private const int RoutineTolerance = 30;
     private const int MaxTolerance = 24 * 60;
+    // Sem teto, a conta de datas das tarefas estoura.
+    private const int MaxMinIntervalHours = 7 * 24;
 
     /// <summary>A versão que vale num instante; nula antes da primeira vigência.</summary>
     public static PlanItemVersion? InForce(IEnumerable<PlanItemVersion> versions, DateTimeOffset at) =>
@@ -93,8 +95,8 @@ public static partial class PlanRules
                         Check(asNeeded.Reason.Length > 0, "schedule.reason", "Escreva para que serve a dose.");
                         CheckLength(asNeeded.Reason, 200, "schedule.reason");
                         Check(
-                            IsPositive(asNeeded.MinIntervalHours), "schedule.minIntervalHours",
-                            "Informe o intervalo mínimo entre doses.");
+                            asNeeded.MinIntervalHours is > 0 and <= MaxMinIntervalHours, "schedule.minIntervalHours",
+                            $"Informe o intervalo mínimo entre doses, até {MaxMinIntervalHours} horas.");
                         Check(asNeeded.MaxPerDay >= 1, "schedule.maxPerDay", "Informe o máximo de doses por dia.");
                         break;
                     default:

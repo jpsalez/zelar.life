@@ -277,6 +277,14 @@ public sealed partial class PatientTests
         "medications", "schedule", """{"kind": "as_needed", "reason": "Dor", "minIntervalHours": 0, "maxPerDay": 4}""",
         "input.schedule.minIntervalHours")]
     [InlineData(
+        "medications", "schedule",
+        """{"kind": "as_needed", "reason": "Dor", "minIntervalHours": 169, "maxPerDay": 4}""",
+        "input.schedule.minIntervalHours")]
+    [InlineData(
+        "medications", "schedule",
+        """{"kind": "as_needed", "reason": "Dor", "minIntervalHours": 1e300, "maxPerDay": 4}""",
+        "input.schedule.minIntervalHours")]
+    [InlineData(
         "medications", "schedule", """{"kind": "as_needed", "reason": "Dor", "minIntervalHours": 6, "maxPerDay": 0}""",
         "input.schedule.maxPerDay")]
     [InlineData("medications", "days", """{"kind": "weekdays", "days": []}""", "input.days")]

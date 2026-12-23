@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223222358_CarePlan";
+    public override string LastMigrationId => "20261223230357_CareRecords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -507,6 +507,109 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PlanItemVersions");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Records.CareRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("AuthorUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("ByFamily")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("DeletedByUserId")
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<string[]>("Flags")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<bool>("IsDuplicate")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text");
+
+                b.Property<bool>("OffShift")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("OverLimitReason")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("PlanItemId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("PlanVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly?>("ScheduledDate")
+                    .HasColumnType("date");
+
+                b.Property<TimeOnly?>("ScheduledTime")
+                    .HasColumnType("time without time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("Via")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlanItemId");
+
+                b.HasIndex("PatientId", "At");
+
+                b.HasIndex("PatientId", "ScheduledDate");
+
+                b.HasIndex("PatientId", "PlanItemId", "At");
+
+                b.HasIndex("PatientId", "PlanItemId", "ScheduledDate", "ScheduledTime")
+                    .IsUnique()
+                    .HasFilter("\"ScheduledTime\" IS NOT NULL AND \"DeletedAt\" IS NULL AND NOT \"IsDuplicate\"");
+
+                b.ToTable("CareRecords");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -697,6 +800,20 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("PlanItemId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Records.CareRecord", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Plan.PlanItem", null)
+                    .WithMany()
+                    .HasForeignKey("PlanItemId")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>

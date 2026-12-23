@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -185,7 +186,7 @@ public record DeletionResponse(DateTimeOffset DeleteAt);
 /// <summary>Cada módulo acrescenta a sua seção. Nada de códigos de convite, senhas ou hashes.</summary>
 public record PatientExport(
     DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
-    ExportedInvitation[] Invitations, PlanExport Plan, AuditItem[] Audit);
+    ExportedInvitation[] Invitations, PlanExport Plan, ExportedCareRecord[] Records, AuditItem[] Audit);
 
 public record ExportedConsent(
     GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,

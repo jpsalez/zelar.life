@@ -81,6 +81,8 @@ public sealed partial class PatientTests
         {
             await InviteAsync(owner, id);
             await AddPlanRowsAsync(owner, id);
+            var itemId = (await AddItemAsync(owner, id, "medications", NewMedication()))["id"]!.GetValue<Guid>();
+            await AddRecordAsync(id, ownerId, itemId, new(2030, 1, 1), null, _clock.Now);
             var version = (await GetAsync(owner, Route(id, "profile")))["version"]!;
             await ReadAsync(await PatchProfileAsync(
                 owner, id, version, """{"coverage": [{"days": [1], "from": "08:00", "to": "12:00"}]}"""));
@@ -181,6 +183,14 @@ public sealed partial class PatientTests
             await database.SaveChangesAsync(Cancellation);
         });
         await owner.PostAsync(Route(patientId, "consent/revoke"), null, Cancellation);
+        await AddRecordAsync(patientId, ownerId, null, new(2030, 1, 1), null, _clock.Now, duplicate: true);
+        await UsingDatabaseAsync(database => database.CareRecords
+            .Where(record => record.PatientId == patientId)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(record => record.DeletedAt, _clock.Now)
+                    .SetProperty(record => record.DeletedByUserId, removedId),
+                Cancellation));
 
         var response = await owner.GetAsync(Route(patientId, "export"), Cancellation);
 
@@ -189,9 +199,18 @@ public sealed partial class PatientTests
         var text = await response.Content.ReadAsStringAsync(Cancellation);
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
-            ["audit", "consents", "exportedAt", "invitations", "members", "plan", "profile"],
+            ["audit", "consents", "exportedAt", "invitations", "members", "plan", "profile", "records"],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
+        var exported = Assert.Single(export["records"]!.AsArray())!;
+        Assert.Equal("Carla", exported["record"]!["by"]!["name"]!.GetValue<string>());
+        Assert.NotNull(exported["record"]!["deletedAt"]);
+        Assert.Equal("Losartana 50 mg", exported["title"]!.GetValue<string>());
+        Assert.Equal("medication", exported["type"]!.GetValue<string>());
+        Assert.True(exported["isDuplicate"]!.GetValue<bool>());
+        var removedName = export["members"]!.AsArray()
+            .Single(member => member!["removedAt"] is not null)!["name"]!.GetValue<string>();
+        Assert.Equal(removedName, exported["deletedBy"]!.GetValue<string>());
         Assert.NotNull(Assert.Single(export["consents"]!.AsArray())!["revokedAt"]);
         Assert.Equal(2, export["members"]!.AsArray().Count);
         Assert.Single(export["members"]!.AsArray(), member => member!["phone"] is null);
@@ -270,6 +289,7 @@ public sealed partial class PatientTests
                 Cancellation),
             await database.CareNotes.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Contacts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.CareRecords.CountAsync(entity => entity.PatientId == patientId, Cancellation),
         ]);
         return counts;
     }

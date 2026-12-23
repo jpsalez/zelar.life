@@ -3,6 +3,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Data;
@@ -22,6 +23,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<PlanItemVersion> PlanItemVersions => Set<PlanItemVersion>();
     public DbSet<CareNote> CareNotes => Set<CareNote>();
     public DbSet<Contact> Contacts => Set<Contact>();
+    public DbSet<CareRecord> CareRecords => Set<CareRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +111,31 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             contact.Property(entity => entity.Version).IsRowVersion();
             contact.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             contact.HasIndex(entity => entity.PatientId);
+        });
+        modelBuilder.Entity<CareRecord>(record =>
+        {
+            record.Property(entity => entity.Id).ValueGeneratedNever();
+            record.Property(entity => entity.Type).HasConversion<string>();
+            record.Property(entity => entity.Status).HasConversion<string>();
+            record.Property(entity => entity.Via).HasConversion<string>();
+            record.PrimitiveCollection(entity => entity.Flags).ElementType().HasConversion<string>();
+            record.Property(entity => entity.Data).HasColumnType("jsonb");
+            record.Property(entity => entity.Version).IsRowVersion();
+            record.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            // O item só tem exclusão lógica; NO ACTION confere no fim do comando e deixa o expurgo apagar os dois.
+            record.HasOne<PlanItem>().WithMany().HasForeignKey(entity => entity.PlanItemId)
+                .OnDelete(DeleteBehavior.NoAction);
+            // Uma dose tem um só registro ativo, inclusive em corrida.
+            record.HasIndex(entity => new
+            {
+                entity.PatientId,
+                entity.PlanItemId,
+                entity.ScheduledDate,
+                entity.ScheduledTime,
+            }).IsUnique().HasFilter("\"ScheduledTime\" IS NOT NULL AND \"DeletedAt\" IS NULL AND NOT \"IsDuplicate\"");
+            record.HasIndex(entity => new { entity.PatientId, entity.At });
+            record.HasIndex(entity => new { entity.PatientId, entity.ScheduledDate });
+            record.HasIndex(entity => new { entity.PatientId, entity.PlanItemId, entity.At });
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

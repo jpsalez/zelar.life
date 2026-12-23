@@ -1,0 +1,69 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Zelar.Api.Common;
+using Zelar.Api.Modules.Patients;
+
+namespace Zelar.Api.Modules.Records;
+
+public record RecordAuthor(string Name, AuditVia Via);
+
+public record CareRecordResponse(
+    Guid Id, Guid PatientId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskId,
+    RecordStatus Status,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
+    DateTimeOffset At, DateTimeOffset CreatedAt, DateTimeOffset ReceivedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PlanVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OverLimitReason,
+    RecordAuthor By, bool OffShift, bool ByFamily, RecordFlag[] Flags,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DeletedAt,
+    JsonNode Data)
+{
+    public static CareRecordResponse From(CareRecord record, string authorName) => new(
+        record.Id, record.PatientId,
+        record is { PlanItemId: { } itemId, ScheduledDate: { } date }
+            ? TaskIdOf(itemId, date, record.ScheduledTime)
+            : null,
+        record.Status, record.Reason, record.At, record.CreatedAt, record.ReceivedAt, record.PlanVersion, record.Note,
+        record.OverLimitReason, new(authorName, record.Via), record.OffShift, record.ByFamily, record.Flags,
+        record.DeletedAt, JsonNode.Parse(record.Data)!);
+
+    /// <summary>O aparelho sem internet monta o mesmo texto.</summary>
+    public static string TaskIdOf(Guid planItemId, DateOnly date, TimeOnly? time) => time is null
+        ? $"{planItemId}|{date:yyyy-MM-dd}"
+        : $"{planItemId}|{date:yyyy-MM-dd}|{TimeText.Format(time)}";
+}
+
+/// <summary>A exportação leva também o que a tela não recebe.</summary>
+public record ExportedCareRecord(
+    CareRecordResponse Record, string Title, RecordType Type, bool IsDuplicate,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DeletedBy);
+
+public enum TaskKind
+{
+    Medication,
+    Routine,
+    [JsonStringEnumMemberName("asNeeded")]
+    AsNeeded,
+}
+
+public record AsNeededState(
+    int TakenLast24h, int MaxPerDay, double MinIntervalHours,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? AvailableFrom);
+
+/// <summary>Uma dose ou ocorrência do dia. "Se necessário" não tem hora.</summary>
+public record CareTask(
+    string Id, TaskKind Kind, RecordType RecordType, string Title,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Time,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WindowEnd,
+    int LateToleranceMinutes, bool ProfessionalOnly, int PlanVersion, string Status, bool Late,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CareRecordResponse? Record,
+    CareRecordResponse[] OtherRecords,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AsNeededState? AsNeeded);
+
+/// <summary>Um lado nulo não tem limite.</summary>
+public record VitalsRange(
+    double[] Normal,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double?[]? Critical);

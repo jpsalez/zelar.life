@@ -88,7 +88,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 3. Para cada horário vale a versão do item vigente no instante previsto (C2.3, C2.4). Suspenso ou excluído não gera ocorrência a partir da vigência.
 4. Registro ativo cujo horário saiu do plano continua na lista do dia, montado pela cópia gravada nele (C2.4).
 5. Dias: `every_day`, `weekdays` (0 = domingo) e `every_n_days` (conta de `from`). `duration.period` para depois de `until`, inclusive o dia.
-6. Intervalo (C2.5): ocorrências em `âncora + k × X horas`, atravessando a meia-noite; cada uma pertence à data local em que cai. Âncora: `startsAt` no dia `AnchorDate` da versão (`02-plano.md`, R14).
+6. Intervalo (C2.5): ocorrências em `âncora + k × X horas`, atravessando a meia-noite; cada uma pertence à data local em que cai. Âncora: `startsAt` no dia `AnchorDate` da versão (`02-plano.md`, R14). As X horas são contadas no relógio local do paciente: o `HH:mm` do `taskId` fica estável e igual offline, e na troca de horário de verão o espaço real muda 1 h (decisão a confirmar com o usuário).
 7. Fuso do paciente. Hora local inexistente (horário de verão) avança para a primeira válida; hora repetida usa a primeira.
 8. Atraso calculado por instantes, nunca por minutos do dia: `late = sem registro e agora > fim previsto + tolerância`. Fim previsto é o fim da janela (que pode cair no dia seguinte). Tolerância vem da versão do plano, padrão 60 min para medicação e 30 min para o resto (C3.3).
 9. "Feita com atraso" não é estado: o front compara `record.at` com o fim previsto mais a tolerância.
@@ -151,7 +151,7 @@ Gravar primeiro e, na violação do índice único, regravar com `IsDuplicate = 
 | (não existe) | fotos e `/sync/*` |
 | `TOLERANCE_MINUTES` | substituída por `task.lateToleranceMinutes` |
 
-Ajustes da fase 7: `skipped` vira `status` + `reason`; `TaskStatus` `late` e `doneLate` viram `status` + `late`; `takenInDay` e `availableAt` viram `takenLast24h` e `availableFrom`; `overLimit.reason` vira `overLimitReason`; `edits` vira `corrections`; o front passa a gerar `id` e `createdAt`.
+Ajustes da fase 7: `skipped` vira `status` + `reason`; `TaskStatus` `late` e `doneLate` viram `status` + `late`; `takenInDay` e `availableAt` viram `takenLast24h` e `availableFrom`; `overLimit.reason` vira `overLimitReason`; `edits` vira `corrections`; o front passa a gerar `id` e `createdAt`. Na tarefa "se necessário", `time` é opcional. Nas faixas de sinais, o lado sem limite vem `null` (o front hoje leria como 0) e a temperatura vem sem `critical` (o front faz `range.critical[0]`). O limite de pressão é inclusivo (≥ 180/110): o front usa `>` e precisa de `>=`.
 
 ## 6. Tarefas
 
