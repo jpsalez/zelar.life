@@ -140,6 +140,8 @@ Depois do passo 2 os ids viram Guid e os mocks restantes (chaveados por `maria` 
 | `suggestToResponsible` | POST `P/questions` |
 | `transcribeAudio` | POST `P/transcriptions` |
 
+Voz para texto (5.7): `transcribeAudio(patientId, audio)` envia multipart com um só campo `audio` e lê `{ text }`. `useDictation` passa a receber o paciente e para a gravação sozinho aos 2 min. O chat troca `useSpeechRecognition` por `useDictation` (um só caminho), e o texto vai para a caixa, sem enviar. O `ReasonField` já junta o texto ao motivo: cortar no limite do campo, porque vêm até 4000 caracteres. `transcription_failed`, `rate_limited` e `payload_too_large` mostram a mensagem e deixam escrever; sem consentimento de IA ou sem internet, esconder o botão. Enquanto o transcritor for falso, o texto devolvido é um aviso de simulação: não publicar assim. Antes de enviar, o front confere o tamanho (até 10 MB) e para a gravação em 2 min: acima de 10 MB + 64 KB a mensagem do 413 é a genérica, e um cliente sem `Expect: 100-continue` pode ver só a conexão fechada.
+
 `recordsSeed.ts` (`TEMPLATES`, `VITALS_RANGES`) é apagado. As assinaturas que mudam estão em "Ajustes na fase 7" de cada módulo.
 
 ## 6. Tarefas
@@ -176,7 +178,7 @@ Construir:
 - Migrações aplicadas por passo próprio antes de subir a versão.
 - Backup diário cifrado, fora da máquina: `pg_dump` e arquivos, guardados por 30 dias; restauração ensaiada e descrita.
 - Logs sem dado de saúde, token, e-mail ou corpo de pedido; alerta quando `/health` falha e quando o laço de tarefas para.
-- Envio falso **proibido em produção** para recuperar senha e para o SMS de emergência sem aviso: registrar no log de subida o que está falso.
+- Envio falso **proibido em produção** para recuperar senha e para o SMS de emergência sem aviso: registrar no log de subida o que está falso. Fora de Development a API avisa ao subir (`Serviço simulado em uso: ...`: e-mail, push, SMS, transcrição de voz e modelo sem chave): esses avisos precisam estar zerados antes de publicar.
 
 **Pronto quando:** o site abre por HTTPS no domínio, um backup foi restaurado numa máquina limpa e não há segredo no repositório.
 Testes: varredura de segredos; rota inexistente da API devolve 404 em `problem+json`, não o `index.html`; CORS recusa outra origem; reinício no meio do laço não duplica aviso; arquivo sobrevive a nova versão.

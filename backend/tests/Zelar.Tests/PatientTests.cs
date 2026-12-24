@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
@@ -17,6 +19,8 @@ namespace Zelar.Tests;
 
 public sealed partial class PatientTests : IDisposable
 {
+    private readonly ScriptedTranscriber _transcriber = new();
+    private readonly CapturedLogs _logs = new();
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
     private readonly WebApplicationFactory<Program> _api;
     private readonly string _filesPath;
@@ -30,7 +34,11 @@ public sealed partial class PatientTests : IDisposable
             .ConfigureTestServices(services => services
                 .AddSingleton<TimeProvider>(_clock)
                 .AddSingleton<IAssistantModel>(_model)
-                .AddSingleton<IAssistantTool>(_tool)));
+                .AddSingleton<ITranscriber>(_transcriber)
+                .AddSingleton<IAssistantTool>(_tool))
+            // Todos os níveis: um vazamento sairia mais provavelmente num LogInformation.
+            .ConfigureLogging(logging => logging.AddProvider(_logs)
+                .AddFilter<CapturedLogs>(null, LogLevel.Trace)));
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;

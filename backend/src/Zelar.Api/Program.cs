@@ -38,12 +38,14 @@ builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddSingleton<IPushSender, FakePushSender>();
 builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
+builder.Services.AddSingleton<ITranscriber, FakeTranscriber>();
 builder.Services.AddSingleton<DeliveryBell>();
 builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();
 
 var app = builder.Build();
+app.WarnAboutSimulatedServices();
 app.UseApiErrors();
 // Explícitos para virem depois do tratamento de erros, que dá corpo ao 401.
 app.UseAuthentication();

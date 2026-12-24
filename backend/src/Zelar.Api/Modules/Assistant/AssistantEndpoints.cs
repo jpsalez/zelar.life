@@ -21,6 +21,8 @@ public static class AssistantEndpoints
         services.AddScoped<HandoffAiSummary>();
         services.AddScoped<PrescriptionReader>();
         services.AddSingleton<SummaryLimiter>();
+        services.AddScoped<VoiceTranscription>();
+        services.AddSingleton<TranscriptionLimiter>();
         services.AddScoped<AgentWrites>();
         services.AddScoped<UndoSaved>();
         services.AddScoped<Proposer>();
@@ -57,12 +59,17 @@ public static class AssistantEndpoints
         var patient = api.MapGroup("/patients/{patientId:guid}");
         patient.MapPost("/handoffs/draft/ai-summary", SummarizeHandoffAsync).Requires(Permission.View);
         patient.MapPost("/plan/prescription-readings", ReadPrescriptionAsync).Requires(Permission.Edit)
-            .WithMetadata(new RequestSizeLimitAttribute(PrescriptionReader.MaxBodyBytes))
-            // Sem arquivo temporário: a foto original, com o local, não vai para o disco.
-            .WithFormOptions(memoryBufferThreshold: PrescriptionReader.MaxBodyBytes)
+            .AcceptsUpload(PrescriptionReader.MaxBodyBytes);
+        patient.MapPost("/transcriptions", TranscribeAsync).Requires(Permission.UseAssistant)
+            .AcceptsUpload(VoiceTranscription.MaxBodyBytes);
+    }
+
+    private static void AcceptsUpload(this RouteHandlerBuilder route, int maxBodyBytes) =>
+        route.WithMetadata(new RequestSizeLimitAttribute(maxBodyBytes))
+            // Sem arquivo temporário: nem a foto original, com o local, nem o áudio vão para o disco.
+            .WithFormOptions(memoryBufferThreshold: maxBodyBytes)
             // A conta vem no cabeçalho, não em cookie.
             .DisableAntiforgery();
-    }
 
     private static Task<Message> ConfirmAsync(
         Guid patientId, Guid messageId, ClaimsPrincipal principal, ProposalAnswers answers,
@@ -92,6 +99,11 @@ public static class AssistantEndpoints
         Guid patientId, IFormFile photo, ClaimsPrincipal principal, PrescriptionReader reader,
         CancellationToken cancellationToken) =>
         reader.ReadAsync(patientId, principal.UserId(), photo, cancellationToken);
+
+    private static Task<Transcript> TranscribeAsync(
+        Guid patientId, IFormFileCollection files, ClaimsPrincipal principal, VoiceTranscription transcription,
+        CancellationToken cancellationToken) =>
+        transcription.TranscribeAsync(patientId, principal.UserId(), files, cancellationToken);
 
     private static Task<MessagePage> GetMessagesAsync(
         Guid patientId, long? before, int? limit, ClaimsPrincipal principal, ZelarDbContext database,

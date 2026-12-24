@@ -7,7 +7,11 @@ using Zelar.Api.Common;
 namespace Zelar.Api.Modules.Assistant;
 
 /// <param name="ChoiceOf">A pergunta que este texto responde.</param>
-public record MessageDraft(Guid Id, [property: Required, StringLength(4000)] string Text, Guid? ChoiceOf = null);
+public record MessageDraft(
+    Guid Id, [property: Required, StringLength(MessageDraft.MaxTextLength)] string Text, Guid? ChoiceOf = null)
+{
+    public const int MaxTextLength = 4000;
+}
 
 /// <summary>Cartão do que uma ferramenta gravou.</summary>
 public record Saved(

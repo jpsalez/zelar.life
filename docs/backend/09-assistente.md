@@ -44,7 +44,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | GET `/memory` | ver ficha | | `{ text, version }` (versão 0: nada guardado) | |
 | PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `validation`, `consent_required` (só para gravar texto; apagar não exige), `conflict` |
 | GET `/accounts?from=&to=` | autor (os seus) ou responsável (todos; contrato 9.3a) | | `Note[]` da spec 07 | |
-| POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `ai_consent_required`, `validation`, `transcription_failed` |
+| POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `consent_required`, `ai_consent_required`, `validation`, `payload_too_large`, `rate_limited`, `transcription_failed` |
 | POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` com vazios (`[]` = ilegível) | `forbidden`, `consent_required`, `ai_consent_required`, `photo_type`, `photo_too_large`, `rate_limited`, `ai_unavailable` |
 
 A leitura das mensagens não exige consentimento (contrato 14.4: o que existe fica para leitura). `ai_consent_required` e `assistant_busy` são 409; `rate_limited` é 429; `ai_unavailable` e `transcription_failed` são 503 (ver dúvida 1).
@@ -197,6 +197,7 @@ Reenvio do mesmo `id` depois de uma falha nunca regrava o que o turno já gravou
 
 - `ITranscriber.TranscribeAsync(stream, mimeType)`; falso até haver fornecedor (a API do Claude não recebe áudio). Até 2 min ou 10 MB, `webm`, `ogg`, `mp4`.
 - O áudio não é gravado em disco nem em log. O texto volta para revisão; nada é enviado sozinho (proteção 1).
+- O formato vem da assinatura do conteúdo. Texto aparado, no máximo 4000 caracteres (o da mensagem). Transcritor com erro, sem texto ou passados 60 s: `transcription_failed`. 100 ditados por pessoa por dia (`Ai:DailyLimit`, contados à parte).
 
 ### Foto da receita (5.6)
 
@@ -288,6 +289,12 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
+- 5.7, como ficou:
+  - Nada é gravado (banco, disco, log): não há o que exportar nem expurgar, e a rota não dispara termos graves, que valem no envio da mensagem. O multipart fica em memória.
+  - A duração de 2 min não é conferida no servidor (o WebM do `MediaRecorder` nem a informa, e lê-la exigiria biblioteca): o aparelho para a gravação e o fornecedor recusa. Os 10 MB valem no servidor (413).
+  - A assinatura aceita qualquer WebM/Matroska, Ogg ou `ftyp` (MP4 e parentes, inclusive com vídeo); o que não for áudio falha no transcritor.
+  - O limite é em memória, por instância, e zera no reinício; chamada que falha conta, envio recusado não.
+  - `ITranscriber` é falso e devolve um texto que se diz simulado. Antes de publicar: escolher o fornecedor (README, pergunta 17), citá-lo no consentimento (dúvida 12) e trocar o falso, ou esconder o ditado.
 - 5.6, como ficou:
   - Não vira proposta no chat: a leitura só preenche o formulário do plano, e o responsável revisa e salva cada item pela rota de sempre. Não há outro caminho de escrita.
   - Vazio é: texto `""` em `name` e `strength`; nulo em `form`, `amount`, `route`, `days`, `condition`, `duration`, `prescribedBy` e `notes`; `schedule` sempre vem, com `times: []` ou, em `interval` e `as_needed`, `startsAt: ""`, `reason: ""` e 0 nos números. `lateToleranceMinutes` não vem (vale o do formulário). Só é descartado o item em que todos os campos vieram vazios. Qualquer campo de "se necessário" prevalece sobre horários, e o "de 8 em 8 horas" desse item é o intervalo mínimo. Número quebrado onde cabe inteiro vem vazio (no `propose_plan_change`, é erro da ferramenta).
