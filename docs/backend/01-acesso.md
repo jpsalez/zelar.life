@@ -194,5 +194,5 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **D10. "Jeito dela":** é `Patient.Personality` ou `PatientMemory`? *Recomendo:* `Personality` é o texto da ficha; `PatientMemory` é o que o assistente guardar (5.x), com as mesmas permissões (C8, proteção 6).
 - **D11. Excluir a própria conta** não está em lugar nenhum. *Recomendo:* levar ao advogado (C13); fora da v1.
 - **D12. Exclusão pendente** bloqueia escritas? *Recomendo:* não; só mostra o aviso.
-- **D13. Plantões de quem perde o papel:** a 3.2 cancela os futuros e, se a pessoa perdeu o acesso, encerra o turno em andamento (`04-turnos.md`, regra 20); até lá `vacatedShifts` volta vazio.
+- **D13. Plantões de quem perde o papel:** se a pessoa perdeu o acesso, o turno em andamento é encerrado (3.1); a 3.2 cancela os futuros (`04-turnos.md`, regra 20); até lá `vacatedShifts` volta vazio.
 - **D14. Foto do paciente** (spec 09, "Fora"): não construir.

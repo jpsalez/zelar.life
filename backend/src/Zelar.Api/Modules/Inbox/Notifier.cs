@@ -19,13 +19,24 @@ public static class Notifier
         ZelarDbContext database, Guid patientId, Guid planItemId, CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
-    /// <summary>Até a 4.1 só registra a chamada, com ids e sem dado de saúde.</summary>
+    /// <summary>Até a 4.1 os avisos só registram a chamada, com ids e sem dado de saúde.</summary>
     public static Task CareRecordedAsync(
         ZelarDbContext database, CareNotice notice, Guid patientId, Guid recordId,
         CancellationToken cancellationToken)
     {
-        database.GetService<ILoggerFactory>().CreateLogger(nameof(Notifier))
-            .LogInformation("{Notice} {PatientId} {RecordId}", notice, patientId, recordId);
+        Log(database, notice.ToString(), patientId, recordId);
         return Task.CompletedTask;
     }
+
+    /// <summary>Um cuidador começou um turno que não estava na escala (contrato 5.2).</summary>
+    public static Task UnscheduledShiftAsync(
+        ZelarDbContext database, Guid patientId, Guid shiftId, CancellationToken cancellationToken)
+    {
+        Log(database, "UnscheduledShift", patientId, shiftId);
+        return Task.CompletedTask;
+    }
+
+    private static void Log(ZelarDbContext database, string notice, Guid patientId, Guid entityId) =>
+        database.GetService<ILoggerFactory>().CreateLogger(nameof(Notifier))
+            .LogInformation("{Notice} {PatientId} {EntityId}", notice, patientId, entityId);
 }

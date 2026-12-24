@@ -50,23 +50,23 @@ public static class PatientAccess
     }
 
     /// <summary>
-    /// A trava para lançar um registro, que todos os papéis podem. Para a fila do aparelho vale quem era membro em
-    /// <paramref name="queuedAt"/> (contrato 10.7).
+    /// A trava para lançar um registro ou um turno, que todos os papéis podem. Para a fila do aparelho vale quem
+    /// era membro em <paramref name="queuedAt"/> (contrato 10.7).
     /// </summary>
-    public static async Task<(Patient Patient, Role[] Roles, bool Removed)> LockToRecordAsync(
+    public static async Task<(Patient Patient, Role[] Roles, DateTimeOffset? RemovedAt)> LockToRecordAsync(
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset? queuedAt,
         CancellationToken cancellationToken)
     {
         var patient = await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
         if (queuedAt is null)
         {
-            return (patient, await RolesAsync(database, userId, patientId, cancellationToken), false);
+            return (patient, await RolesAsync(database, userId, patientId, cancellationToken), null);
         }
 
         var membership = await MembershipAsync(database, userId, patientId, cancellationToken);
         return membership.RemovedAt <= queuedAt
             ? throw new ApiError(403, "forbidden", "Seu acesso foi removido antes deste lançamento.")
-            : (patient, [.. membership.Roles], membership.RemovedAt is not null);
+            : (patient, [.. membership.Roles], membership.RemovedAt);
     }
 
     /// <summary>Quem nunca foi membro recebe 404.</summary>
@@ -80,11 +80,14 @@ public static class PatientAccess
         CancellationToken cancellationToken)
     {
         var roles = await RolesAsync(database, userId, patientId, cancellationToken);
-        if (!roles.Any(RolesAllowedTo(permission).Contains))
+        if (!Allows(roles, permission))
         {
             throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
         }
     }
+
+    public static bool Allows(Role[] roles, Permission permission) =>
+        roles.Any(RolesAllowedTo(permission).Contains);
 
     /// <summary>Os papéis de quem tem vínculo ativo, para as regras finas dos módulos.</summary>
     public static async Task<Role[]> RolesAsync(

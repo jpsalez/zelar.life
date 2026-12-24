@@ -85,6 +85,12 @@ public static class RecordWriter
 
         var (previousStatus, previousAt) = (record.Status, record.At);
         ApplyChange(database, record, userId, roles, change, at, createdAt, now);
+        if (record.At != previousAt)
+        {
+            record.OffShift = !await ShiftRules.IsOnShiftAsync(
+                database, record.AuthorUserId, patientId, record.At, cancellationToken);
+        }
+
         await NotifyCorrectionAsync(database, record, previousStatus, previousAt, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -190,10 +196,10 @@ public static class RecordWriter
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset? queuedAt,
         CancellationToken cancellationToken)
     {
-        var (_, roles, removed) = await PatientAccess.LockToRecordAsync(
+        var (_, roles, removedAt) = await PatientAccess.LockToRecordAsync(
             database, userId, patientId, queuedAt, cancellationToken);
         // Quem foi removido só mexe no que é dele: a hora do lançamento vem do aparelho e pode ser recuada.
-        return removed ? [.. roles.Where(role => role != Role.Responsible)] : roles;
+        return removedAt is not null ? [.. roles.Where(role => role != Role.Responsible)] : roles;
     }
 
     /// <summary>O reenvio devolve o que já foi gravado, mesmo que o corpo tenha mudado.</summary>

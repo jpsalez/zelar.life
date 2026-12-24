@@ -200,12 +200,12 @@ public sealed partial class PatientTests
         dependent["dependsOn"] = refused["id"]!.DeepClone();
         var chained = Item(patientId, NewRecord());
         chained["dependsOn"] = dependent["id"]!.DeepClone();
-        var shift = Item(patientId, NewRecord());
-        shift["kind"] = "shift";
+        var supply = Item(patientId, NewRecord());
+        supply["kind"] = "supply";
         var broken = Item(patientId, new JsonObject { ["id"] = Guid.CreateVersion7() });
 
         var results = await SendAsync(
-            owner, refused, dependent, chained, shift, broken, Item(Guid.CreateVersion7(), NewRecord()),
+            owner, refused, dependent, chained, supply, broken, Item(Guid.CreateVersion7(), NewRecord()),
             Item(patientId, NewRecord()));
 
         Assert.Equal(

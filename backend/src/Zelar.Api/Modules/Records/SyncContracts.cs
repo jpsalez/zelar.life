@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -26,10 +27,11 @@ public record OutboxResult(
 
 public record OutboxResponse(OutboxResult[] Results);
 
-/// <summary>O registro que uma correção ou um desfazer da fila atinge.</summary>
-public record RecordTarget(Guid Id);
+/// <summary>O que uma correção, um desfazer ou um fim de turno da fila atinge.</summary>
+public record OutboxTarget(Guid Id);
 
 // Cursor em DateTime UTC: sai com "Z", e o "+00:00" de um DateTimeOffset viraria espaço na consulta.
 public record SyncChanges(
     DateTime Cursor, bool AccessRemoved, CareRecordResponse[] Records, PhotoResponse[] Photos,
+    ShiftResponse[] Shifts,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CarePlan? Plan);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -35,10 +36,11 @@ public class Outbox(
         database.ChangeTracker.Clear();
         try
         {
-            // As tarefas donas de "shift", "handoff" e "supply" entram aqui.
+            // As tarefas donas de "handoff" e "supply" entram aqui.
             return item.Kind switch
             {
                 "record" => await ApplyRecordAsync(item, cancellationToken),
+                "shift" => await ApplyShiftAsync(item, cancellationToken),
                 _ => Rejected(item, "unsupported_kind", "Este tipo de envio não é aceito."),
             };
         }
@@ -65,17 +67,32 @@ public class Outbox(
                 return Applied(item, isNew, created.Flags);
             case "update":
                 var (corrected, isCorrected) = await RecordWriter.CorrectAsync(
-                    database, userId, item.PatientId, Read<RecordTarget>(item).Id, Read<RecordChange>(item),
+                    database, userId, item.PatientId, Read<OutboxTarget>(item).Id, Read<RecordChange>(item),
                     fromOutbox: true, now, cancellationToken);
                 return Applied(item, isCorrected, corrected.Flags);
             case "delete":
                 var isUndone = await RecordWriter.UndoAsync(
-                    database, userId, item.PatientId, Read<RecordTarget>(item).Id, Read<UndoRequest>(item).CreatedAt,
+                    database, userId, item.PatientId, Read<OutboxTarget>(item).Id, Read<UndoRequest>(item).CreatedAt,
                     fromOutbox: true, now, cancellationToken);
                 return Applied(item, isUndone, []);
             default:
                 throw RecordRules.Invalid();
         }
+    }
+
+    private async Task<OutboxResult> ApplyShiftAsync(OutboxItem item, CancellationToken cancellationToken)
+    {
+        var origin = new RecordOrigin(sentAt, FromOutbox: true);
+        var (shift, changed) = item.Operation switch
+        {
+            "create" => await ShiftWriter.StartAsync(
+                database, userId, item.PatientId, Read<StartShiftRequest>(item), origin, now, cancellationToken),
+            "update" => await ShiftWriter.EndAsync(
+                database, userId, item.PatientId, Read<OutboxTarget>(item).Id, Read<EndShiftRequest>(item), origin,
+                now, cancellationToken),
+            _ => throw RecordRules.Invalid(),
+        };
+        return Applied(item, changed, shift.CheckTime ? [RecordFlag.CheckTime] : []);
     }
 
     private T Read<T>(OutboxItem item)

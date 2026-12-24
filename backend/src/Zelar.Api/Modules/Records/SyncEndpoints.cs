@@ -7,6 +7,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -49,7 +50,7 @@ public static class SyncEndpoints
         var next = (now - CursorSlack).UtcDateTime;
         if (await PatientAccess.WasRemovedAsync(database, principal.UserId(), patientId, cancellationToken))
         {
-            return new(next, AccessRemoved: true, [], [], null);
+            return new(next, AccessRemoved: true, [], [], [], null);
         }
 
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
@@ -67,6 +68,7 @@ public static class SyncEndpoints
         return new(
             next, AccessRemoved: false, [.. records.Select(record => CareRecordResponse.From(record, context))],
             [.. photos.Select(PhotoResponse.From)],
+            await ShiftQueries.ChangedAsync(database, viewerId, patient, cursor, now, cancellationToken),
             await PlanQueries.CurrentAsync(database, patient, now, cancellationToken));
     }
 

@@ -74,7 +74,7 @@ public class CareRecord
     public required DateTimeOffset UpdatedAt { get; set; }
     public int? PlanVersion { get; init; }
     public required AuditVia Via { get; init; }
-    public bool OffShift { get; init; }
+    public bool OffShift { get; set; }
     public bool ByFamily { get; init; }
     public string? OverLimitReason { get; set; }
     public RecordFlag[] Flags { get; set; } = [];

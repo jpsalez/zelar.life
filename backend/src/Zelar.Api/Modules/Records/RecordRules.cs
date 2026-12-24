@@ -60,6 +60,12 @@ public static class RecordRules
     {
         CheckLength(note, MaxNoteLength);
         CheckLength(data, MaxDataLength);
+        CheckTimes(at, createdAt);
+    }
+
+    /// <summary>A hora do fato e a do lançamento, nesta ordem.</summary>
+    public static void CheckTimes(DateTimeOffset at, DateTimeOffset createdAt)
+    {
         // Fora disso a conta de datas estoura.
         if (!IsSupported(at.Year) || !IsSupported(createdAt.Year))
         {
@@ -85,7 +91,7 @@ public static class RecordRules
         if (createdAt - at > AuthorWindow && !roles.Contains(Role.Responsible))
         {
             throw new ApiError(
-                409, "retroactive_limit", "Depois de 24 horas, só o responsável pode lançar este registro.");
+                409, "retroactive_limit", "Depois de 24 horas, só o responsável pode fazer este lançamento.");
         }
     }
 

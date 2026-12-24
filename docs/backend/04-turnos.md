@@ -34,7 +34,10 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | `Unscheduled`, `AutoClosed`, `CheckTime` | bool | |
 | `AgreementOnFile` | bool | vale para turno solto |
 | `Note` | text? | |
+| `UpdatedAt` | timestamptz | cursor do `/sync/changes` |
 | `xmin` | | `version` |
+
+A 3.1 criou a tabela sem `SeriesId`, `CancelReason`, `AgreementOnFile` e `Note`, que entram com a escala (3.2).
 
 - Único `(SeriesId, LocalDate)`: inclusive cancelado, para o job não recriar.
 - Único parcial `(UserId)` onde `StartedAt IS NOT NULL AND EndedAt IS NULL`: um turno por vez em todos os pacientes (C5.3).
@@ -66,7 +69,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | POST `P/shift-requests/{id}/answer` | responsável | `{ accept, note? }` | `ShiftRequest` | `request_closed`, `not_vacant`, `not_a_caregiver` |
 | DELETE `P/shift-requests/{id}` | quem pediu | | 204 | `request_closed` |
 | POST `P/shifts/start` | todos os papéis | `{ id, startedAt, createdAt }` | 201 `Shift`; 200 se repetido | `shift_already_active`, `consent_required` (dúvida 9), `future_time` |
-| POST `P/shifts/{id}/end` | o dono; responsável | `{ endedAt, createdAt, handoff? }` | `Shift` (com a 3.3, `{ shift, handoff }`; ver `05-passagem.md`) | `shift_not_active`; com a 3.3, `reason_required`, `handoff_outdated` |
+| POST `P/shifts/{id}/end` (`id` do turno ou do início) | o dono; responsável | `{ endedAt, createdAt, handoff? }` | `Shift` (com a 3.3, `{ shift, handoff }`; ver `05-passagem.md`) | `shift_not_active`; com a 3.3, `reason_required`, `handoff_outdated` |
 | GET `P/shifts/export?from=&to=` | responsável | | `text/csv` | |
 
 `ShiftInput`: `caregiverId`, `start`, `end`, `repeat`, `until`, `note?`, `agreementOnFile?`. `Shift`: campos do front mais `startedAt`, `endedAt`, `autoClosed`, `unscheduled`, `note`, `version`; `caregiver = { id: userId, name: primeiro nome }`. `MyShift` acrescenta `patientId`, `patientName`. `OpenShift`: `patientId`, `patientName`, `start`, `end` e **nenhum nome de outra pessoa**. `from` entra e `to` não; intervalo máximo de 62 dias.
@@ -79,12 +82,14 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 3. Aviso ao responsável só quando é fora da escala e quem inicia tem papel de cuidador (C5.2).
 4. Já em turno (em qualquer paciente): `shift_already_active` (C5.3), sem revelar dados de outro paciente além do nome que a própria pessoa já vê. A violação do índice único vira esse erro.
 5. Idempotência pelo `id` do corpo: igual a `Shift.Id` (fora da escala) ou `StartRequestId`.
-6. `startedAt > createdAt` é `future_time`. `CheckTime` como em `03-registros.md`, regra 28.
-7. Fim: pelo dono; o responsável encerra o de outra pessoa (spec 06). `endedAt >= startedAt`. Repetir o fim com o mesmo `createdAt` devolve 200. `handoff` é tratado pela 3.3.
-8. Encerramento automático (C5.3), no job: com `PlannedEnd`, quando `agora >= PlannedEnd + 2 h`; sem ele, `StartedAt + 12 h`. Grava `AutoClosed`, `EndedAt` = instante do limite, ator `system`, e chama a passagem por regra (3.3). Idempotente: só atinge `EndedAt IS NULL`.
-9. Fim real que chega depois do automático (offline): vale a hora real em `EndedAt`; `AutoClosed` continua verdadeiro (spec 15, pergunta 1; C10).
+6. `startedAt > createdAt` é `future_time`. `CheckTime` como em `03-registros.md`, regra 28. Mais de 24 h entre o início e o lançamento, só o responsável (`retroactive_limit`, C3.6). Quem foi removido e envia um início antigo não esbarra no turno em andamento em outro paciente, porque o dele nasce encerrado (C10.7).
+7. Fim: pelo dono; o responsável encerra o de outra pessoa (spec 06). `endedAt >= startedAt`; com `CheckTime`, o fim anterior ao início é aceito e `EndedAt` = `StartedAt` (C10.3). Repetir o fim com o mesmo `createdAt` devolve 200; outro fim depois do de uma pessoa é `shift_not_active`. A rota e a fila aceitam o `id` do turno ou o do início: quem iniciou sem internet um turno da escala não conhece o id dele. Quem foi removido não encerra o de outra pessoa. `handoff` é tratado pela 3.3.
+8. Encerramento automático (C5.3), no job: com `PlannedEnd`, quando `agora >= PlannedEnd + 2 h`; sem ele, `StartedAt + 12 h`. Grava `AutoClosed`, `EndedAt` = instante do limite, ator `system`. O mesmo teto vale para o encerramento por perda de acesso (`EndedAt` = o menor entre a remoção e o limite, nunca antes do início), e chama a passagem por regra (3.3). Idempotente: só atinge `EndedAt IS NULL`.
+9. Fim real que chega depois do automático (offline): vale a hora real em `EndedAt` até o limite da regra 8; acima dele, fica o limite (uma tela velha não cria um turno de dias). `AutoClosed` continua verdadeiro (spec 15, pergunta 1; C10).
 10. `IsOnShift(user, patient, at)`: existe turno com `StartedAt <= at` e (`EndedAt` nulo ou `at <= EndedAt`).
-11. No `/sync/outbox`, `kind = shift`: `create` = início, `update` = fim. Início recusado devolve o `code` e os itens dependentes ficam retidos.
+11. No `/sync/outbox`, `kind = shift`: `create` = início (`{ id, startedAt, createdAt }`), `update` = fim (`{ id, endedAt, createdAt }`). Início recusado devolve o `code` e os itens dependentes ficam retidos. Início lançado antes da remoção do acesso é aceito e já nasce encerrado na hora da remoção (C10.7).
+
+`/sync/changes` devolve `shifts`: sem cursor, os dos 7 dias anteriores aos 7 seguintes; com cursor, os alterados. Quem só é cuidador recebe apenas os próprios (C5.5).
 
 ### Escala (3.2)
 12. Só o responsável cria, edita e cancela (C1.2). O escalado precisa ter papel de cuidador (C5.1), senão `not_a_caregiver`.
@@ -162,3 +167,10 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 8. **Quem exporta** (spec 04, pergunta 4): *Recomendo* só o responsável. As permissões "ver a escala completa" e "exportar turnos" estão em `00-arquitetura.md`.
 9. **Iniciar turno sem consentimento:** C1.5 fala em registro. *Recomendo:* bloquear, como registro, e permitir sempre o encerramento.
 10. **Quem tem cuidador e responsável ou familiar** vê as duas visões (spec 04, pergunta 1): a API já atende as duas; a escolha é da tela.
+
+## Anotado para depois
+
+- **3.2:** `Shift` na resposta ainda não traz `seriesId`, `repeat`, `until` nem `note`.
+- **3.2:** `CloseOnRemovalAsync` só encerra o turno em andamento; cancelar os futuros, cortar séries e devolver `vacatedShifts` (regra 20) é da escala.
+- **3.3:** `HandoffRules.CloseAsync` é a chamada vazia do fim de turno, manual ou automático; o `handoff` do corpo é ignorado até lá.
+- **Confiança no aparelho:** recuar também o `createdAt` contorna o limite de 24 h do início, como nos registros.

@@ -1,6 +1,7 @@
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Jobs;
 
@@ -16,6 +17,7 @@ public class ScheduledJobs(
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
         await PatientDataEndpoints.PurgeDueAsync(database, files, clock.GetUtcNow(), logger, cancellationToken);
+        await ShiftRules.CloseOverdueAsync(database, clock.GetUtcNow(), logger, cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

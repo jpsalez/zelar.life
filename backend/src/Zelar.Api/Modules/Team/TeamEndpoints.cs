@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
 
@@ -99,7 +100,6 @@ public static class TeamEndpoints
         return Results.NoContent();
     }
 
-    // O turno em andamento de quem sai é encerrado na tarefa 3.1.
     private static async Task EndAsync(
         ZelarDbContext database, Membership membership, Guid actorId, string action, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -107,6 +107,8 @@ public static class TeamEndpoints
         await LoseResponsibilityAsync(database, membership, actorId, now, cancellationToken);
         membership.RemovedAt = now;
         membership.LastRemovedAt = now;
+        await ShiftRules.CloseOnRemovalAsync(
+            database, membership.PatientId, membership.UserId, now, cancellationToken);
         database.AddAudit(
             membership.PatientId, actorId, action, nameof(Membership), membership.Id, now,
             new { membership.Roles });

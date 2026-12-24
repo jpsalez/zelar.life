@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224050328_Photos";
+    public override string LastMigrationId => "20261224054510_ShiftTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -691,6 +691,84 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("RecordEdits");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Shifts.Shift", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("AutoClosed")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("CanceledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("CheckTime")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("EndCreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("EndReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("LocalDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("PlannedEnd")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("PlannedStart")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("StartCreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("StartReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("StartRequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Unscheduled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId", "PlannedStart");
+
+                b.HasIndex("UserId", "PlannedStart");
+
+                b.HasIndex(new[] { "UserId" }, "IX_Shifts_UserId_Active")
+                    .IsUnique()
+                    .HasFilter("\"StartedAt\" IS NOT NULL AND \"EndedAt\" IS NULL");
+
+                b.ToTable("Shifts");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -917,6 +995,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Records.CareRecord", null)
                     .WithMany("Edits")
                     .HasForeignKey("RecordId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Shifts.Shift", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

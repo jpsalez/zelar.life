@@ -7,6 +7,7 @@ using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,5 +58,6 @@ api.MapContacts();
 api.MapRecords();
 api.MapPhotos();
 api.MapSync();
+api.MapShifts();
 
 app.Run();

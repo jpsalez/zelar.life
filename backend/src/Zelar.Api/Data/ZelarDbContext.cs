@@ -4,6 +4,7 @@ using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Data;
@@ -26,6 +27,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<CareRecord> CareRecords => Set<CareRecord>();
     public DbSet<RecordEdit> RecordEdits => Set<RecordEdit>();
     public DbSet<Photo> Photos => Set<Photo>();
+    public DbSet<Shift> Shifts => Set<Shift>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -152,6 +154,17 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             photo.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             photo.HasOne<CareRecord>().WithMany().HasForeignKey(entity => entity.RecordId);
             photo.HasIndex(entity => entity.RecordId);
+        });
+        modelBuilder.Entity<Shift>(shift =>
+        {
+            shift.Property(entity => entity.Id).ValueGeneratedNever();
+            shift.Property(entity => entity.Version).IsRowVersion();
+            shift.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            shift.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+            shift.HasIndex(entity => entity.UserId, Shift.ActiveIndex).IsUnique()
+                .HasFilter("\"StartedAt\" IS NOT NULL AND \"EndedAt\" IS NULL");
+            shift.HasIndex(entity => new { entity.PatientId, entity.PlannedStart });
+            shift.HasIndex(entity => new { entity.UserId, entity.PlannedStart });
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

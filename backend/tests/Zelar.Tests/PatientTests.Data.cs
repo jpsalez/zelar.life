@@ -199,7 +199,10 @@ public sealed partial class PatientTests
         var text = await response.Content.ReadAsStringAsync(Cancellation);
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
-            ["audit", "consents", "exportedAt", "invitations", "members", "photos", "plan", "profile", "records"],
+            [
+                "audit", "consents", "exportedAt", "invitations", "members", "photos", "plan", "profile", "records",
+                "shifts",
+            ],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
         var exported = Assert.Single(export["records"]!.AsArray())!;
@@ -268,6 +271,12 @@ public sealed partial class PatientTests
         await AddItemAsync(client, patientId, "medications", NewMedication());
         await ReadAsync(await client.PostAsJsonAsync(Route(patientId, "contacts"), NewContact(), Cancellation));
         await AddCareNoteAsync(patientId);
+        await UsingDatabaseAsync(async database =>
+        {
+            var patient = await database.Patients.SingleAsync(entity => entity.Id == patientId, Cancellation);
+            database.Add(ScheduledShift(patientId, patient.CreatedByUserId, _clock.Now));
+            await database.SaveChangesAsync(Cancellation);
+        });
     }
 
     private async Task<int[]> CountRowsAsync(Guid patientId)
@@ -290,6 +299,7 @@ public sealed partial class PatientTests
             await database.CareNotes.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Contacts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.CareRecords.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Shifts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
         ]);
         return counts;
     }
