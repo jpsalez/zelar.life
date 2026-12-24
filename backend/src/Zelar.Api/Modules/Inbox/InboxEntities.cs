@@ -29,6 +29,7 @@ public enum InboxKind
     LateShiftStart,
     ShiftVacant,
     DailySummary,
+    Emergency,
 }
 
 /// <summary>Uma linha por destinatário.</summary>

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
+using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
@@ -192,7 +193,7 @@ public record PatientExport(
     ExportedInvitation[] Invitations, PlanExport Plan, ExportedCareRecord[] Records, ExportedPhoto[] Photos,
     ShiftResponse[] Shifts, ExportedShiftSeries[] ShiftSeries, ShiftRequestResponse[] ShiftRequests,
     ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
-    CareSignal[] CareSignals, ExportedInboxItem[] Notices, AuditItem[] Audit);
+    CareSignal[] CareSignals, ExportedInboxItem[] Notices, ExportedEmergency[] Emergencies, AuditItem[] Audit);
 
 public record ExportedConsent(
     GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,

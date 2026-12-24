@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
@@ -64,5 +65,6 @@ api.MapShifts();
 api.MapSchedule();
 api.MapHandoffs();
 api.MapInbox();
+api.MapEmergencies();
 
 app.Run();

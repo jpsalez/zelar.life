@@ -34,6 +34,7 @@ public static class SubjectTypes
     public const string ShiftStart = "shift_start";
     public const string ShiftVacancy = "shift_vacancy";
     public const string DailySummary = "daily_summary";
+    public const string Emergency = "emergency";
 }
 
 /// <summary>O que cada tipo de aviso é: pede ação de quem, é alerta, aonde leva.</summary>
@@ -49,13 +50,15 @@ public static class InboxRules
     };
 
     /// <summary>Quem só é informado, como o responsável do turno não iniciado, diz isso no próprio aviso.</summary>
-    public static bool IsPending(InboxKind kind) => ActorOf(kind) is not null || IsLateDose(kind);
+    public static bool IsPending(InboxKind kind) =>
+        ActorOf(kind) is not null || IsLateDose(kind) || kind == InboxKind.Emergency;
 
     public static bool IsLateDose(InboxKind kind) =>
         kind is InboxKind.LateMedication or InboxKind.LateRoutine or InboxKind.LateVitals;
 
     public static bool IsAlert(InboxKind kind) => kind is InboxKind.MedicationMissed or InboxKind.RecordToCheck
-        or InboxKind.Incident or InboxKind.CareSignal or InboxKind.LateShiftStart || IsLateDose(kind);
+        or InboxKind.Incident or InboxKind.CareSignal or InboxKind.LateShiftStart or InboxKind.Emergency
+        || IsLateDose(kind);
 
     /// <summary>A primeira é a principal. <see cref="InboxAction.StartShift"/> e "Ver" são do app.</summary>
     public static InboxAction[] ActionsOf(InboxKind kind, bool pending, IReadOnlyCollection<Role> roles)
@@ -94,6 +97,9 @@ public static class InboxRules
             _ => [InboxAction.View],
         };
     }
+
+    /// <summary>Cada resumo do dia e cada emergência ficam à parte.</summary>
+    public static bool Groups(InboxKind kind) => kind is not (InboxKind.DailySummary or InboxKind.Emergency);
 
     public static string LinkOf(string subjectType) => subjectType switch
     {

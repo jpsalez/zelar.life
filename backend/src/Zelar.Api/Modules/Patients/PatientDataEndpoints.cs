@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
@@ -112,6 +113,7 @@ public static class PatientDataEndpoints
             .OrderBy(signal => signal.Id)
             .ToArrayAsync(cancellationToken);
         var notices = await InboxQueries.ExportAsync(database, patientId, cancellationToken);
+        var emergencies = await EmergencyQueries.ExportAsync(database, patientId, cancellationToken);
         var audit = await PatientEndpoints.ReadAuditAsync(
             database, database.AuditEntries.Where(entry => entry.PatientId == patientId), null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -121,7 +123,7 @@ public static class PatientDataEndpoints
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
             plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, questions,
-            careSignals, notices, audit);
+            careSignals, notices, emergencies, audit);
         // Dado de saúde não fica em cache.
         response.Headers.CacheControl = "private, no-store";
         return Results.File(

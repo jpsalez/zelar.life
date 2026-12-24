@@ -233,3 +233,10 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - Reenviar os itens recusados com `internal_error`.
 - Fundir `create` + `update` (ou duas correções) do mesmo registro ainda não enviados; senão a segunda dá `conflict`.
 - Com mais de 100 itens, enviados em lotes, o servidor não retém o `dependsOn` de um lote anterior recusado: o app retém.
+
+## Ajustes do front vindos da 4.3 (para a 7.1)
+
+- O item de emergência na Caixa só traz `view`: a tela usa a faixa de emergência, com `GET /emergencies/active` e `canRespond`, `canClose` e `canMarkMistake`.
+- O som segue `ringing`, que volta a `true` quando alguém dispara de novo com a emergência aberta.
+- Enviar `at` só em resposta ou encerramento feitos sem internet: online vale a hora do servidor, e um `at` de relógio atrasado não pararia o toque.
+- Enviar sempre `X-Device-Time` no disparo.

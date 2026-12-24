@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
@@ -35,4 +36,5 @@ public record OutboxTarget(Guid Id);
 public record SyncChanges(
     DateTime Cursor, bool AccessRemoved, CareRecordResponse[] Records, PhotoResponse[] Photos,
     ShiftResponse[] Shifts, HandoffResponse[] Handoffs,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CarePlan? Plan);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CarePlan? Plan,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmergencySheetData? EmergencySheet);

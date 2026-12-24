@@ -14,7 +14,7 @@ using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Data;
 
-public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContext(options)
+public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContext(options)
 {
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<User> Users => Set<User>();
@@ -232,6 +232,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             ack.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
         });
         ConfigureInbox(modelBuilder);
+        ConfigureEmergency(modelBuilder);
         modelBuilder.Entity<AuditEntry>(audit =>
         {
             audit.HasOne<Patient>().WithMany().HasForeignKey(entry => entry.PatientId);

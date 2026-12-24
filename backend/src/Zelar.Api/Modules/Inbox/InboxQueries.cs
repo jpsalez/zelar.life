@@ -40,7 +40,9 @@ public static class InboxQueries
             .. rows.GroupBy(item => (item.PatientId, Kind: GroupKind(item), Open: item.ResolvedAt == null))
                 .SelectMany(group => Collapse(
                     group.Key.Kind, group.Key.Open, [.. group], roles[group.Key.PatientId], now))
-                .OrderByDescending(item => item.Pending).ThenByDescending(item => item.HappenedAt),
+                // A emergência aberta vem antes de tudo.
+                .OrderByDescending(item => item.Pending && item.Kind == InboxKind.Emergency)
+                .ThenByDescending(item => item.Pending).ThenByDescending(item => item.HappenedAt),
         ];
     }
 
@@ -62,7 +64,7 @@ public static class InboxQueries
                 && kinds.Contains(other.Kind) && other.ResolvedAt == null)
             .OrderByDescending(other => other.HappenedAt).ThenByDescending(other => other.Id)
             .ToListAsync(cancellationToken);
-        var isGroup = item.Kind != InboxKind.DailySummary && alike.Count >= GroupSize && alike[0].Id == item.Id;
+        var isGroup = InboxRules.Groups(item.Kind) && alike.Count >= GroupSize && alike[0].Id == item.Id;
         foreach (var read in isGroup ? alike : [item])
         {
             read.ReadAt ??= now;
@@ -123,7 +125,7 @@ public static class InboxQueries
              item.Outcome))
         .ToArrayAsync(cancellationToken);
 
-    /// <summary>Os atrasos de dose contam juntos; cada resumo do dia fica à parte.</summary>
+    /// <summary>Os atrasos de dose contam juntos.</summary>
     private static InboxKind GroupKind(InboxItem item) =>
         InboxRules.IsLateDose(item.Kind) ? InboxKind.LateGroup : item.Kind;
 
@@ -132,7 +134,7 @@ public static class InboxQueries
         InboxKind groupKind, bool open, InboxItem[] items, Role[] roles, DateTimeOffset now)
     {
         var responses = items.Select(item => Response(item, roles, now)).ToArray();
-        if (!open || responses.Length < GroupSize || groupKind == InboxKind.DailySummary)
+        if (!open || responses.Length < GroupSize || !InboxRules.Groups(groupKind))
         {
             return responses;
         }

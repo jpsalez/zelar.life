@@ -1,0 +1,59 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Zelar.Api.Common;
+using Zelar.Api.Data;
+using Zelar.Api.Modules.Auth;
+
+namespace Zelar.Api.Modules.Emergency;
+
+public static class EmergencyEndpoints
+{
+    public static void MapEmergencies(this IEndpointRouteBuilder api)
+    {
+        var emergencies = api.MapGroup("/patients/{patientId:guid}/emergencies");
+        // Sem o filtro de rota: quem foi removido ainda envia o que disparou antes.
+        emergencies.MapPost("", TriggerAsync);
+        emergencies.MapGet("/active", GetActiveAsync).Requires(Permission.View);
+        emergencies.MapPost("/{id:guid}/responses", (
+            Guid patientId, Guid id, RespondEmergencyRequest request, ClaimsPrincipal principal,
+            ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
+            EmergencyRules.RespondAsync(
+                database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
+            .Requires(Permission.TriggerEmergency);
+        emergencies.MapPost("/{id:guid}/close", (
+            Guid patientId, Guid id, CloseEmergencyRequest request, ClaimsPrincipal principal,
+            ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
+            EmergencyRules.CloseAsync(
+                database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
+            .Requires(Permission.TriggerEmergency);
+        api.MapGet("/patients/{patientId:guid}/emergency-sheet", GetSheetAsync).Requires(Permission.View);
+    }
+
+    private static async Task<IResult> TriggerAsync(
+        Guid patientId, TriggerEmergencyRequest request,
+        [FromHeader(Name = "X-Device-Time")] string? deviceTime, ClaimsPrincipal principal,
+        ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var (view, created) = await EmergencyRules.TriggerAsync(
+            database, principal.UserId(), patientId, request, deviceTime, clock.GetUtcNow(), cancellationToken);
+        return Results.Json(view, statusCode: created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
+    }
+
+    private static async Task<IResult> GetActiveAsync(
+        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken) =>
+        await EmergencyQueries.ActiveAsync(database, principal.UserId(), patientId, cancellationToken) is { } view
+            ? Results.Ok(view)
+            : Results.NoContent();
+
+    private static async Task<EmergencySheetData> GetSheetAsync(
+        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var patient = await database.Patients.FindAsync([patientId], cancellationToken) ?? throw ApiError.NotFound();
+        var now = clock.GetUtcNow();
+        var sheet = await EmergencyQueries.SheetAsync(database, patient, now, cancellationToken);
+        database.AddAudit(patientId, principal.UserId(), "view", "EmergencySheet", patientId, now);
+        await database.SaveChangesAsync(cancellationToken);
+        return sheet;
+    }
+}

@@ -54,7 +54,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | PUT `/devices` | autenticado | `{pushToken, platform, appVersion}` | 204 | `validation` |
 | DELETE `/devices/{pushToken}` | dono | | 204 | |
 
-`actions` despacha para a classe de regras do módulo dono (solicitação, turno, pergunta, mudança do plano, emergência, Reposição, sinal); o `Inbox` não repete a regra.
+`actions` despacha para a classe de regras do módulo dono (solicitação, turno, pergunta, mudança do plano, Reposição, sinal); o `Inbox` não repete a regra.
 
 ## 4. Regras
 

@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224082429_Inbox";
+    public override string LastMigrationId => "20261224112526_Emergency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -177,6 +177,94 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Emergency.Emergency", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("CheckClock")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ClosedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("EscalatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("MergedIntoId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Outcome")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("RangAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("TriggeredByUserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MergedIntoId");
+
+                b.HasIndex("TriggeredByUserId");
+
+                b.HasIndex("PatientId", "StartedAt")
+                    .IsDescending(false, true);
+
+                b.HasIndex(new[] { "PatientId" }, "IX_Emergencies_Open")
+                    .IsUnique()
+                    .HasFilter("\"ClosedAt\" IS NULL AND \"MergedIntoId\" IS NULL");
+
+                b.ToTable("Emergencies");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Emergency.EmergencyResponse", b =>
+            {
+                b.Property<Guid>("EmergencyId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("EmergencyId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("EmergencyResponses");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Handoff.Handoff", b =>
@@ -1348,6 +1436,41 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Emergency.Emergency", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Emergency.Emergency", null)
+                    .WithMany()
+                    .HasForeignKey("MergedIntoId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("TriggeredByUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Emergency.EmergencyResponse", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Emergency.Emergency", null)
+                    .WithMany("Responses")
+                    .HasForeignKey("EmergencyId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Handoff.Handoff", b =>
             {
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
@@ -1616,6 +1739,11 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Emergency.Emergency", b =>
+            {
+                b.Navigation("Responses");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
