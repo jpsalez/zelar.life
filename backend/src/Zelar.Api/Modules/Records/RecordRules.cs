@@ -121,5 +121,5 @@ public static class RecordRules
         }
     }
 
-    private static bool IsSupported(int year) => year is >= 2000 and <= 2100;
+    public static bool IsSupported(int year) => year is >= 2000 and <= 2100;
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
 
@@ -10,8 +11,8 @@ public record RolesRequest(
     [MaxLength(3, ErrorMessage = "Escolha até três opções.")]
     Role[] Roles);
 
-/// <summary>Os turnos que ficaram sem ninguém; vazio até a escala existir (tarefa 3.2).</summary>
-public record RemovalResponse(string[] VacatedShifts);
+/// <summary>Os turnos que ficaram sem ninguém.</summary>
+public record RemovalResponse(VacatedShift[] VacatedShifts);
 
 public record InvitationRequest(
     [Required(ErrorMessage = "Informe o nome.")]

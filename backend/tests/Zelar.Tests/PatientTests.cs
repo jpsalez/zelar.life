@@ -415,6 +415,14 @@ public sealed partial class PatientTests : IDisposable
             Content = JsonContent.Create(new { roles = new[] { "family" } }),
         },
         new(HttpMethod.Delete, Route(patientId, $"members/{Guid.NewGuid()}")),
+        new(HttpMethod.Get, Route(patientId, "caregivers")),
+        new(HttpMethod.Post, Route(patientId, "shifts")) { Content = JsonContent.Create(AnyShift()) },
+        new(HttpMethod.Put, Route(patientId, $"shifts/{Guid.NewGuid()}")) { Content = JsonContent.Create(AnyShift()) },
+        new(HttpMethod.Delete, Route(patientId, $"shifts/{Guid.NewGuid()}")),
+        new(HttpMethod.Post, Route(patientId, $"shift-requests/{Guid.NewGuid()}/answer"))
+        {
+            Content = JsonContent.Create(new { accept = true }),
+        },
     ];
 
     private static JsonObject NewPatient() => JsonNode.Parse("""

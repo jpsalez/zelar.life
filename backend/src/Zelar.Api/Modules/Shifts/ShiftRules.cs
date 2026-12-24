@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
@@ -8,8 +9,9 @@ namespace Zelar.Api.Modules.Shifts;
 
 public static class ShiftRules
 {
-    private static readonly TimeSpan AfterPlannedEnd = TimeSpan.FromHours(2);
-    private static readonly TimeSpan WithoutPlannedEnd = TimeSpan.FromHours(12);
+    public static readonly TimeSpan AfterPlannedEnd = TimeSpan.FromHours(2);
+    public static readonly TimeSpan WithoutPlannedEnd = TimeSpan.FromHours(12);
+    private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
 
     public static Task<bool> IsOnShiftAsync(
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at,
@@ -18,28 +20,6 @@ public static class ShiftRules
             shift => shift.UserId == userId && shift.PatientId == patientId && shift.StartedAt <= at
                 && (shift.EndedAt == null || at <= shift.EndedAt),
             cancellationToken);
-
-    /// <summary>Encerra os turnos esquecidos (contrato 5.3). A falha em um paciente não impede os demais.</summary>
-    public static async Task CloseOverdueAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
-    {
-        var patientIds = await Overdue(database, now)
-            .Select(shift => shift.PatientId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        foreach (var patientId in patientIds)
-        {
-            try
-            {
-                await ClosePatientOverdueAsync(database, patientId, now, cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                logger.LogError("Falha ao encerrar turnos do paciente {PatientId}", patientId);
-                database.ChangeTracker.Clear();
-            }
-        }
-    }
 
     /// <summary>Chamado com o paciente travado, quando a pessoa perde o acesso; quem chama grava.</summary>
     public static async Task CloseOnRemovalAsync(
@@ -52,6 +32,66 @@ public static class ShiftRules
         {
             await CloseBySystemAsync(database, shift, endedAt: now, now, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Para quem deixa de ser cuidador ou perde o acesso: cancela o que ainda não começou, corta as séries e os
+    /// pedidos (contrato 1.7). Chamado com o paciente travado; quem chama grava.
+    /// </summary>
+    /// <returns>Os turnos que ficaram sem ninguém.</returns>
+    public static async Task<VacatedShift[]> RemoveCaregiverAsync(
+        ZelarDbContext database, Patient patient, Guid userId, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var shifts = await database.Shifts
+            .Where(shift => shift.PatientId == patient.Id && shift.UserId == userId && shift.CanceledAt == null
+                && shift.StartedAt == null && shift.PlannedEnd > now)
+            .OrderBy(shift => shift.PlannedStart)
+            .ToListAsync(cancellationToken);
+        shifts.ForEach(shift => Cancel(database, shift, CancelReason.MemberLeft, actorId, now));
+
+        var today = PatientTime.ToDate(now, patient.TimeZone);
+        var series = await database.ShiftSeries
+            .Where(entity => entity.PatientId == patient.Id && entity.CaregiverUserId == userId)
+            .ToListAsync(cancellationToken);
+        series.ForEach(entity => entity.CutBefore(today));
+
+        var requests = await database.ShiftRequests
+            .Where(request => request.PatientId == patient.Id && request.UserId == userId
+                && request.Status == ShiftRequestStatus.Pending)
+            .ToListAsync(cancellationToken);
+        foreach (var request in requests)
+        {
+            request.Status = ShiftRequestStatus.Canceled;
+            database.AddAudit(patient.Id, actorId, "cancel", nameof(ShiftRequest), request.Id, now);
+        }
+
+        return [.. shifts.Select(shift => new VacatedShift(shift.Id, Label(shift, patient.TimeZone)))];
+    }
+
+    public static void Cancel(
+        ZelarDbContext database, Shift shift, CancelReason reason, Guid actorId, DateTimeOffset now)
+    {
+        if (shift.CanceledAt is not null)
+        {
+            return;
+        }
+
+        shift.CanceledAt = now;
+        shift.CancelReason = reason;
+        shift.UpdatedAt = now;
+        database.AddAudit(
+            shift.PatientId, actorId, "cancel", nameof(Shift), shift.Id, now, after: new { shift.CancelReason });
+    }
+
+    /// <summary>Como "sáb 20 dez, 08:00–14:00", no fuso do paciente.</summary>
+    private static string Label(Shift shift, string timeZoneId)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var start = TimeZoneInfo.ConvertTime(shift.PlannedStart!.Value, zone);
+        var end = TimeZoneInfo.ConvertTime(shift.PlannedEnd!.Value, zone);
+        var day = start.ToString("ddd d MMM", Portuguese).Replace(".", "");
+        return string.Create(Portuguese, $"{day}, {start:HH:mm}–{end:HH:mm}");
     }
 
     /// <summary>
@@ -82,31 +122,5 @@ public static class ShiftRules
             At = now,
         });
         await HandoffRules.CloseAsync(database, shift, cancellationToken);
-    }
-
-    private static async Task ClosePatientOverdueAsync(
-        ZelarDbContext database, Guid patientId, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
-        // Lidos depois da trava: alguém pode ter encerrado enquanto se esperava por ela.
-        var shifts = await Overdue(database, now)
-            .Where(shift => shift.PatientId == patientId)
-            .ToListAsync(cancellationToken);
-        foreach (var shift in shifts)
-        {
-            await CloseBySystemAsync(database, shift, endedAt: now, now, cancellationToken);
-        }
-
-        await database.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-    }
-
-    private static IQueryable<Shift> Overdue(ZelarDbContext database, DateTimeOffset now)
-    {
-        var (plannedEndLimit, startLimit) = (now - AfterPlannedEnd, now - WithoutPlannedEnd);
-        return database.Shifts.Active().Where(shift => shift.PlannedEnd != null
-            ? shift.PlannedEnd <= plannedEndLimit
-            : shift.StartedAt <= startLimit);
     }
 }

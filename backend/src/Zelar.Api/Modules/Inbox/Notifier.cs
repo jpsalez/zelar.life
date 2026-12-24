@@ -36,6 +36,27 @@ public static class Notifier
         return Task.CompletedTask;
     }
 
+    public static Task ShiftDeclinedAsync(
+        ZelarDbContext database, Guid patientId, Guid shiftId, CancellationToken cancellationToken)
+    {
+        Log(database, "ShiftDeclined", patientId, shiftId);
+        return Task.CompletedTask;
+    }
+
+    public static Task ShiftRequestedAsync(
+        ZelarDbContext database, Guid patientId, Guid requestId, CancellationToken cancellationToken)
+    {
+        Log(database, "ShiftRequested", patientId, requestId);
+        return Task.CompletedTask;
+    }
+
+    public static Task ShiftRequestAnsweredAsync(
+        ZelarDbContext database, Guid patientId, Guid requestId, CancellationToken cancellationToken)
+    {
+        Log(database, "ShiftRequestAnswered", patientId, requestId);
+        return Task.CompletedTask;
+    }
+
     private static void Log(ZelarDbContext database, string notice, Guid patientId, Guid entityId) =>
         database.GetService<ILoggerFactory>().CreateLogger(nameof(Notifier))
             .LogInformation("{Notice} {PatientId} {EntityId}", notice, patientId, entityId);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Auth;
@@ -28,6 +29,8 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<RecordEdit> RecordEdits => Set<RecordEdit>();
     public DbSet<Photo> Photos => Set<Photo>();
     public DbSet<Shift> Shifts => Set<Shift>();
+    public DbSet<ShiftSeries> ShiftSeries => Set<ShiftSeries>();
+    public DbSet<ShiftRequest> ShiftRequests => Set<ShiftRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -165,6 +168,33 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
                 .HasFilter("\"StartedAt\" IS NOT NULL AND \"EndedAt\" IS NULL");
             shift.HasIndex(entity => new { entity.PatientId, entity.PlannedStart });
             shift.HasIndex(entity => new { entity.UserId, entity.PlannedStart });
+            shift.Property(entity => entity.CancelReason).HasConversion<string>();
+            // Inclusive os cancelados, para o job não recriar um dia.
+            shift.HasIndex(entity => new { entity.SeriesId, entity.LocalDate }).IsUnique();
+            shift.HasOne<ShiftSeries>().WithMany().HasForeignKey(entity => entity.SeriesId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+        modelBuilder.Entity<ShiftSeries>(series =>
+        {
+            series.Property(entity => entity.Repeat).HasColumnType("jsonb").HasConversion(
+                repeat => JsonSerializer.Serialize(repeat, ApiJson.Options),
+                json => JsonSerializer.Deserialize<Repeat>(json, ApiJson.Options)!);
+            series.Property(entity => entity.Version).IsRowVersion();
+            series.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            series.HasOne<User>().WithMany().HasForeignKey(entity => entity.CaregiverUserId);
+            series.HasIndex(entity => entity.PatientId);
+        });
+        modelBuilder.Entity<ShiftRequest>(request =>
+        {
+            request.Property(entity => entity.Id).ValueGeneratedNever();
+            request.Property(entity => entity.Status).HasConversion<string>();
+            request.Property(entity => entity.Version).IsRowVersion();
+            request.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            request.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+            request.HasOne<Shift>().WithMany().HasForeignKey(entity => entity.ShiftId)
+                .OnDelete(DeleteBehavior.NoAction);
+            request.HasIndex(entity => new { entity.PatientId, entity.UserId, entity.Start, entity.End }).IsUnique()
+                .HasFilter("\"Status\" = 'Pending'");
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

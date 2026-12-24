@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
@@ -38,7 +39,8 @@ public static class TeamEndpoints
     {
         var actorId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientAccess.LockAsync(database, actorId, patientId, Permission.Edit, cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, actorId, patientId, Permission.Edit, cancellationToken);
         var membership = await FindAsync(database, patientId, userId, cancellationToken);
         if (membership.RemovedAt is not null)
         {
@@ -46,12 +48,19 @@ public static class TeamEndpoints
         }
 
         Role[] roles = [.. request.Roles.Distinct().Order()];
+        VacatedShift[] vacated = [];
         if (!membership.Roles.Order().SequenceEqual(roles))
         {
             var now = clock.GetUtcNow();
             if (!roles.Contains(Role.Responsible))
             {
                 await LoseResponsibilityAsync(database, membership, actorId, now, cancellationToken);
+            }
+
+            if (membership.Roles.Contains(Role.Caregiver) && !roles.Contains(Role.Caregiver))
+            {
+                vacated = await ShiftRules.RemoveCaregiverAsync(
+                    database, patient, userId, actorId, now, cancellationToken);
             }
 
             database.AddAudit(
@@ -62,7 +71,7 @@ public static class TeamEndpoints
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return new([]);
+        return new(vacated);
     }
 
     private static async Task<RemovalResponse> RemoveAsync(
@@ -76,15 +85,18 @@ public static class TeamEndpoints
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientAccess.LockAsync(database, actorId, patientId, Permission.Edit, cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, actorId, patientId, Permission.Edit, cancellationToken);
         var membership = await FindAsync(database, patientId, userId, cancellationToken);
-        if (membership.RemovedAt is null)
+        if (membership.RemovedAt is not null)
         {
-            await EndAsync(database, membership, actorId, "remove", clock.GetUtcNow(), cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            return new([]);
         }
 
-        return new([]);
+        var vacated = await EndAsync(
+            database, patient, membership, actorId, "remove", clock.GetUtcNow(), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(vacated);
     }
 
     private static async Task<IResult> LeaveAsync(
@@ -93,26 +105,30 @@ public static class TeamEndpoints
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await PatientAccess.LockAsync(database, userId, patientId, Permission.View, cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, userId, patientId, Permission.View, cancellationToken);
         var membership = await FindAsync(database, patientId, userId, cancellationToken);
-        await EndAsync(database, membership, userId, "leave", clock.GetUtcNow(), cancellationToken);
+        await EndAsync(database, patient, membership, userId, "leave", clock.GetUtcNow(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();
     }
 
-    private static async Task EndAsync(
-        ZelarDbContext database, Membership membership, Guid actorId, string action, DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private static async Task<VacatedShift[]> EndAsync(
+        ZelarDbContext database, Patient patient, Membership membership, Guid actorId, string action,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         await LoseResponsibilityAsync(database, membership, actorId, now, cancellationToken);
         membership.RemovedAt = now;
         membership.LastRemovedAt = now;
         await ShiftRules.CloseOnRemovalAsync(
             database, membership.PatientId, membership.UserId, now, cancellationToken);
+        var vacated = await ShiftRules.RemoveCaregiverAsync(
+            database, patient, membership.UserId, actorId, now, cancellationToken);
         database.AddAudit(
             membership.PatientId, actorId, action, nameof(Membership), membership.Id, now,
             new { membership.Roles });
         await database.SaveChangesAsync(cancellationToken);
+        return vacated;
     }
 
     /// <summary>

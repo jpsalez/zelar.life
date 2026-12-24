@@ -55,7 +55,7 @@ public static class ShiftQueries
             await shifts.OrderBy(shift => shift.LocalDate).ThenBy(shift => shift.Id).ToListAsync(cancellationToken),
             now, cancellationToken);
 
-    private static async Task<ShiftResponse[]> ResponsesAsync(
+    public static async Task<ShiftResponse[]> ResponsesAsync(
         ZelarDbContext database, IReadOnlyCollection<Shift> shifts, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -63,6 +63,12 @@ public static class ShiftQueries
         var names = await database.Users
             .Where(user => userIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
-        return [.. shifts.Select(shift => ShiftResponse.From(shift, names[shift.UserId], now))];
+        var seriesIds = shifts.Select(shift => shift.SeriesId).Distinct().ToList();
+        var series = await database.ShiftSeries
+            .AsNoTracking()
+            .Where(entity => seriesIds.Contains(entity.Id))
+            .ToDictionaryAsync(entity => entity.Id, cancellationToken);
+        return [.. shifts.Select(shift => ShiftResponse.From(
+            shift, names[shift.UserId], series.GetValueOrDefault(shift.SeriesId ?? Guid.Empty), now))];
     }
 }

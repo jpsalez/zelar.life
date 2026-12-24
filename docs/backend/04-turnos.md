@@ -16,7 +16,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 ## 2. Entidades
 
 ### ShiftSeries
-`Id`, `PatientId`, `CaregiverUserId`, `FirstDate` (date), `StartTime` (time local), `DurationMinutes` (1 a 1440), `Repeat` (jsonb, o tipo do front), `Until` (date?), `Note?`, `AgreementOnFile` (bool), `CreatedByUserId`, `CreatedAt`, `xmin`.
+`Id`, `PatientId`, `CaregiverUserId`, `FirstDate` (date), `StartTime` (time local), `DurationMinutes` (1 a 1440), `Repeat` (jsonb, o tipo do front), `Until` (date?), `Note?`, `AgreementOnFile` (bool), `CreatedByUserId`, `CreatedAt`, `GeneratedThrough` (date: até onde os turnos já foram criados), `xmin`.
 
 ### Shift
 
@@ -36,8 +36,6 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | `Note` | text? | |
 | `UpdatedAt` | timestamptz | cursor do `/sync/changes` |
 | `xmin` | | `version` |
-
-A 3.1 criou a tabela sem `SeriesId`, `CancelReason`, `AgreementOnFile` e `Note`, que entram com a escala (3.2).
 
 - Único `(SeriesId, LocalDate)`: inclusive cancelado, para o job não recriar.
 - Único parcial `(UserId)` onde `StartedAt IS NOT NULL AND EndedAt IS NULL`: um turno por vez em todos os pacientes (C5.3).
@@ -65,14 +63,14 @@ A 3.1 criou a tabela sem `SeriesId`, `CancelReason`, `AgreementOnFile` e `Note`,
 | POST `P/shifts/{id}/decline?scope=` | o escalado | `{ note? }` | 204 | `shift_locked` |
 | POST `P/shift-requests` | cuidador | `{ id, start, end }` | 201 `ShiftRequest`; 200 se repetido | `not_vacant`, `request_too_late` |
 | GET `/me/shifts/active` | o próprio | | `Shift` com `patientId`, ou 204 | |
-| GET `/me/requests` | o próprio | | `ShiftRequest[]` pendentes | |
+| GET `/me/requests` | o próprio | | `ShiftRequest[]` pendentes: os que fez e os que decide como responsável | |
 | POST `P/shift-requests/{id}/answer` | responsável | `{ accept, note? }` | `ShiftRequest` | `request_closed`, `not_vacant`, `not_a_caregiver` |
 | DELETE `P/shift-requests/{id}` | quem pediu | | 204 | `request_closed` |
 | POST `P/shifts/start` | todos os papéis | `{ id, startedAt, createdAt }` | 201 `Shift`; 200 se repetido | `shift_already_active`, `consent_required` (dúvida 9), `future_time` |
 | POST `P/shifts/{id}/end` (`id` do turno ou do início) | o dono; responsável | `{ endedAt, createdAt, handoff? }` | `Shift` (com a 3.3, `{ shift, handoff }`; ver `05-passagem.md`) | `shift_not_active`; com a 3.3, `reason_required`, `handoff_outdated` |
 | GET `P/shifts/export?from=&to=` | responsável | | `text/csv` | |
 
-`ShiftInput`: `caregiverId`, `start`, `end`, `repeat`, `until`, `note?`, `agreementOnFile?`. `Shift`: campos do front mais `startedAt`, `endedAt`, `autoClosed`, `unscheduled`, `note`, `version`; `caregiver = { id: userId, name: primeiro nome }`. `MyShift` acrescenta `patientId`, `patientName`. `OpenShift`: `patientId`, `patientName`, `start`, `end` e **nenhum nome de outra pessoa**. `from` entra e `to` não; intervalo máximo de 62 dias.
+`ShiftInput`: `caregiverId`, `start`, `end`, `repeat`, `until`, `note?`, `agreementOnFile?` (no PUT, também `version`). `Shift`: campos do front mais `startedAt`, `endedAt`, `autoClosed`, `unscheduled`, `note`, `agreementOnFile`, `version`; `caregiver = { id: userId, name: primeiro nome }`. `MyShift` acrescenta `patientName` (`patientId` todo `Shift` já tem). `ShiftRequest` na resposta: `id`, `patientId`, `patientName`, `status`, `from` (`{ id, name }`), `start`, `end`, `createdAt`, `expiresAt`, `note`. `OpenShift`: `patientId`, `patientName`, `start`, `end` e **nenhum nome de outra pessoa**. `from` entra e `to` não; intervalo máximo de 62 dias.
 
 ## 4. Regras
 
@@ -107,6 +105,17 @@ A 3.1 criou a tabela sem `SeriesId`, `CancelReason`, `AgreementOnFile` e `Note`,
 24. `ExpiresAt = min(CreatedAt + 2 dias, Start - 6 h)` (C5.8). Se isso já passou na criação, `request_too_late` (dúvida 2). O job marca `expired`; a resposta a um vencido é `request_closed`.
 25. Avisos (C6), enviados pela 4.2: confirmação 24 h antes (cuidador) e 12 h antes (responsável); não iniciado 30 min depois; vago no resumo do dia, ou na hora se começar em menos de 24 h; pedido criado, aprovado ou recusado e "Não posso", na hora (estes já chamam `Notifier` aqui).
 26. Toda mudança de escala grava `AuditEntry`.
+
+Detalhes fechados na 3.2:
+
+- **Editar** é cancelar (`replaced`) o que o escopo alcança e criar de novo: os turnos mudam de `id` e voltam a pedir confirmação.
+- **Travado** (`shift_locked`): iniciado ou com o fim previsto já passado. Um turno atrasado e ainda não iniciado pode mudar.
+- **Passado:** não se cria turno cujo fim já passou.
+- **Sobreposição** só é recusada no mesmo paciente. O job e a edição "este e os próximos" pulam o dia em que a pessoa já está escalada.
+- **Dias cancelados:** editar "este e os próximos" não recria os dias já cancelados da série (apagados, "Não posso" ou editados com "só este"). Vale para a série editada: uma segunda edição, já sobre a nova, pode recriá-los.
+- **Cancelados** não aparecem em `P/schedule` nem na agenda; chegam pelo `/sync/changes` para o aparelho apagar.
+- **Vago:** o pedido pode atravessar a meia-noite. Aprovar e recusar repetidos devolvem 200.
+- O job não grava `AuditEntry` para os turnos que a série ganha; a criação da série já está auditada.
 
 ### Jornada e exportação (3.4)
 27. Avisos não impedem salvar (C5.9). Calculados sobre os turnos planejados da pessoa, incluindo os gerados pela entrada:
@@ -170,7 +179,9 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 
 ## Anotado para depois
 
-- **3.2:** `Shift` na resposta ainda não traz `seriesId`, `repeat`, `until` nem `note`.
-- **3.2:** `CloseOnRemovalAsync` só encerra o turno em andamento; cancelar os futuros, cortar séries e devolver `vacatedShifts` (regra 20) é da escala.
 - **3.3:** `HandoffRules.CloseAsync` é a chamada vazia do fim de turno, manual ou automático; o `handoff` do corpo é ignorado até lá.
 - **Confiança no aparelho:** recuar também o `createdAt` contorna o limite de 24 h do início, como nos registros.
+- **3.4:** `POST P/shifts/check` ainda não existe, inclusive o aviso `overlap`.
+- **4.2:** as consultas dos avisos por horário (confirmação, não iniciado, turno vago) nascem com o agendador.
+- **Turno iniciado sem internet e enviado após a remoção:** se o turno da escala já foi cancelado pela remoção, entra como fora da escala.
+- **Agenda:** um vago que já começou não aparece em `open`.

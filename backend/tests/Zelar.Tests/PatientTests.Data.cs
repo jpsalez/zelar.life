@@ -201,7 +201,7 @@ public sealed partial class PatientTests
         Assert.Equal(
             [
                 "audit", "consents", "exportedAt", "invitations", "members", "photos", "plan", "profile", "records",
-                "shifts",
+                "shiftRequests", "shifts", "shiftSeries",
             ],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
@@ -275,6 +275,8 @@ public sealed partial class PatientTests
         {
             var patient = await database.Patients.SingleAsync(entity => entity.Id == patientId, Cancellation);
             database.Add(ScheduledShift(patientId, patient.CreatedByUserId, _clock.Now));
+            database.Add(PendingRequest(patientId, patient.CreatedByUserId));
+            database.Add(DailySeries(patientId, patient.CreatedByUserId));
             await database.SaveChangesAsync(Cancellation);
         });
     }
@@ -300,6 +302,8 @@ public sealed partial class PatientTests
             await database.Contacts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.CareRecords.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Shifts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.ShiftSeries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.ShiftRequests.CountAsync(entity => entity.PatientId == patientId, Cancellation),
         ]);
         return counts;
     }

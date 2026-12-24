@@ -59,5 +59,6 @@ api.MapRecords();
 api.MapPhotos();
 api.MapSync();
 api.MapShifts();
+api.MapSchedule();
 
 app.Run();

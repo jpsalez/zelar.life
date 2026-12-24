@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Zelar.Api.Modules.Shifts;
 
 public record StartShiftRequest(Guid Id, DateTimeOffset StartedAt, DateTimeOffset CreatedAt);
@@ -15,20 +17,29 @@ public enum ShiftStatus
 }
 
 /// <summary>O id é o da conta; o nome, só o primeiro.</summary>
-public record ShiftCaregiver(Guid Id, string Name);
+public record ShiftCaregiver(Guid Id, string Name)
+{
+    public static ShiftCaregiver From(Guid userId, string fullName) =>
+        new(userId, fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
+}
 
 /// <summary>Sem horário previsto (fora da escala), começa na hora real e o fim fica em aberto.</summary>
 public record ShiftResponse(
     Guid Id, Guid PatientId, ShiftCaregiver Caregiver, DateTimeOffset Start, DateTimeOffset? End,
     ShiftStatus Status, DateTimeOffset? StartedAt, DateTimeOffset? EndedAt, bool AutoClosed, bool Unscheduled,
-    uint Version)
+    Guid? SeriesId, Repeat Repeat, DateOnly? Until, string? Note, bool AgreementOnFile, uint Version)
 {
     private static readonly TimeSpan LateStart = TimeSpan.FromMinutes(30);
 
-    public static ShiftResponse From(Shift shift, string userName, DateTimeOffset now) => new(
-        shift.Id, shift.PatientId, new(shift.UserId, userName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]),
+    /// <summary>Só a agenda do cuidador, que junta pacientes, precisa do nome.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PatientName { get; init; }
+
+    public static ShiftResponse From(Shift shift, string userName, ShiftSeries? series, DateTimeOffset now) => new(
+        shift.Id, shift.PatientId, ShiftCaregiver.From(shift.UserId, userName),
         shift.PlannedStart ?? shift.StartedAt!.Value, shift.PlannedEnd, StatusOf(shift, now), shift.StartedAt,
-        shift.EndedAt, shift.AutoClosed, shift.Unscheduled, shift.Version);
+        shift.EndedAt, shift.AutoClosed, shift.Unscheduled, shift.SeriesId, series?.Repeat ?? new NoRepeat(),
+        series?.Until, shift.Note, shift.AgreementOnFile, shift.Version);
 
     private static ShiftStatus StatusOf(Shift shift, DateTimeOffset now) => shift switch
     {
