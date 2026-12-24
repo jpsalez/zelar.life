@@ -23,8 +23,10 @@ public enum ShiftStatus
 /// <summary>O id é o da conta; o nome, só o primeiro.</summary>
 public record ShiftCaregiver(Guid Id, string Name)
 {
-    public static ShiftCaregiver From(Guid userId, string fullName) =>
-        new(userId, fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
+    public static ShiftCaregiver From(Guid userId, string fullName) => new(userId, FirstName(fullName));
+
+    public static string FirstName(string fullName) =>
+        fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
 
 /// <summary>Sem horário previsto (fora da escala), começa na hora real e o fim fica em aberto.</summary>

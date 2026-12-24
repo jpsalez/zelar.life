@@ -41,9 +41,9 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | POST `/assistant/messages/{id}/cancel` | dono | | `Message` | `conflict` |
 | POST `/assistant/messages/{id}/undo` | dono | | `Message` | `undo_expired`, `conflict` |
 | GET `/assistant/actions?before=` | responsável | | `AgentAction[]` (sem texto de conversa) | `forbidden` |
-| POST `/handoffs/draft/ai-summary` | em turno | | `{ summary }` | `shift_not_active`, `ai_consent_required`, `ai_unavailable` |
-| GET `/memory` | ver ficha | | `{ text, version }` | |
-| PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `conflict` |
+| POST `/handoffs/draft/ai-summary` | em turno | | `{ summary }` (vazio se o turno não tem registros; o modelo não é chamado; 5 a cada 10 minutos por pessoa) | `shift_not_active`, `ai_consent_required`, `ai_unavailable`, `rate_limited` |
+| GET `/memory` | ver ficha | | `{ text, version }` (versão 0: nada guardado) | |
+| PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `validation`, `consent_required` (só para gravar texto; apagar não exige), `conflict` |
 | GET `/accounts?from=&to=` | autor (os seus) ou responsável (todos; contrato 9.3a) | | `Note[]` da spec 07 | |
 | POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `ai_consent_required`, `validation`, `transcription_failed` |
 | POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` (`[]` = ilegível) | `forbidden`, `ai_consent_required`, `ai_unavailable` |
@@ -114,6 +114,13 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `propose_memory_change` | `newText` | R |
 | `propose_supply_removal` | `itemId` | como em `08-reposicao.md` |
 | `propose_report` (fase 6) | `type`, `from`, `to` | R F |
+
+Como as consultas respondem (`Modules/Assistant/Tools/`):
+
+- Horas no fuso do paciente; `from` e `to` entram os dois, até 31 dias. Parâmetro inválido volta como erro da ferramenta.
+- Teto por ferramenta: `get_records`, os 150 registros mais recentes; `get_day_tasks`, 50 avulsos; `get_pending_items`, 30 itens (os três informam `omitted`). `get_latest_handoff`, uma passagem. As demais são do tamanho do plano, da ficha, da equipe e do período.
+- A fonte vira `action` (`agent: "Agente de consulta"`, `summary: "Consultou: ..."`); com mais de uma consulta no turno, o link é o da última.
+- `ask_choice` responde com `text` fixo, `question` (até 300 caracteres) e `options` (até 100 cada). O POST seguinte com `choiceOf` grava a escolha em `resolved` (só a primeira); `choiceOf` que não é uma pergunta da própria conversa dá 400.
 
 `get_day_tasks` e `get_schedule` devolvem os ids que as demais usam. Para acessos, incluir os membros (id, primeiro nome, papéis) no resultado de `get_schedule`, sem contato.
 
@@ -279,11 +286,14 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
-- 5.2: `choiceOf` no POST e `resolved` na mensagem entram com o `ask_choice`; a 5.1 ignora o campo.
+- 5.3: `get_my_accounts` entra junto com `Account`.
+- `Ai:Model` precisa ser posterior ao 5.5: o `claude-opus-5-6` aceita 256 ferramentas `strict` por pedido, e o 5.5 e anteriores só 20; com mais que isso todo turno viraria `ai_unavailable`.
+- Há um limite interno, não publicado, de complexidade de esquema que só a chave real testa. O candidato a estourar é o `data` do `record_care`: se estourar, só ele fica sem `strict`, porque o servidor já valida.
+- Os tetos das consultas são por contagem, não por caracteres: 150 registros dão uns 45 KB com textos curtos, mais com longos.
+- O resumo da passagem por IA não conta no limite diário; tem o seu (5 a cada 10 minutos por pessoa), em memória e por instância, porque o projeto é um monolito de uma instância.
 - Ferramenta nova: implementar `IAssistantTool` e registrar no contêiner. Os campos de cartão (`kind`, `question`, `change`) entram em `ReplyBody`.
 - 5.3: o id derivado de (`messageId`, ferramenta, posição) e a consulta ao `AgentAction` antes de chamar o modelo cobrem a queda do processo entre a gravação e o fim do turno. Uma falha ao gravar o turno (acesso ou consentimento retirado no meio) perde o cartão, não a gravação.
 - O log de resposta bem-sucedida leva o id da resposta; o id do pedido só aparece nas falhas.
 - 5.8, com chave real: sem streaming, com `MaxTokens` 16000, tempo de 60 s e 1 repetição, uma geração longa estoura o tempo, é repetida (possível cobrança em dobro) e acaba em `ai_unavailable`. Medir e ajustar tempo, repetição ou `MaxTokens`.
 - O limite diário soma tentativas: com a IA fora ou sem chave elas também contam, e tentativas antigas de um mesmo `id` voltam a contar no reenvio.
-- A aceitação de `tools: []` pela API não foi provada (deixa de importar quando a 5.2 registrar as ferramentas).
 - Para o advogado: só o responsável exporta dados, então os outros membros não têm como exportar a própria conversa (continuam lendo pelo app enquanto têm acesso).

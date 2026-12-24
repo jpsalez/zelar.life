@@ -11,6 +11,8 @@ public partial class ZelarDbContext
     public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
 
+    public DbSet<PatientMemory> PatientMemories => Set<PatientMemory>();
+
     private static void ConfigureAssistant(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Conversation>(conversation =>
@@ -30,6 +32,15 @@ public partial class ZelarDbContext
             message.HasIndex(entity => new { entity.ConversationId, entity.Seq }).IsUnique();
             message.HasIndex(entity => new { entity.ConversationId, entity.CreatedAt });
             message.HasIndex(entity => entity.ReplyToId).IsUnique();
+        });
+        modelBuilder.Entity<PatientMemory>(memory =>
+        {
+            memory.HasKey(entity => entity.PatientId);
+            memory.Property(entity => entity.PatientId).ValueGeneratedNever();
+            memory.Property(entity => entity.Text).HasMaxLength(2000);
+            memory.Property(entity => entity.Version).IsRowVersion();
+            memory.HasOne<Patient>().WithOne().HasForeignKey<PatientMemory>(entity => entity.PatientId);
+            memory.HasOne<User>().WithMany().HasForeignKey(entity => entity.UpdatedBy);
         });
         modelBuilder.Entity<AssistantTurn>(turn =>
         {

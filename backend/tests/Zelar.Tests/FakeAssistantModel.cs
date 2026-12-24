@@ -24,6 +24,9 @@ public sealed class FakeAssistantModel : IAssistantModel
 
     public void UseTool(params string[] topics) => Then(Response("tool_use", ToolUses(topics)));
 
+    public void Call(string tool, object input) =>
+        Then(Response("tool_use", new { type = "tool_use", id = "toolu_0", name = tool, input }));
+
     public void Stop(string reason, params object[] content) => Then(Response(reason, content));
 
     public void Then(BetaMessage response) => _script.Enqueue(() => Task.FromResult(response));

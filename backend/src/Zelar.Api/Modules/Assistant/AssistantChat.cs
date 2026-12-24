@@ -36,10 +36,10 @@ public class AssistantChat(TurnStore store, ToolLoop loop, TimeProvider clock)
                 }
 
                 KeepUpToLastResult(turn);
-                turn.Answer(SavedButUnfinished);
+                turn.Answer(new() { Text = SavedButUnfinished });
             }
 
-            return await store.CloseAsync(turn, CancellationToken.None);
+            return await store.CloseAsync(turn, draft, CancellationToken.None);
         }
         catch
         {

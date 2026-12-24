@@ -24,6 +24,9 @@ public class Turn
     /// <summary>O que as ferramentas gravaram: não se desfaz por uma falha posterior.</summary>
     public List<Saved> Saved { get; } = [];
 
+    /// <summary>O que foi consultado para responder.</summary>
+    public List<Source> Sources { get; } = [];
+
     /// <summary>Quantas ferramentas já foram chamadas.</summary>
     public int ToolCalls { get; set; }
 
@@ -41,7 +44,7 @@ public class Turn
             Segment = Segment,
             From = MessageFrom.Person,
             Content = ModelRequest.PersonContent(draft.Text, recent),
-            Reply = new ReplyBody(draft.Text).ToJson(),
+            Reply = new ReplyBody { Text = draft.Text }.ToJson(),
         });
         Add(MessageFrom.System, Context);
     }
@@ -74,11 +77,15 @@ public class Turn
     }
 
     /// <summary>Fecha o turno com a última mensagem, que é a que o front recebe.</summary>
-    public AssistantMessage Answer(string text, AssistantMessage? message = null)
+    public AssistantMessage Answer(ReplyBody reply, AssistantMessage? message = null)
     {
         message ??= Add(MessageFrom.Assistant, JsonSerializer.Serialize(
-            new[] { ModelRequest.TextBlock(text) }));
-        message.Reply = new ReplyBody(text, Saved.Count > 0 ? [.. Saved] : null).ToJson();
+            new[] { ModelRequest.TextBlock(reply.Text) }));
+        message.Reply = (reply with
+        {
+            Saved = Saved.Count > 0 ? [.. Saved] : null,
+            Action = ActionLine.Consulted(Sources),
+        }).ToJson();
         message.ReplyToId = MessageId;
         return message;
     }
@@ -88,7 +95,8 @@ public class Turn
     {
         Added.RemoveRange(1, Added.Count - 1);
         Added[0].Content = null;
-        var reply = Answer(text);
+        Sources.Clear();
+        var reply = Answer(new() { Text = text });
         reply.Content = null;
         return reply;
     }

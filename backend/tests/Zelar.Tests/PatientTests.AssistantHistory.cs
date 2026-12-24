@@ -7,7 +7,7 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests
 {
     [Fact]
-    public async Task History_is_sent_again_exactly_as_it_was()
+    public async Task Historico_volta_ao_modelo_exatamente_como_estava()
     {
         var team = await TeamAsync();
         object thinking = new { type = "thinking", thinking = "é", signature = "abc+/=" };
@@ -32,7 +32,7 @@ public sealed partial class PatientTests
     [InlineData("day")]
     [InlineData("roles")]
     [InlineData("tokens")]
-    public async Task New_segment_starts_with_the_recent_messages_as_text(string reason)
+    public async Task Segmento_novo_comeca_com_as_mensagens_recentes_como_texto(string reason)
     {
         var team = await TeamAsync();
         _model.Then(FakeAssistantModel.Response(
@@ -64,7 +64,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Refused_turn_stays_out_of_the_recent_messages_of_a_new_segment()
+    public async Task Turno_recusado_fica_fora_das_recentes_de_um_segmento_novo()
     {
         var team = await TeamAsync();
         await ReadAsync(await SendAsync(team.Owner, team.PatientId, "antes"));
@@ -82,7 +82,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Full_context_window_retries_once_in_a_new_segment()
+    public async Task Contexto_cheio_repete_uma_vez_em_segmento_novo()
     {
         var team = await TeamAsync();
         await ReadAsync(await SendAsync(team.Owner, team.PatientId, "antes"));
@@ -98,7 +98,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task One_turn_at_a_time_per_conversation()
+    public async Task Um_turno_por_vez_em_cada_conversa()
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
@@ -117,7 +117,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Turn_stuck_for_3_minutes_is_released_and_discarded()
+    public async Task Turno_preso_por_3_minutos_e_liberado_e_descartado()
     {
         var team = await TeamAsync();
         var held = _model.Hold();

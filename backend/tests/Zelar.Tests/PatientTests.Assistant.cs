@@ -16,7 +16,7 @@ public sealed partial class PatientTests
     private readonly TestTool _tool = new();
 
     [Fact]
-    public async Task Message_is_answered_stored_and_read_again_without_calling_the_model_on_resend()
+    public async Task Mensagem_e_respondida_gravada_e_o_reenvio_nao_chama_o_modelo()
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
@@ -37,7 +37,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Request_has_the_fixed_parts_first_and_only_what_is_needed()
+    public async Task C8_9_Pedido_tem_a_parte_fixa_primeiro_e_so_o_necessario()
     {
         var team = await TeamAsync();
 
@@ -51,9 +51,19 @@ public sealed partial class PatientTests
         Assert.Equal("ephemeral", Text(Assert.Single(request["system"]!.AsArray())!["cache_control"]!, "type"));
         Assert.Null(request["thinking"]);
         Assert.Null(request["temperature"]);
-        var tool = Assert.Single(request["tools"]!.AsArray())!;
-        Assert.True(tool["strict"]!.GetValue<bool>());
-        Assert.False(tool["input_schema"]!["additionalProperties"]!.GetValue<bool>());
+        var tools = request["tools"]!.AsArray();
+        Assert.Equal(
+            [
+                "ask_choice", "get_day_tasks", "get_latest_handoff", "get_note", "get_patient_summary",
+                "get_pending_items", "get_plan", "get_records", "get_schedule",
+            ],
+            tools.Select(tool => Text(tool!, "name")));
+        Assert.All(tools, tool =>
+        {
+            Assert.True(tool!["strict"]!.GetValue<bool>());
+            Assert.False(tool["input_schema"]!["additionalProperties"]!.GetValue<bool>());
+            Assert.DoesNotContain("patientId", tool.ToJsonString());
+        });
         Assert.Equal(["user", "system"], Roles(request));
         var context = Text(request["messages"]![1]!, "content");
         Assert.StartsWith("Contexto do app: ", context);
@@ -86,7 +96,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Message_id_of_another_conversation_is_refused()
+    public async Task Id_de_mensagem_de_outra_conversa_e_recusado()
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
@@ -98,7 +108,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Non_members_and_removed_members_get_not_found_in_the_assistant()
+    public async Task C1_7_Nao_membro_e_ex_membro_recebem_404_no_assistente()
     {
         var team = await TeamAsync();
         var (outsider, _) = await SignUpAsync();
@@ -136,7 +146,7 @@ public sealed partial class PatientTests
     [InlineData("00000000-0000-0000-0000-000000000000", "Oi")]
     [InlineData("0192f000-0000-7000-8000-000000000001", "")]
     [InlineData("0192f000-0000-7000-8000-000000000001", null)]
-    public async Task Invalid_message_is_refused(string id, string? text)
+    public async Task Mensagem_invalida_e_recusada(string id, string? text)
     {
         var team = await TeamAsync();
 
@@ -147,7 +157,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Text_above_4000_characters_is_refused()
+    public async Task Texto_com_mais_de_4000_caracteres_e_recusado()
     {
         var team = await TeamAsync();
 
@@ -157,7 +167,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Daily_limit_counts_each_person_and_is_released_after_a_day()
+    public async Task Limite_diario_e_por_pessoa_e_libera_depois_de_um_dia()
     {
         var team = await TeamAsync();
         for (var message = 0; message < 5; message++)
@@ -174,7 +184,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Messages_are_paged_from_the_newest()
+    public async Task Mensagens_sao_paginadas_da_mais_nova()
     {
         var team = await TeamAsync();
         foreach (var text in new[] { "um", "dois" })
@@ -213,7 +223,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Without_a_key_the_real_model_is_unavailable()
+    public async Task Sem_chave_o_modelo_real_fica_indisponivel()
     {
         var model = new ClaudeModel(Options.Create(new AiOptions()));
 

@@ -12,7 +12,7 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests
 {
     [Fact]
-    public async Task Tool_results_go_back_in_a_single_message()
+    public async Task Resultados_das_ferramentas_voltam_numa_so_mensagem()
     {
         var team = await TeamAsync();
         _tool.Run = call => call.Position == 0 ? new("feito") : throw new ApiError(409, "x", "Já registrado.");
@@ -35,7 +35,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Unexpected_tool_failure_is_an_error_result_without_details()
+    public async Task Falha_inesperada_da_ferramenta_vira_erro_sem_detalhes()
     {
         var team = await TeamAsync();
         _tool.Run = _ => throw new InvalidOperationException("segredo");
@@ -48,10 +48,10 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Closing_tool_ends_the_turn_and_keeps_the_history_valid()
+    public async Task Ferramenta_que_encerra_fecha_o_turno_e_mantem_o_historico_valido()
     {
         var team = await TeamAsync();
-        _tool.Run = _ => new("perguntado") { Closing = "Qual remédio?" };
+        _tool.Run = _ => new("perguntado") { Closing = new() { Text = "Qual remédio?" } };
         _model.UseTool("um", "dois");
 
         var reply = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Dei o remédio"));
@@ -65,7 +65,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Turn_stops_at_8_model_calls()
+    public async Task Turno_para_em_8_chamadas_ao_modelo()
     {
         var team = await TeamAsync();
         for (var call = 0; call < 9; call++)
@@ -81,7 +81,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Refusal_shows_a_fixed_text_and_stays_out_of_the_model_history()
+    public async Task Recusa_mostra_texto_fixo_e_fica_fora_do_historico_do_modelo()
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
@@ -100,7 +100,7 @@ public sealed partial class PatientTests
     [Theory]
     [InlineData("max_tokens")]
     [InlineData("pause_turn")]
-    public async Task Cut_response_saves_nothing_and_runs_no_tool(string stopReason)
+    public async Task Resposta_cortada_nao_grava_nem_executa_ferramenta(string stopReason)
     {
         var team = await TeamAsync();
         _model.Stop(stopReason, FakeAssistantModel.ToolUses("cortado"));
@@ -115,7 +115,7 @@ public sealed partial class PatientTests
     [Theory]
     [InlineData(1, HttpStatusCode.OK)]
     [InlineData(2, HttpStatusCode.ServiceUnavailable)]
-    public async Task Schema_failure_is_retried_once(int failures, HttpStatusCode expected)
+    public async Task Falha_de_esquema_e_repetida_uma_vez(int failures, HttpStatusCode expected)
     {
         var team = await TeamAsync();
         for (var failure = 0; failure < failures; failure++)
@@ -157,7 +157,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Failure_after_a_write_answers_with_what_was_saved_and_closes_the_history()
+    public async Task Falha_depois_de_gravar_responde_com_o_que_gravou_e_fecha_o_historico()
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
@@ -181,7 +181,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Deadline_during_a_tool_still_shows_what_was_saved()
+    public async Task Prazo_vencido_na_ferramenta_ainda_mostra_o_que_gravou()
     {
         var team = await TeamAsync();
         _tool.Run = call =>
@@ -205,7 +205,7 @@ public sealed partial class PatientTests
     [Theory]
     [InlineData("consent", HttpStatusCode.Conflict, "ai_consent_required")]
     [InlineData("access", HttpStatusCode.NotFound, "not_found")]
-    public async Task Consent_or_access_withdrawn_mid_turn_stops_the_calls(
+    public async Task Consentimento_ou_acesso_retirado_no_meio_interrompe_as_chamadas(
         string withdrawn, HttpStatusCode status, string code)
     {
         var team = await TeamAsync();

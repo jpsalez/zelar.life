@@ -32,8 +32,8 @@ public class ToolLoop(
             var response = await CallAsync(turn, definitions, cancellationToken);
             switch (response?.StopReason?.Raw())
             {
-                case "end_turn" when TextOf(response) is { Length: > 0 } text:
-                    turn.Answer(text, Keep(turn, response));
+                case "end_turn" when ModelRequest.TextOf(response) is { Length: > 0 } text:
+                    turn.Answer(new() { Text = text }, Keep(turn, response));
                     return TurnEnd.Answered;
                 case "tool_use" when call < MaxCalls:
                     Keep(turn, response);
@@ -109,17 +109,13 @@ public class ToolLoop(
         return message;
     }
 
-    private static string TextOf(BetaMessage response) => string.Join("\n\n", response.Content
-        .Select(block => block.TryPickText(out var text) ? text.Text : null)
-        .Where(text => !string.IsNullOrWhiteSpace(text)));
-
     /// <summary>Todos os resultados voltam numa só mensagem.</summary>
     /// <returns>A resposta do app, se uma ferramenta encerrou o turno.</returns>
-    private async Task<string?> RunToolsAsync(
+    private async Task<ReplyBody?> RunToolsAsync(
         Turn turn, BetaMessage response, CancellationToken cancellationToken)
     {
         var results = new List<object>();
-        string? closing = null;
+        ReplyBody? closing = null;
         foreach (var block in response.Content)
         {
             if (!block.TryPickToolUse(out var use))
@@ -137,6 +133,11 @@ public class ToolLoop(
             if (outcome.Saved is { } saved)
             {
                 turn.Saved.Add(saved);
+            }
+
+            if (outcome.Source is { } source)
+            {
+                turn.Sources.Add(source);
             }
 
             results.Add(new

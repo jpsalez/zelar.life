@@ -83,23 +83,34 @@ public static class ScheduleQueries
         var (mine, open) = (new List<ShiftResponse>(), new List<OpenShift>());
         foreach (var entry in memberships)
         {
-            var patient = entry.Patient;
-            var shifts = await database.Shifts
-                .Where(shift => shift.PatientId == patient.Id && shift.UserId == userId)
-                .Within(Days(from, to, patient.TimeZone))
-                .ToListAsync(cancellationToken);
-            var responses = await ShiftQueries.ResponsesAsync(database, shifts, now, cancellationToken);
-            mine.AddRange(responses.Select(shift => shift with { PatientName = patient.Nickname }));
-            if (entry.Roles.Contains(Role.Caregiver))
-            {
-                var gaps = await GapsAsync(database, patient, from, to, now, cancellationToken);
-                open.AddRange(gaps
-                    .Where(gap => gap.Start > now)
-                    .Select(gap => new OpenShift(patient.Id, patient.Nickname, gap.Start, gap.End)));
-            }
+            var agenda = await PatientAgendaAsync(
+                database, userId, entry.Patient, entry.Roles.Contains(Role.Caregiver), from, to, now,
+                cancellationToken);
+            mine.AddRange(agenda.Shifts);
+            open.AddRange(agenda.Open);
         }
 
         return new([.. mine.OrderBy(shift => shift.Start)], [.. open.OrderBy(gap => gap.Start)]);
+    }
+
+    /// <summary>A parte de um paciente na agenda.</summary>
+    public static async Task<Agenda> PatientAgendaAsync(
+        ZelarDbContext database, Guid userId, Patient patient, bool isCaregiver, DateOnly from, DateOnly to,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var shifts = await database.Shifts
+            .Where(shift => shift.PatientId == patient.Id && shift.UserId == userId)
+            .Within(Days(from, to, patient.TimeZone))
+            .OrderBy(shift => shift.PlannedStart ?? shift.StartedAt)
+            .ToListAsync(cancellationToken);
+        var responses = await ShiftQueries.ResponsesAsync(database, shifts, now, cancellationToken);
+        var gaps = isCaregiver
+            ? await GapsAsync(database, patient, from, to, now, cancellationToken)
+            : [];
+        return new(
+            [.. responses.Select(shift => shift with { PatientName = patient.Nickname })],
+            [.. gaps.Where(gap => gap.Start > now)
+                .Select(gap => new OpenShift(patient.Id, patient.Nickname, gap.Start, gap.End))]);
     }
 
     public static async Task<ShiftCaregiver[]> CaregiversAsync(

@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224134721_Assistant";
+    public override string LastMigrationId => "20261224142755_MemoryTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,6 +185,35 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Conversations");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.PatientMemory", b =>
+            {
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UpdatedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("PatientId");
+
+                b.HasIndex("UpdatedBy");
+
+                b.ToTable("PatientMemories");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Auth.PasswordReset", b =>
@@ -1610,6 +1639,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.PatientMemory", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithOne()
+                    .HasForeignKey("Zelar.Api.Modules.Assistant.PatientMemory", "PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UpdatedBy")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

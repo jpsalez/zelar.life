@@ -16,7 +16,7 @@ namespace Zelar.Api.Modules.Handoff;
 public static class HandoffRules
 {
     private const int MaxNoteLength = 2000;
-    private const int MaxSummaryLength = 10_000;
+    public const int MaxSummaryLength = 10_000;
 
     /// <summary>Depois do encerramento automático, o fim informado por uma pessoa completa a passagem.</summary>
     public static async Task CloseAsync(

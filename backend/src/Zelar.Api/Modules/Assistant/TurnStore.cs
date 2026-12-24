@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Common;
@@ -31,6 +32,11 @@ public class TurnStore(
             return (null, reply);
         }
 
+        if (draft.ChoiceOf is { } choiceId)
+        {
+            await RequireChoiceAsync(conversation.Id, choiceId, cancellationToken);
+        }
+
         var attempt = await LockTurnAsync(conversation, draft.Id, now, cancellationToken);
         await database.SaveNewAsync("PK_AssistantTurns", cancellationToken);
         var turn = await PrepareAsync(patient, conversation, draft, attempt, now, cancellationToken);
@@ -40,7 +46,8 @@ public class TurnStore(
     }
 
     /// <summary>Grava o turno inteiro de uma vez.</summary>
-    public async Task<Message> CloseAsync(Turn turn, CancellationToken cancellationToken)
+    public async Task<Message> CloseAsync(
+        Turn turn, MessageDraft draft, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await PatientAccess.LockAsync(
@@ -70,6 +77,11 @@ public class TurnStore(
             message.Seq = ++seq;
             message.CreatedAt = message.From == MessageFrom.Person ? stored.StartedAt : now;
             database.Add(message);
+        }
+
+        if (draft.ChoiceOf is { } choiceId)
+        {
+            await ResolveChoiceAsync(choiceId, draft.Text, cancellationToken);
         }
 
         stored.Status = TurnStatus.Done;
@@ -123,6 +135,27 @@ public class TurnStore(
 
         var reply = existing.SingleOrDefault(message => message.ReplyToId == messageId);
         return reply?.ConversationId == conversationId ? Message.Of(reply) : throw ClientIds.InUse();
+    }
+
+    private async Task RequireChoiceAsync(
+        Guid conversationId, Guid choiceId, CancellationToken cancellationToken)
+    {
+        var message = await database.AssistantMessages.AsNoTracking().SingleOrDefaultAsync(
+            entity => entity.Id == choiceId && entity.ConversationId == conversationId && entity.Reply != null,
+            cancellationToken);
+        if (message is null || Message.Of(message).Kind != ReplyKind.Choice)
+        {
+            throw new ApiError(400, "validation", "Confira os dados enviados.");
+        }
+    }
+
+    /// <summary>A primeira resposta é a que fica marcada.</summary>
+    private async Task ResolveChoiceAsync(Guid choiceId, string answer, CancellationToken cancellationToken)
+    {
+        var message = await database.AssistantMessages.SingleAsync(
+            entity => entity.Id == choiceId, cancellationToken);
+        var reply = JsonSerializer.Deserialize<ReplyBody>(message.Reply!, ApiJson.Options)!;
+        message.Reply = (reply with { Resolved = reply.Resolved ?? answer }).ToJson();
     }
 
     /// <summary>Um turno por vez, dentro do limite diário.</summary>

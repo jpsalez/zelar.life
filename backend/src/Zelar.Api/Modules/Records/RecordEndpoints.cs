@@ -1,7 +1,5 @@
-using System.Data;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
@@ -23,34 +21,19 @@ public static class RecordEndpoints
         patient.MapPost("/records/{recordId:guid}/undo", UndoAsync);
     }
 
-    private static async Task<CareTask[]> GetTasksAsync(
+    private static Task<CareTask[]> GetTasksAsync(
         Guid patientId, string date, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        CancellationToken cancellationToken)
-    {
-        var day = RecordRules.ParseDate(date);
-
-        // O plano e os registros precisam ser do mesmo momento.
-        await using var transaction = await database.Database.BeginTransactionAsync(
-            IsolationLevel.RepeatableRead, cancellationToken);
-        var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
-        var now = clock.GetUtcNow();
-        var items = await PlanQueries.ItemsAsync(database, patientId, cancellationToken);
-        var since = DayTasks.AsNeededSince(items, now);
-        var records = await database.CareRecords
-            .AsNoTracking()
-            .Include(record => record.Edits)
-            .Where(record => record.PatientId == patientId && (record.ScheduledDate == day || record.At > since))
-            .ToListAsync(cancellationToken);
-        var context = await RecordQueries.ContextAsync(database, principal.UserId(), records, cancellationToken);
-        return DayTasks.Generate(items, records, context, day, patient.TimeZone, now);
-    }
+        CancellationToken cancellationToken) =>
+        RecordQueries.DayTasksAsync(
+            database, principal.UserId(), patientId, RecordRules.ParseDate(date), clock.GetUtcNow(),
+            cancellationToken);
 
     private static async Task<Dictionary<string, VitalsRange>> GetVitalsRangesAsync(
         Guid patientId, ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
         VitalsRules.Ranges(
             await PlanQueries.ItemsAsync(database, patientId, cancellationToken), clock.GetUtcNow());
 
-    private static async Task<ExtraRecord[]> GetExtraRecordsAsync(
+    private static Task<ExtraRecord[]> GetExtraRecordsAsync(
         Guid patientId, string date, string scope, ClaimsPrincipal principal, ZelarDbContext database,
         CancellationToken cancellationToken)
     {
@@ -59,26 +42,8 @@ public static class RecordEndpoints
             throw RecordRules.Invalid();
         }
 
-        var day = RecordRules.ParseDate(date);
-        var timeZone = await database.Patients
-            .Where(patient => patient.Id == patientId)
-            .Select(patient => patient.TimeZone)
-            .SingleAsync(cancellationToken);
-        var start = PatientTime.ToInstant(day, TimeOnly.MinValue, timeZone);
-        var end = PatientTime.ToInstant(day.AddDays(1), TimeOnly.MinValue, timeZone);
-        var records = await database.CareRecords
-            .AsNoTracking()
-            .Include(record => record.Edits)
-            .Where(record => record.PatientId == patientId && record.ScheduledTime == null && record.DeletedAt == null
-                && record.At >= start && record.At < end)
-            .OrderBy(record => record.At).ThenBy(record => record.Id)
-            .ToListAsync(cancellationToken);
-        var context = await RecordQueries.ContextAsync(database, principal.UserId(), records, cancellationToken);
-        return
-        [
-            .. records.Select(record => new ExtraRecord(
-                CareRecordResponse.From(record, context), record.PlanItemId is null ? null : record.Title)),
-        ];
+        return RecordQueries.ExtraRecordsAsync(
+            database, principal.UserId(), patientId, RecordRules.ParseDate(date), cancellationToken);
     }
 
     private static async Task<CareRecordResponse> GetRecordAsync(

@@ -162,6 +162,8 @@ Uma por vez, combinada antes, nesta ordem:
 | Revogar consentimento e auditoria; ações da IA; "Jeito dela" | 09 | 01, 09 |
 | Foto no registro; avisos de alergia e de dose repetida | 01, 03 | 02, 03 |
 
+`/passagem-de-turno` e `/caixa-de-entrada`, que o assistente já manda como fonte das respostas, ainda não existem no front (a rota `*` manda para `/`). Falta também a tela da memória ("Jeito dela", GET e PUT `/memory`).
+
 **Pronto quando:** cada fluxo que hoje existe só na API pode ser feito na tela, em 320px e no computador.
 Testes: os "Pronto quando" de cada spec, e acesso direto pela URL sem permissão.
 

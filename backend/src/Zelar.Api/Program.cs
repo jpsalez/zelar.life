@@ -74,5 +74,6 @@ api.MapInbox();
 api.MapDevices();
 api.MapEmergencies();
 api.MapAssistant();
+api.MapMemory();
 
 app.Run();

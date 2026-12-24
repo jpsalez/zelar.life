@@ -30,9 +30,10 @@ public record ToolOutcome(string Result)
 {
     public bool IsError { get; init; }
     public Saved? Saved { get; init; }
+    public Source? Source { get; init; }
 
     /// <summary>Encerra o turno: é a resposta do app, sem voltar ao modelo.</summary>
-    public string? Closing { get; init; }
+    public ReplyBody? Closing { get; init; }
 }
 
 /// <summary>A lista fixa, igual para todos e sempre na mesma ordem, o que mantém o cache.</summary>

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Assistant.Tools;
 using Zelar.Api.Modules.Auth;
 
 namespace Zelar.Api.Modules.Assistant;
@@ -15,6 +16,16 @@ public static class AssistantEndpoints
         services.AddScoped<ToolLoop>();
         services.AddScoped<TurnStore>();
         services.AddScoped<AssistantChat>();
+        services.AddScoped<HandoffAiSummary>();
+        services.AddSingleton<SummaryLimiter>();
+        services.AddScoped<IAssistantTool, AskChoiceTool>();
+        services.AddScoped<IAssistantTool, DayTasksTool>();
+        services.AddScoped<IAssistantTool, LatestHandoffTool>();
+        services.AddScoped<IAssistantTool, PatientSummaryTool>();
+        services.AddScoped<IAssistantTool, PendingItemsTool>();
+        services.AddScoped<IAssistantTool, PlanTool>();
+        services.AddScoped<IAssistantTool, RecordsTool>();
+        services.AddScoped<IAssistantTool, ScheduleTool>();
     }
 
     public static void MapAssistant(this IEndpointRouteBuilder api)
@@ -22,7 +33,14 @@ public static class AssistantEndpoints
         var assistant = api.MapGroup("/patients/{patientId:guid}/assistant").Requires(Permission.UseAssistant);
         assistant.MapGet("/messages", GetMessagesAsync);
         assistant.MapPost("/messages", SendAsync);
+        var patient = api.MapGroup("/patients/{patientId:guid}");
+        patient.MapPost("/handoffs/draft/ai-summary", SummarizeHandoffAsync).Requires(Permission.View);
     }
+
+    private static async Task<AiSummary> SummarizeHandoffAsync(
+        Guid patientId, ClaimsPrincipal principal, HandoffAiSummary summary,
+        CancellationToken cancellationToken) =>
+        new(await summary.SuggestAsync(patientId, principal.UserId(), cancellationToken));
 
     private static Task<MessagePage> GetMessagesAsync(
         Guid patientId, long? before, int? limit, ClaimsPrincipal principal, ZelarDbContext database,
