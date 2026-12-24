@@ -55,7 +55,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | GET `P/schedule?from=&to=` | responsável, familiar | | `{ shifts, gaps, coverage }` | `forbidden` |
 | GET `/me/agenda?from=&to=` | o próprio | | `{ shifts: MyShift[], open: OpenShift[] }` | |
 | GET `P/caregivers` | responsável | | `{ id, name }[]` | |
-| POST `P/shifts/check` | responsável | `ShiftInput` | `ShiftWarning[]` | |
+| POST `P/shifts/check?shiftId=&scope=` (os dois só na edição) | responsável | `ShiftInput` | `ShiftWarning[]` | `not_a_caregiver` |
 | POST `P/shifts` | responsável | `ShiftInput` | 201 `Shift[]` (no horizonte) | `not_a_caregiver` |
 | PUT `P/shifts/{id}?scope=` | responsável | `ShiftInput` + `version` | `Shift[]` | `shift_locked`, `not_a_caregiver`, `conflict` |
 | DELETE `P/shifts/{id}?scope=` | responsável | | 204 | `shift_locked` |
@@ -123,9 +123,16 @@ Detalhes fechados na 3.2:
     - `rotation_without_agreement`: repetição `rotation` 12x36 sem `agreementOnFile` (C14.5);
     - `over_44h`: mais de 44 h na semana (segunda a domingo, dúvida 4);
     - `overlap`: outra pessoa no mesmo horário do paciente.
-28. Descanso e 44 h somam os turnos da pessoa em todos os pacientes; a resposta traz só o código, sem paciente, hora ou nome.
-29. Para série, avaliar as próximas 8 semanas. Na edição, ignorar o turno editado.
-30. Exportação (C5.11): turnos com `EndedAt` e início no período (máx. 366 dias). Colunas: nome, data, início real, fim real, duração, início e fim previstos, fora da escala, encerrado pelo sistema. CSV com BOM, separador `;`, horas no fuso do paciente, primeira linha "Não é folha de ponto.". Texto que começa com `= + - @` é prefixado com apóstrofo.
+28. Descanso e 44 h somam os turnos da pessoa no paciente e nos outros em que **quem consulta é responsável** (dados que já vê); os de outras famílias ficam de fora, pois os códigos revelariam a agenda. Horas simultâneas contam uma vez. A resposta traz só o código, sem paciente, hora ou nome.
+29. Para série, avaliar as próximas 8 semanas. Na edição, ignorar o que ela substitui: o turno de `shiftId` ou, com `scope=following`, ele e os seguintes não iniciados, sem avaliar os dias já cancelados, que a edição não recria.
+30. Exportação (C5.11): turnos com `EndedAt` e início no período (máx. 366 dias; `to` não entra). Colunas: nome completo, data, início real, fim real, duração, início e fim previstos, fora da escala, encerrado pelo sistema. CSV com BOM, separador `;`, horas no fuso do paciente, primeira linha "Não é folha de ponto.". Texto que começa com `= + - @`, tabulação ou retorno é prefixado com apóstrofo.
+
+Detalhes fechados na 3.4:
+
+- **Só quem cuida do paciente** pode ser avaliado (`not_a_caregiver`): sem isso, os códigos revelariam a agenda de um estranho.
+- **Só turnos planejados** (regra 27): os fora da escala não somam horas nem descanso. Turnos de série além do horizonte de 90 dias não entram na conta.
+- **Aviso só do que a entrada cria:** horários já terminados não são avaliados, e um descanso curto entre turnos antigos não aparece.
+- **12x36** é `rotation` com 12 h e 36 h. Ele passa de 44 h nas semanas de quatro plantões, então `over_44h` aparece mesmo com o acordo.
 
 ## 5. Front e endpoints
 
@@ -180,7 +187,8 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 ## Anotado para depois
 
 - **Confiança no aparelho:** recuar também o `createdAt` contorna o limite de 24 h do início, como nos registros.
-- **3.4:** `POST P/shifts/check` ainda não existe, inclusive o aviso `overlap`.
+- **Jornada em outras famílias:** o aviso não soma o que o responsável não pode ver (regra 28).
+- **12x36 com acordo e as 44 h:** os avisos são independentes (C5.9) e o acordo tira só o do 12x36. Ponto para o advogado (contrato 13).
 - **4.2:** as consultas dos avisos por horário (confirmação, não iniciado, turno vago) nascem com o agendador.
 - **Turno iniciado sem internet e enviado após a remoção:** se o turno da escala já foi cancelado pela remoção, entra como fora da escala.
 - **Agenda:** um vago que já começou não aparece em `open`.

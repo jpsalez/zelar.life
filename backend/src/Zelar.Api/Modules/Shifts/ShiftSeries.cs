@@ -1,3 +1,7 @@
+using Zelar.Api.Common;
+using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Records;
+
 namespace Zelar.Api.Modules.Shifts;
 
 /// <summary>Um turno que repete. Os turnos de cada dia são gravados até o horizonte.</summary>
@@ -21,6 +25,39 @@ public class ShiftSeries
     /// <summary>Até onde os turnos já foram criados; o que ficou para trás não é recriado.</summary>
     public required DateOnly GeneratedThrough { get; set; }
     public uint Version { get; set; }
+
+    public static ShiftSeries From(ShiftInput input, Patient patient, Guid actorId, DateTimeOffset now)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(patient.TimeZone);
+        var start = TimeZoneInfo.ConvertTime(input.Start, zone).DateTime;
+        var firstDate = DateOnly.FromDateTime(start);
+        if (input.Until < firstDate)
+        {
+            throw RecordRules.Invalid("A repetição não pode terminar antes do primeiro dia.");
+        }
+
+        return new()
+        {
+            PatientId = patient.Id,
+            CaregiverUserId = input.CaregiverId,
+            FirstDate = firstDate,
+            StartTime = new TimeOnly(start.Hour, start.Minute),
+            DurationMinutes = (int)(input.End - input.Start).TotalMinutes,
+            Repeat = input.Repeat,
+            Until = input.Until,
+            Note = input.Note,
+            AgreementOnFile = input.AgreementOnFile,
+            CreatedByUserId = actorId,
+            CreatedAt = now,
+            GeneratedThrough = firstDate.AddDays(-1),
+        };
+    }
+
+    public TimeRange PeriodOn(DateOnly date, string timeZoneId)
+    {
+        var start = PatientTime.ToInstant(date, StartTime, timeZoneId);
+        return new(start, start.AddMinutes(DurationMinutes));
+    }
 
     public IEnumerable<DateOnly> DatesBetween(DateOnly from, DateOnly to)
     {

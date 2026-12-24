@@ -28,6 +28,12 @@ public static class ScheduleRules
         }
     }
 
+    /// <summary>Na edição, "só este" sai da série.</summary>
+    public static ShiftInput ForScope(ShiftInput input, Shift edited, Scope scope) =>
+        edited.SeriesId is not null && scope == Scope.This
+            ? input with { Repeat = new NoRepeat(), Until = null }
+            : input;
+
     /// <summary>Um turno iniciado ou que já passou não muda.</summary>
     public static bool IsLocked(Shift shift, DateTimeOffset now) => shift.StartedAt is not null || shift.PlannedEnd <= now;
 

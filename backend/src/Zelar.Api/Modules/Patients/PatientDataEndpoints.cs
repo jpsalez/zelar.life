@@ -63,7 +63,7 @@ public static class PatientDataEndpoints
 
     private static async Task<IResult> ExportAsync(
         Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        CancellationToken cancellationToken)
+        HttpResponse response, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -114,6 +114,8 @@ public static class PatientDataEndpoints
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
             plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, audit);
+        // Dado de saúde não fica em cache.
+        response.Headers.CacheControl = "private, no-store";
         return Results.File(
             JsonSerializer.SerializeToUtf8Bytes(export, ApiJson.Options), "application/json", "dados-paciente.json");
     }

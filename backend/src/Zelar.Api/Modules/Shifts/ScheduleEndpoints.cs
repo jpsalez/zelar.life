@@ -13,6 +13,8 @@ public static class ScheduleEndpoints
         var patient = api.MapGroup("/patients/{patientId:guid}");
         patient.MapGet("/schedule", GetScheduleAsync).Requires(Permission.ViewFullSchedule);
         patient.MapGet("/caregivers", ScheduleQueries.CaregiversAsync).Requires(Permission.Edit);
+        patient.MapPost("/shifts/check", CheckAsync).Requires(Permission.Edit);
+        patient.MapGet("/shifts/export", ExportAsync).Requires(Permission.ExportShifts);
         patient.MapPost("/shifts", CreateAsync).Requires(Permission.Edit);
         patient.MapPut("/shifts/{shiftId:guid}", ReplaceAsync).Requires(Permission.Edit);
         patient.MapDelete("/shifts/{shiftId:guid}", DeleteAsync).Requires(Permission.Edit);
@@ -52,6 +54,25 @@ public static class ScheduleEndpoints
         ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
         CancellationToken cancellationToken) =>
         ScheduleQueries.PendingRequestsAsync(database, principal.UserId(), clock.GetUtcNow(), cancellationToken);
+
+    private static Task<ShiftWarning[]> CheckAsync(
+        Guid patientId, ShiftInput input, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken, Guid? shiftId = null, string scope = "this") =>
+        ShiftCheck.WarningsAsync(
+            database, principal.UserId(), patientId, input, shiftId, ParseScope(scope), clock.GetUtcNow(),
+            cancellationToken);
+
+    private static async Task<IResult> ExportAsync(
+        Guid patientId, string from, string to, ClaimsPrincipal principal, ZelarDbContext database,
+        TimeProvider clock, HttpResponse response, CancellationToken cancellationToken)
+    {
+        var (first, end) = ScheduleQueries.ParseDays(from, to, ShiftExport.MaxDays);
+        var csv = await ShiftExport.CsvAsync(
+            database, principal.UserId(), patientId, first, end, clock.GetUtcNow(), cancellationToken);
+        // Dado de saúde não fica em cache.
+        response.Headers.CacheControl = "private, no-store";
+        return Results.File(csv, "text/csv; charset=utf-8", "turnos.csv");
+    }
 
     private static async Task<IResult> CreateAsync(
         Guid patientId, ShiftInput input, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,

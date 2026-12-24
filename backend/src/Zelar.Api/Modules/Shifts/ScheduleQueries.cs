@@ -13,12 +13,12 @@ public static class ScheduleQueries
     private const int MaxDays = 62;
 
     /// <summary>As datas da consulta: <c>from</c> entra e <c>to</c> não.</summary>
-    public static (DateOnly From, DateOnly To) ParseDays(string from, string to)
+    public static (DateOnly From, DateOnly To) ParseDays(string from, string to, int maxDays = MaxDays)
     {
         var (first, end) = (RecordRules.ParseDate(from), RecordRules.ParseDate(to));
-        return end > first && end.DayNumber - first.DayNumber <= MaxDays
+        return end > first && end.DayNumber - first.DayNumber <= maxDays
             ? (first, end)
-            : throw RecordRules.Invalid($"Escolha um período de até {MaxDays} dias.");
+            : throw RecordRules.Invalid($"Escolha um período de até {maxDays} dias.");
     }
 
     public static async Task<Schedule> ScheduleAsync(
@@ -103,16 +103,19 @@ public static class ScheduleQueries
     public static async Task<ShiftRequestResponse[]> PendingRequestsAsync(
         ZelarDbContext database, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var decides = database.Memberships
-            .Where(member => member.UserId == userId && member.RemovedAt == null
-                && member.Roles.Contains(Role.Responsible))
-            .Select(member => member.PatientId);
+        var decides = PatientsWhereResponsible(database, userId);
         return await RequestResponsesAsync(
             database,
             database.ShiftRequests.Where(request => request.Status == ShiftRequestStatus.Pending
                 && request.ExpiresAt > now && (request.UserId == userId || decides.Contains(request.PatientId))),
             cancellationToken);
     }
+
+    public static IQueryable<Guid> PatientsWhereResponsible(ZelarDbContext database, Guid userId) =>
+        database.Memberships
+            .Where(member => member.UserId == userId && member.RemovedAt == null
+                && member.Roles.Contains(Role.Responsible))
+            .Select(member => member.PatientId);
 
     /// <summary>Todas as séries do paciente, para a exportação dos dados.</summary>
     public static Task<ExportedShiftSeries[]> ExportSeriesAsync(
@@ -166,7 +169,7 @@ public static class ScheduleQueries
         return Coverage.Gaps(windows, [.. shifts.Select(shift => shift.PeriodAt(now))], from, to, patient.TimeZone);
     }
 
-    private static TimeRange Days(DateOnly from, DateOnly to, string timeZoneId) => new(
+    public static TimeRange Days(DateOnly from, DateOnly to, string timeZoneId) => new(
         PatientTime.ToInstant(from, TimeOnly.MinValue, timeZoneId),
         PatientTime.ToInstant(to, TimeOnly.MinValue, timeZoneId));
 }

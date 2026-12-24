@@ -42,13 +42,9 @@ public static class ScheduleWriter
         await CutAsync(database, shift, scope, CancelReason.Replaced, actorId, now, cancellationToken);
         // Grava antes, para o que saiu não contar como sobreposição.
         await database.SaveChangesAsync(cancellationToken);
-        // "Só este" sai da série.
-        if (shift.SeriesId is not null && scope == Scope.This)
-        {
-            input = input with { Repeat = new NoRepeat(), Until = null };
-        }
-
-        var shifts = await AddAsync(database, actorId, patient, input, now, cancellationToken, removedDays);
+        var shifts = await AddAsync(
+            database, actorId, patient, ScheduleRules.ForScope(input, shift, scope), now, cancellationToken,
+            removedDays);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return shifts;
@@ -112,7 +108,7 @@ public static class ScheduleWriter
         }
     }
 
-    private static async Task<HashSet<DateOnly>> CanceledDaysAsync(
+    public static async Task<HashSet<DateOnly>> CanceledDaysAsync(
         ZelarDbContext database, Guid seriesId, DateOnly from, CancellationToken cancellationToken) =>
         [.. await database.Shifts
             .Where(shift => shift.SeriesId == seriesId && shift.LocalDate >= from && shift.CanceledAt != null)
@@ -125,7 +121,7 @@ public static class ScheduleWriter
             shift => shift.PatientId == patientId && shift.Id == shiftId, cancellationToken)
         ?? throw ApiError.NotFound();
 
-    private static async Task RequireCaregiverAsync(
+    public static async Task RequireCaregiverAsync(
         ZelarDbContext database, Guid patientId, Guid userId, CancellationToken cancellationToken)
     {
         if (!await database.Memberships.AnyAsync(
@@ -190,29 +186,7 @@ public static class ScheduleWriter
         ZelarDbContext database, Guid actorId, Patient patient, ShiftInput input, DateTimeOffset now,
         IReadOnlySet<DateOnly>? removedDays, CancellationToken cancellationToken)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(patient.TimeZone);
-        var start = TimeZoneInfo.ConvertTime(input.Start, zone).DateTime;
-        var firstDate = DateOnly.FromDateTime(start);
-        if (input.Until < firstDate)
-        {
-            throw RecordRules.Invalid("A repetição não pode terminar antes do primeiro dia.");
-        }
-
-        var series = new ShiftSeries
-        {
-            PatientId = patient.Id,
-            CaregiverUserId = input.CaregiverId,
-            FirstDate = firstDate,
-            StartTime = new TimeOnly(start.Hour, start.Minute),
-            DurationMinutes = (int)(input.End - input.Start).TotalMinutes,
-            Repeat = input.Repeat,
-            Until = input.Until,
-            Note = input.Note,
-            AgreementOnFile = input.AgreementOnFile,
-            CreatedByUserId = actorId,
-            CreatedAt = now,
-            GeneratedThrough = firstDate.AddDays(-1),
-        };
+        var series = ShiftSeries.From(input, patient, actorId, now);
         database.Add(series);
         database.AddAudit(
             patient.Id, actorId, "create", nameof(ShiftSeries), series.Id, now,

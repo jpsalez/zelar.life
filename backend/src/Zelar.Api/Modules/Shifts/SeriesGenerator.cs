@@ -24,8 +24,7 @@ public static class SeriesGenerator
         var (added, clashed) = (new List<Shift>(), false);
         foreach (var date in series.DatesBetween(from > yesterday ? from : yesterday, to))
         {
-            var start = PatientTime.ToInstant(date, series.StartTime, patient.TimeZone);
-            var period = new TimeRange(start, start.AddMinutes(series.DurationMinutes));
+            var period = series.PeriodOn(date, patient.TimeZone);
             if (period.End <= now || skippedDays?.Contains(date) == true)
             {
                 continue;

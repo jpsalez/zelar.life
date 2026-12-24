@@ -58,7 +58,7 @@ Detalhe: `04-turnos.md` (3.1, 3.2, 3.4) e `05-passagem.md` (3.3)
 - [x] 3.1 Iniciar e encerrar turno, um por pessoa, encerramento automático.
 - [x] 3.2 Escala: escalar, confirmar, "não posso", "me prontifico", aprovar e vencer.
 - [x] 3.3 Passagem de turno e "Vi a mudança".
-- [ ] 3.4 Avisos de descanso, 12x36 e 44 horas; exportação dos turnos.
+- [x] 3.4 Avisos de descanso, 12x36 e 44 horas; exportação dos turnos.
 
 ### Fase 4: avisos e emergência (contrato 6 e 7)
 Detalhe: `06-avisos.md` (4.1, 4.2, 4.4), `07-emergencia.md` (4.3, 4.5)
