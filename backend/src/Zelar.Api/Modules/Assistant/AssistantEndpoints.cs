@@ -16,6 +16,7 @@ public static class AssistantEndpoints
         services.AddScoped<ToolLoop>();
         services.AddScoped<TurnStore>();
         services.AddScoped<AssistantChat>();
+        services.AddScoped<AssistantEmergency>();
         services.AddScoped<HandoffAiSummary>();
         services.AddSingleton<SummaryLimiter>();
         services.AddScoped<AgentWrites>();

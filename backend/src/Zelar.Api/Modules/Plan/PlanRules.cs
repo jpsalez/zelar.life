@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Patients;
@@ -182,17 +180,9 @@ public static partial class PlanRules
     /// <summary>A primeira alergia que aparece como palavra no nome do remédio, sem caixa nem acentos.</summary>
     public static string? FindAllergy(string medicationName, IEnumerable<string> allergies)
     {
-        var name = $" {Words(medicationName)} ";
+        var name = $" {TextWords.Of(medicationName)} ";
         return allergies.FirstOrDefault(
-            allergy => Words(allergy) is { Length: > 0 } words && name.Contains($" {words} "));
-    }
-
-    private static string Words(string text)
-    {
-        var letters = text.Normalize(NormalizationForm.FormD)
-            .Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) != UnicodeCategory.NonSpacingMark);
-        return string.Join(' ', Separators().Split(new string([.. letters]).ToLowerInvariant())
-            .Where(word => word.Length > 0));
+            allergy => TextWords.Of(allergy) is { Length: > 0 } words && name.Contains($" {words} "));
     }
 
     private static Days Normalize(Days days) =>
@@ -206,7 +196,4 @@ public static partial class PlanRules
 
     [GeneratedRegex(TimeText.Pattern)]
     private static partial Regex TimePattern();
-
-    [GeneratedRegex(@"[^\p{L}\p{N}]+")]
-    private static partial Regex Separators();
 }

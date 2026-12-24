@@ -67,6 +67,7 @@ public static class RecordWriter
         }
 
         await NotifyAsync(database, record, NoticesOf(record), userId, now, cancellationToken);
+        await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         return record;
     }
 
@@ -109,6 +110,7 @@ public static class RecordWriter
 
         await NotifyCorrectionAsync(
             database, record, previousStatus, previousAt, userId, now, cancellationToken);
+        await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
@@ -222,6 +224,7 @@ public static class RecordWriter
             record.PatientId, userId, "delete", nameof(CareRecord), record.Id, now, Snapshot(record), via: via);
         await Notifier.ResolveAsync(
             database, SubjectTypes.Record, [record.Id.ToString()], now, cancellationToken);
+        await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         // Gravado antes de promover: os dois não podem ocupar o índice da dose ao mesmo tempo.
         await database.SaveChangesAsync(cancellationToken);
         if (record is { ScheduledTime: not null, PlanItemId: { } itemId })

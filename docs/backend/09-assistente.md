@@ -146,8 +146,8 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 
 ### Emergência por termos graves (5.5; contrato 7.1; spec 10)
 
-17. Antes do consentimento de IA e de qualquer chamada, o POST de mensagem passa o texto por `EmergencyTerms.Matches` (lista e comparação em `07-emergencia.md`, regra 4.1.8).
-18. Casou: chama `Emergency` (origem `assistant`, id = id da mensagem) em transação própria; se já há emergência ativa, não cria outra. A resposta leva `emergency` e texto fixo com "Ligar 192". Vale com a IA fora, sem consentimento de IA e durante `assistant_busy`. O modelo pode sugerir o botão, nunca impedir.
+17. Antes do consentimento de IA e de qualquer chamada, o POST de mensagem passa o texto por `EmergencyTerms.Matches` (lista e comparação em `07-emergencia.md`, regra 4.1.11).
+18. Casou: chama `Emergency` (origem `assistant`, id = id da mensagem) em transação própria, sem abrir outra se já há uma ativa: quem disparou nela há menos de 10 minutos (botão ou assistente) não a toca de novo nem cria disparo; passado o prazo, ou sendo outra pessoa, o disparo se junta a ela e toca (07, regras 4.1.5 e 4.1.12). A opção de um `ask_choice` passa pela regra como qualquer fala. A resposta leva `emergency` e texto fixo com "Ligar 192". Vale com a IA fora, sem consentimento de IA e durante `assistant_busy`. O modelo pode sugerir o botão, nunca impedir.
 
 ### Sinais para o responsável (5.5; contrato 8, fim)
 
@@ -287,6 +287,14 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
+- 5.5, como ficou:
+  - Quem dispara é a regra do servidor, pelo mesmo `EmergencyRules.TriggerAsync` do botão; o modelo não tem ferramenta para isso. O motivo é fixo ("Aviso pelo assistente"): o texto da conversa não vai à emergência, ao aviso nem ao log. O termo grave não cria `CareSignal`.
+  - A resposta leva `emergency: { id }` (a ativa) e o texto fixo antes do que o modelo escreveu. Se o turno falha (IA fora, sem consentimento, `assistant_busy`, limite), volta 200 só com o texto fixo, e essa resposta **não é guardada**: a mensagem não fica na conversa e some ao recarregar. Reenviar o mesmo `id` roda o turno e não dispara de novo.
+  - A emergência sai antes do modelo, mas o cartão só chega com a resposta (até 2 min 50 s se a IA travar). Na 7.1 o front consulta `/emergencies/active` enquanto espera.
+  - Na 7.1 e na 7.4, o app só dispara por conta própria sem internet, com o id da mensagem como id da emergência (`11-integracao.md`).
+  - O texto fixo depende do que houve: abriu ("se foi engano, toque em Foi engano"), juntou à de outra pessoa (sem esse convite, que encerraria o pedido dela) a pessoa pediu ajuda há pouco na aberta (só "continua aberta"; para tocar já, o botão) ou é o reenvio de uma falha cuja emergência foi encerrada ("não abri outra"). Encerrada a emergência, a próxima mensagem dispara; reenviar uma já respondida, não. O relato de uma queda antiga dispara.
+  - `choiceOf` não dispensa a regra: as opções são texto do modelo, que não pode impedir o disparo. Com a emergência encerrada, tocar uma opção com termo grave ("Queda") abre outra; o alarme falso se encerra com "Foi engano".
+  - Sinais: conta a dose ou refeição do plano com um "não feito" e nenhum "feito" ou "parcial"; "não observado" e avulso ficam de fora. Remédio soma os horários; refeição é item e horário. Janela de 7 dias pela data da dose no plano. Um sinal por assunto a cada janela; desfeito ou corrigido abaixo de 3, o sinal sem decisão some com o aviso, e o decidido fica. Avisa todos os responsáveis, inclusive quem registrou.
 - 5.4, como ficou:
   - A proposta é ensaiada pela regra do módulo dono numa transação que nunca é confirmada: o que as telas recusariam volta ao modelo como erro, e nada fica gravado. A confirmação refaz o cartão e, se ele sair diferente do que a pessoa viu (ou o alvo sumiu), responde `conflict`.
   - Um cartão por resposta vale também entre níveis: depois de uma gravação do nível 2 no turno, a proposta (ou o `no-permission`) fica para a próxima mensagem. Não há desfazer no nível 3.

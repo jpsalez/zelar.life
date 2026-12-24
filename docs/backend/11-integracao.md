@@ -246,3 +246,8 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 ## Ajustes do front vindos da 5.4 (para a 7.1)
 
 - O cartão `rewrite` de uma resposta a dúvida traz também `change` (a dúvida e o texto reescrito): a tela precisa exibi-lo.
+
+## Ajustes do front vindos da 5.5 (para a 7.1 e a 7.4)
+
+- Termos graves repetidos no aparelho enviam `POST /emergencies` com origem `assistant`, que é o caminho do botão e toca sempre: online, cada mensagem voltaria a tocar. O app só dispara por conta própria sem internet, usando o id da mensagem como id da emergência; online, quem dispara é o servidor ao receber a mensagem.
+- A resposta do assistente traz `emergency: { id }`: abrir a tela de emergência, consultando `GET /emergencies/active`, também enquanto a resposta não chega.

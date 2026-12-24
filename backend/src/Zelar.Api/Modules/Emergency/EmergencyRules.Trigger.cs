@@ -16,15 +16,21 @@ public static partial class EmergencyRules
     // A hora do fato vem do aparelho: sem prazo, quem foi removido tocaria o alarme para sempre.
     private static readonly TimeSpan RemovedMemberWindow = TimeSpan.FromHours(24);
 
+    // Curta: passada, a aberta pode estar esquecida, e quem pede de novo tem de ser ouvido.
+    private static readonly TimeSpan AskedRecently = TimeSpan.FromMinutes(10);
+
     private record Sender(Guid UserId, Role[] Roles, bool AccessRemoved);
 
     /// <summary>
     /// Quem foi removido ainda envia o fato anterior à remoção (contrato 10.7), sem ler nem mudar o que é dos
     /// outros. O aviso vai na mesma transação: um 201 sem ele faria o app crer que a família foi avisada.
     /// </summary>
+    /// <param name="ringOnce">
+    /// Quem pediu ajuda há pouco na emergência aberta não a toca de novo: recebe a aberta, e nada é gravado.
+    /// </param>
     public static async Task<(EmergencyView View, bool Created)> TriggerAsync(
         ZelarDbContext database, Guid userId, Guid patientId, TriggerEmergencyRequest request,
-        string? deviceTime, DateTimeOffset now, CancellationToken cancellationToken)
+        string? deviceTime, DateTimeOffset now, bool ringOnce, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var (patient, roles, removedAt) = await PatientAccess.LockToRecordAsync(
@@ -40,9 +46,12 @@ public static partial class EmergencyRules
         var created = false;
         if (emergency is null)
         {
-            (emergency, created) = await AddAsync(
-                database, patient, Build(userId, patientId, request, deviceTime, now), sender, request.Closed,
-                cancellationToken);
+            var asked = ringOnce ? await AskedByAsync(database, patientId, userId, now, cancellationToken) : null;
+            (emergency, created) = asked is not null
+                ? (asked, false)
+                : await AddAsync(
+                    database, patient, Build(userId, patientId, request, deviceTime, now), sender, request.Closed,
+                    cancellationToken);
         }
         else if (emergency.PatientId == patientId && emergency.TriggeredByUserId == userId)
         {
@@ -57,6 +66,20 @@ public static partial class EmergencyRules
             database, emergency, userId, sender.Roles, sender.AccessRemoved, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (view, created);
+    }
+
+    /// <summary>A aberta, se há pouco a pessoa a disparou ou juntou a ela um pedido ainda de pé.</summary>
+    private static Task<Emergency?> AskedByAsync(
+        ZelarDbContext database, Guid patientId, Guid userId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var since = now - AskedRecently;
+        return database.Emergencies.Open(patientId).Include(entity => entity.Responses)
+            .SingleOrDefaultAsync(
+                open => (open.TriggeredByUserId == userId && open.ReceivedAt > since)
+                    || database.Emergencies.Any(joined => joined.MergedIntoId == open.Id && joined.ClosedAt == null
+                        && joined.TriggeredByUserId == userId && joined.ReceivedAt > since),
+                cancellationToken);
     }
 
     private static Emergency Build(

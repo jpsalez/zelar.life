@@ -44,6 +44,22 @@ public static partial class Notifier
             cancellationToken);
     }
 
+    /// <summary>Avisa todos os responsáveis, inclusive quem registrou: a decisão sobre o sinal é deles.</summary>
+    public static async Task CareSignalAsync(
+        ZelarDbContext database, CareSignal signal, string subject, int times, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var (title, missed) = signal.Kind == CareSignalKind.MealMissed
+            ? ("Refeição não feita várias vezes", "não feita")
+            : ("Medicação não dada várias vezes", "não dada");
+        await NotifyAsync(
+            database,
+            new(signal.PatientId, InboxKind.CareSignal, SubjectTypes.CareSignal, signal.Id.ToString(),
+                $"care_signal:{signal.Id}", title, $"{subject}: {missed} {times} vezes em 7 dias", now),
+            await MembersAsync(database, signal.PatientId, Guid.Empty, cancellationToken, Role.Responsible), now,
+            cancellationToken);
+    }
+
     /// <summary>Sobrou um registro só: a dose dupla se desfez, ainda que haja outro motivo para conferi-lo.</summary>
     public static async Task DoubleDoseUndoneAsync(
         ZelarDbContext database, Guid recordId, DateTimeOffset now, CancellationToken cancellationToken)

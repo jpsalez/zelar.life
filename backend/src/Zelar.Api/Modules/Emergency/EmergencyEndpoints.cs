@@ -44,7 +44,8 @@ public static class EmergencyEndpoints
         ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
     {
         var (view, created) = await EmergencyRules.TriggerAsync(
-            database, principal.UserId(), patientId, request, deviceTime, clock.GetUtcNow(), cancellationToken);
+            database, principal.UserId(), patientId, request, deviceTime, clock.GetUtcNow(), ringOnce: false,
+            cancellationToken);
         return Results.Json(view, statusCode: created ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
 

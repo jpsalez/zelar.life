@@ -39,6 +39,9 @@ public static class ReplyKind
     public const string Rewrite = "rewrite";
 }
 
+/// <summary>A emergência que a mensagem abriu: o front mostra a tela dela.</summary>
+public record EmergencyCard(Guid Id);
+
 /// <summary>O que a pessoa vê antes de confirmar, e o que é gravado.</summary>
 public record CardChange(string Title, string Before, string After);
 
@@ -52,6 +55,9 @@ public record ReplyBody
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActionLine? Action { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EmergencyCard? Emergency { get; init; }
 
     /// <summary>O cartão que pede algo da pessoa; nulo numa resposta comum.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -62,7 +62,8 @@ Base `/api/v1/patients/{patientId}`.
 8. Encerramento feito sem internet (`closed`) só vale se quem envia pode encerrar (4.2); senão a emergência entra aberta e toca. No reenvio do mesmo id, o `closed` é aplicado. No reenvio e em `/close`, um encerramento com `at` anterior ao último toque não encerra: devolve a emergência aberta. Respostas feitas sem internet vão pelo POST de respostas, com `at`.
 9. Quem foi removido recebe só o próprio disparo, sem respostas nem encerramento, mesmo quando juntado, e não encerra o dos outros.
 10. Sinal crítico: o app dispara após a confirmação da pessoa; salvar um registro crítico no servidor não dispara sozinho (dúvida 4).
-11. Termos graves (tarefa 5.5): `EmergencyTerms.Matches(text)` no código (queda, caí, caiu, falta de ar, não respira, dor no peito, desmaio, desmaiou), por palavra, sem distinção de maiúscula e acento. O `Assistant` (5.5) o chama antes do modelo; o aparelho repete a regra offline.
+11. Termos graves (tarefa 5.5): `EmergencyTerms.Matches(text)` no código, por palavra inteira, sem distinção de maiúscula, acento e pontuação; "ñ" e "n" valem "não". São as oito frases da pergunta 12 com flexões e variantes: queda, quedas, caí, caiu, caíram, caímos; falta de ar, falta do ar, falta ar, faltando ar, sem ar; não respira, não respirava, não está respirando, não tá respirando, não consegue respirar, não está conseguindo respirar, não tá conseguindo respirar, sem respirar, parou de respirar; dor ou dores no peito, com até duas palavras entre "dor" e "peito", ou até quatro antes de "no peito" ou "do peito"; desmaio, desmaia, desmaiei, desmaiou, desmaiamos, desmaiaram, desmaiando, desmaiada, desmaiado. O `Assistant` (5.5) o chama antes do modelo; o aparelho repete a regra offline. Limites aceitos: negação, passado, pergunta e outro sentido ("queda de cabelo", "o preço cai", "sem ar-condicionado") disparam; o que não está na lista não dispara.
+12. Pelo assistente, quem disparou na emergência aberta há menos de 10 minutos, contados do recebimento no servidor (ela ou um disparo juntado ainda de pé), não a toca de novo nem cria linha: recebe a aberta. Passado o prazo, junta e toca, e o prazo recomeça desse disparo: a aberta esquecida não cala ninguém. O botão continua pela regra 5.
 
 ### 4.2 Destinatários, resposta e encerramento
 
@@ -151,6 +152,8 @@ Testes: `C7_3_Sem_resposta_em_2_min_envia_sms`; `C7_3_Com_resposta_nao_envia`; e
 
 ## Anotado para depois
 
+- **Para o usuário avaliar (termos graves):** dentro dos 10 minutos, uma piora escrita pela mesma pessoa ("agora não respira") não toca de novo, mesmo que alguém já tenha respondido; o botão toca sempre.
+- **Decisão pendente do usuário (termos graves):** "cair", "caindo", "tombo", "escorregou" e erro de digitação ("cail") não disparam, por serem palavras fora das oito frases da pergunta 12.
 - **4.4 (feito):** o push marca `alarm` no aviso que toca; a primeira resposta ao último toque manda `stopAlarm` (silencioso) e o encerramento manda `emergencyClosed` ("Emergência encerrada: {nome}"). O canal próprio e o som são do sender real e do app (7.4).
 - Na Caixa de entrada o aviso de emergência só tem "Ver": `seen`, `resolve` e `false_alarm` da spec 05 não estão em `/inbox/{id}/actions`; o front usa as rotas da emergência (7.1).
 - **SMS, fornecedor real:** implementar `ISmsSender` (o `DeliveryId` serve de chave de idempotência; o número é só DDD e celular, falta o `+55`).

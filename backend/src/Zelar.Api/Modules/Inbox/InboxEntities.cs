@@ -86,7 +86,7 @@ public enum CareSignalDecision
     Dismissed,
 }
 
-/// <summary>Algo repetido que o responsável decide se é importante; quem cria é a tarefa 5.5.</summary>
+/// <summary>Algo repetido que o responsável decide se é importante.</summary>
 public class CareSignal
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
@@ -96,7 +96,7 @@ public class CareSignal
     public required DateOnly WindowEnd { get; init; }
 
     /// <summary>Os ids dos registros que o formaram.</summary>
-    public required Guid[] Evidence { get; init; }
+    public required Guid[] Evidence { get; set; }
     public CareSignalDecision? Decision { get; set; }
     public Guid? DecidedByUserId { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }

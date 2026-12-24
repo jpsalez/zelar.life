@@ -22,6 +22,9 @@ public class Turn
     /// <summary>O "Contexto do app" deste turno, como vai para a API.</summary>
     public required string Context { get; init; }
 
+    /// <summary>A emergência que o texto da pessoa abriu.</summary>
+    public EmergencyAlert? Alert { get; set; }
+
     public List<AssistantMessage> Added { get; } = [];
 
     /// <summary>O que as ferramentas gravaram: não se desfaz por uma falha posterior.</summary>
@@ -68,6 +71,7 @@ public class Turn
         SegmentKey = SegmentKey,
         History = [],
         Context = Context,
+        Alert = Alert,
     };
 
     public AssistantMessage Add(MessageFrom from, string content)
@@ -88,11 +92,12 @@ public class Turn
     {
         message ??= Add(MessageFrom.Assistant, JsonSerializer.Serialize(
             new[] { ModelRequest.TextBlock(reply.Text) }));
-        message.Reply = (reply with
+        reply = reply with
         {
             Saved = Saved.Count > 0 ? [.. Saved] : null,
             Action = ActionLine.Consulted(Sources),
-        }).ToJson();
+        };
+        message.Reply = (Alert is null ? reply : AssistantEmergency.Mark(reply, Alert)).ToJson();
         message.ReplyToId = MessageId;
         return message;
     }

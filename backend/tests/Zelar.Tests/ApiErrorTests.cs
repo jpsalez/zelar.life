@@ -12,8 +12,13 @@ using Zelar.Api.Common;
 
 namespace Zelar.Tests;
 
-public class ApiErrorTests(ApiFactory factory)
+public sealed class ApiErrorTests(ApiFactory factory) : IDisposable
 {
+    private readonly WebApplicationFactory<Program> _api = factory.CreateIsolated(builder =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, FailingEndpoints>()));
+
+    public void Dispose() => _api.Dispose();
+
     [Theory]
     [InlineData("/missing", HttpStatusCode.NotFound, "not_found")]
     [InlineData("/unauthenticated", HttpStatusCode.Unauthorized, "unauthenticated")]
@@ -25,7 +30,7 @@ public class ApiErrorTests(ApiFactory factory)
     [InlineData("/photos/too-large", HttpStatusCode.RequestEntityTooLarge, "photo_too_large")]
     public async Task Errors_are_problem_json_with_a_stable_code(string path, HttpStatusCode status, string code)
     {
-        using var client = CreateClient();
+        using var client = _api.CreateClient();
 
         var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -39,7 +44,7 @@ public class ApiErrorTests(ApiFactory factory)
     [Fact]
     public async Task Validation_errors_are_listed_by_field()
     {
-        using var client = CreateClient();
+        using var client = _api.CreateClient();
 
         var response = await client.GetAsync("/invalid", TestContext.Current.CancellationToken);
         var invalid = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -47,11 +52,6 @@ public class ApiErrorTests(ApiFactory factory)
         Assert.Equal("validation", invalid.GetProperty("code").GetString());
         Assert.Equal("Informe o nome.", invalid.GetProperty("errors").GetProperty("name")[0].GetString());
     }
-
-    private HttpClient CreateClient() => factory
-        .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IStartupFilter, FailingEndpoints>()))
-        .CreateClient();
 
     private class FailingEndpoints : IStartupFilter
     {

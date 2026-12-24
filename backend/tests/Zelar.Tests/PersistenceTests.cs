@@ -20,7 +20,7 @@ public class PersistenceTests(ApiFactory factory)
     public async Task Stale_version_responds_conflict_and_saves_neither_change_nor_audit()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var api = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        await using var api = factory.CreateIsolated(builder => builder.ConfigureTestServices(services =>
         {
             services.AddScoped<TestDbContext>();
             services.AddSingleton<TimeProvider>(new FakeClock(Now));

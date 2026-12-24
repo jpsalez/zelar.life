@@ -45,10 +45,16 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public override async ValueTask DisposeAsync()
     {
-        await base.DisposeAsync();
-        _shared.Dispose();
-        _template?.Dispose();
-        Directory.Delete(FilesPath, recursive: true);
+        try
+        {
+            await base.DisposeAsync();
+        }
+        finally
+        {
+            _shared.Dispose();
+            _template?.Dispose();
+            Directory.Delete(FilesPath, recursive: true);
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => Configure(builder, _shared);

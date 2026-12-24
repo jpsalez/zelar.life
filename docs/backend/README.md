@@ -76,7 +76,7 @@ Detalhe: `09-assistente.md`
 - [x] 5.2 Ferramentas de consulta, com fonte, e resumo da passagem por IA.
 - [x] 5.3 Ferramentas que gravam com desfazer (registro e relato, com o aviso "Novo relato").
 - [x] 5.4 Ferramentas que propõem e esperam confirmação (plano, escala, acessos).
-- [ ] 5.5 Termos graves por regra fixa e sinais para o responsável.
+- [x] 5.5 Termos graves por regra fixa e sinais para o responsável.
 - [ ] 5.6 Foto da receita.
 - [ ] 5.7 Voz para texto.
 - [ ] 5.8 Conjunto de frases de teste com o resultado esperado, incluindo as recusas do nível 4. **Pronto:** nenhuma ação de nível 3 grava sem confirmação.

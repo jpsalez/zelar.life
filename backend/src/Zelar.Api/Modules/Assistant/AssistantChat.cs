@@ -1,7 +1,9 @@
 namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>Uma mensagem da pessoa, do começo ao fim.</summary>
-public class AssistantChat(TurnStore store, ToolLoop loop, AgentWrites writes, TimeProvider clock)
+public class AssistantChat(
+    TurnStore store, ToolLoop loop, AgentWrites writes, AssistantEmergency emergency, TimeProvider clock,
+    ILogger<AssistantChat> logger)
 {
     private const string SavedButUnfinished = "Gravei, mas não consegui terminar a resposta.";
 
@@ -11,11 +13,31 @@ public class AssistantChat(TurnStore store, ToolLoop loop, AgentWrites writes, T
     public async Task<Message> SendAsync(
         Guid patientId, Guid userId, MessageDraft draft, CancellationToken cancellationToken)
     {
+        // Antes do consentimento, do limite e do modelo: nada disso impede a emergência.
+        var alert = await emergency.RaiseAsync(patientId, userId, draft);
+        try
+        {
+            return await RunTurnAsync(patientId, userId, draft, alert, cancellationToken);
+        }
+        catch (Exception exception) when (alert is not null)
+        {
+            logger.LogWarning(
+                "Mensagem {MessageId}: emergência aberta, assistente sem resposta ({Error})", draft.Id,
+                exception.GetType().Name);
+            return emergency.Alone(alert);
+        }
+    }
+
+    private async Task<Message> RunTurnAsync(
+        Guid patientId, Guid userId, MessageDraft draft, EmergencyAlert? alert, CancellationToken cancellationToken)
+    {
         var (turn, reply) = await store.OpenAsync(patientId, userId, draft, cancellationToken);
         if (turn is null)
         {
             return reply!;
         }
+
+        turn.Alert = alert;
 
         // Aberto o turno, ele vai até o fim mesmo que o aparelho desista: o reenvio encontra a resposta.
         try
