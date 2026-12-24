@@ -16,6 +16,9 @@ namespace Zelar.Api.Data;
 
 public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContext(options)
 {
+    /// <summary>O caminho que a auditoria desta requisição registra: as telas ou o assistente.</summary>
+    public AuditVia Via { get; set; }
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

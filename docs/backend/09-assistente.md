@@ -17,8 +17,8 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | `Conversation` | `Id`, `PatientId`, `UserId`, `CreatedAt`, `Segment`, `SegmentKey` | único (`PatientId`, `UserId`) |
 | `AssistantMessage` | `Id` guid (o da pessoa vem do cliente), `ConversationId`, `Segment` int, `Seq` long, `From` person\|assistant\|tool\|system, `Content` json? (blocos da API, como vieram; coluna `json`), `Reply` json? (o que o front vê; nulo nas internas), `Resolved` string?, `ReplyToId` guid?, `Model` string?, `InputTokens`, `OutputTokens`, `CacheReadTokens`, `CacheWriteTokens`, `CreatedAt` | único (`ConversationId`, `Seq`); índice (`ConversationId`, `CreatedAt`); único `ReplyToId` |
 | `AssistantTurn` | `MessageId` (PK, a da pessoa), `ConversationId`, `Status` processing\|done\|failed, `StartedAt`, `Attempts` | único parcial (`ConversationId`) onde `Status = processing` |
-| `PendingAction` | `Id`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Command` json (validado), `Title`, `Before`, `After`, `TargetId`?, `TargetVersion`?, `Status` pending\|confirmed\|cancelled\|expired, `ExpiresAt`, `ResolvedAt` | único `MessageId`; `xmin` como versão |
-| `AgentAction` | `Id` (derivado de `MessageId`, ferramenta e posição), `Seq`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `After` json?, `CreatedAt`, `UndoUntil`, `UndoneAt`?, `UndoneBy`? | índices (`PatientId`, `Seq`), `EntityId`, `MessageId` |
+| `PendingAction` | `Id`, `PatientId`, `UserId`, `MessageId` (a da pessoa), `Tool`, `Command` json (os dados exatos, validados, com a versão do alvo), `ExpiresAt` | único `MessageId`. O antes e o depois ficam no `Reply` da mensagem e o estado no `resolved`; a linha sai ao confirmar, cancelar ou vencer |
+| `AgentAction` | `Id` (derivado de `MessageId`, ferramenta e posição), `Seq`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `Before` json?, `After` json?, `CreatedAt`, `UndoUntil`? (nulo no nível 3), `UndoneAt`?, `UndoneBy`? | índices (`PatientId`, `Seq`), `EntityId`, `MessageId` |
 | `PatientMemory` | `PatientId` (PK), `Text` (até 2000), `UpdatedBy`, `UpdatedAt` | `xmin` |
 | `Account` (em `Records`) | `Id`, `PatientId`, `AuthorUserId`, `What` (até 2000), `OccurredAt`, `Involved`? (até 200), `CreatedAt`, `UpdatedAt`, `DeletedAt`?, `Previous`? (o texto antes da última correção, para desfazê-la) | índice (`PatientId`, `OccurredAt`); `xmin` |
 
@@ -36,7 +36,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 |---|---|---|---|---|
 | GET `/assistant/messages?before=&limit=` | usar assistente; só a própria | | `{ messages: Message[], nextCursor }` (50) | `not_found` |
 | POST `/assistant/messages` | idem | `{ id, text, choiceOf? }` (texto até 4000) | `Message` do assistente | `validation`, `consent_required`, `ai_consent_required`, `assistant_busy`, `id_in_use`, `ai_unavailable`, `rate_limited` |
-| POST `/assistant/messages/{id}/confirm` | dono da conversa **e** permissão da ação | | `Message` | `forbidden`, `conflict`, `action_expired`, `consent_required` |
+| POST `/assistant/messages/{id}/confirm` | dono da conversa **e** permissão da ação | | `Message` | `forbidden`, `conflict`, `action_expired`, `consent_required`, `ai_consent_required` e os erros da regra do módulo |
 | POST `/assistant/messages/{id}/cancel` | dono | | `Message` | `conflict` |
 | POST `/assistant/messages/{id}/undo` | dono | | `Message` | `undo_expired`, `conflict` |
 | GET `/assistant/actions?before=` | responsável | | `AgentAction[]`, 50 por vez, da mais nova; `before` = o `seq` da última (sem texto de conversa nem de relato) | `forbidden` |
@@ -59,13 +59,15 @@ type Message = {
   saved?: Saved[]                          // nível 2
   action?: AgentAction                     // { agent, summary, details, source? }
   emergency?: { id: string }               // o front abre a tela de emergência
+  invitationCode?: string                  // só na resposta do confirm de um convite; não é guardado
+  tool?: string                            // a ferramenta da proposta (confirm e rewrite)
   resolved?: string                        // confirmed | cancelled | undone | opção escolhida | sent
 } & (
   | { kind?: undefined }
   | { kind: 'confirm'; change: { title: string; before: string; after: string } }
   | { kind: 'choice'; question: string; options: string[] }
   | { kind: 'no-permission'; suggestion: string }
-  | { kind: 'rewrite'; original: string; rewritten: string }
+  | { kind: 'rewrite'; original: string; rewritten: string; change?: { title: string; before: string; after: string } }  // change: só na resposta a uma dúvida
 )
 ```
 
@@ -107,7 +109,7 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | Ferramenta | Parâmetros | Permissão para confirmar |
 |---|---|---|
 | `propose_plan_change` | `operation` (create\|update\|suspend\|reactivate), `planItemId`, `kind` (medication\|routine), `fields`, `reason`, `effectiveFrom` | R |
-| `propose_schedule_change` | `operation` (assign\|cancel\|volunteer\|confirm\|decline\|approve\|reject), `shiftId`, `memberId`, `start`, `end`, `repeat`, `scope` | R (assign, cancel, approve, reject); C (volunteer, confirm, decline) |
+| `propose_schedule_change` | `operation` (assign\|cancel\|volunteer\|confirm\|decline\|approve\|reject), `shiftId`, `memberId`, `start`, `end`, `repeat`, `until`, `scope` | R (assign, cancel, approve, reject); C (volunteer, confirm, decline) |
 | `propose_access_change` | `operation` (invite\|resend\|cancel\|roles\|remove), `memberOrInviteId`, `name`, `relation`, `contact`, `roles[]` | R |
 | `propose_message` | `kind` (question\|answer), `questionId`, `original`, `rewritten` | question: qualquer um; answer: R |
 | `propose_memory_change` | `newText` | R |
@@ -285,6 +287,19 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
+- 5.4, como ficou:
+  - A proposta é ensaiada pela regra do módulo dono numa transação que nunca é confirmada: o que as telas recusariam volta ao modelo como erro, e nada fica gravado. A confirmação refaz o cartão e, se ele sair diferente do que a pessoa viu (ou o alvo sumiu), responde `conflict`.
+  - Um cartão por resposta vale também entre níveis: depois de uma gravação do nível 2 no turno, a proposta (ou o `no-permission`) fica para a próxima mensagem. Não há desfazer no nível 3.
+  - O cartão mostra o que a confirmação grava ou desfaz junto: tipo da rotina, dia de que se conta o "a cada N dias" (repetir o mesmo N não o muda), mudança agendada que cai, avisos de jornada e pedidos recusados ao aprovar, turnos, pedidos, turno em andamento e convites que caem ao tirar um papel ou remover. Recusados, por só a tela explicar: trocar o tipo de uma rotina de sinais vitais e uma repetição semanal que não inclui o primeiro dia.
+  - O "Contexto do app" leva em `propostas` o desfecho (confirmada, cancelada, vencida, pendente) das até 6 últimas dos últimos 2 dias, pelo id da mensagem da pessoa, que o resultado da ferramenta também dá. A resposta guarda a ferramenta em `tool`.
+  - Sem permissão, a resposta é `no-permission`. Não membro segue recebendo 404.
+  - `AgentAction` do nível 3 guarda o antes e o depois do cartão, este precedido do título (sem o contato, num convite); o de `propose_message` fica sem os dois, por ser texto de conversa.
+  - `propose_schedule_change`: `repeat` é texto (`daily`, `weekdays:1,3,5`, `every:N`, `rotation:12x36`), com `until`; `shiftId` também leva o id do pedido em `approve` e `reject`. `get_schedule` passou a trazer os pedidos pendentes e, para o responsável, os convites; `get_pending_items`, o `questionId`.
+  - Mudar, suspender ou reativar sem data um item que ainda não começou vale a partir do início previsto, que não muda. Mudar um item suspenso diz no cartão que ele continua suspenso.
+  - `propose_plan_change` não cria rotina de sinais vitais nem grava item que bate com alergia (isso se faz na tela, onde há o aviso para aceitar).
+  - A exportação leva as propostas abertas de quem exporta.
+  - `propose_supply_removal` (8.1) e `propose_report` (6.1) não existem ainda.
+  - A `suggestion` pode passar do limite de 2000 do endpoint de dúvidas (a mensagem vai até 4000): tratar no front (7.1).
 - 5.3, como ficou:
   - `record_care`: remédio exige `taskId` (avulso não guardaria o nome nem seria conferido); o item precisa estar ativo na hora da dose; `statedDose` bate com a quantidade (`1 comprimido`) ou com o total dela na força (2 de 50 mg = `100 mg`), e na dúvida volta como erro. A dose não dada inteira vai como `partial`, com o quanto no motivo. O `data` tem só os campos, todos texto; a dose é o `statedDose`.
   - Desfazer vale para a resposta inteira, tudo ou nada. Registro corrigido por outra pessoa: `conflict`. Relato: desfazer a criação apaga; a correção volta um passo; o apagamento restaura. Em todos, até 24 h da criação do relato.
@@ -295,7 +310,7 @@ Testes: limites, formato, áudio ausente do disco e do log.
   - Passadas 24 h da criação do relato, um trabalho em `Jobs/` apaga o `Previous` e, nos apagados, o texto e os envolvidos.
   - O desfazer confere o `UndoUntil` (24 h da ação) além da regra do módulo: o responsável, depois disso, corrige pelas telas. Desfazer o apagamento de um relato cuja criação já foi desfeita dá `conflict`.
   - Recusa do modelo depois de uma gravação é tratada como falha depois de gravar. O que provocou a recusa continua no histórico do segmento, e as mensagens seguintes daquele dia podem ser recusadas de novo (o segmento troca no dia seguinte).
-  - `AgentAction` não tem `Before` ainda (nada do nível 2 o usa; a 5.4 acrescenta), e `Account` não tem `InvolvedUserId`: citado que é responsável já vê tudo.
+  - O nível 2 não preenche o `Before`, e `Account` não tem `InvolvedUserId`: citado que é responsável já vê tudo.
 - `Ai:Model` precisa ser posterior ao 5.5: o `claude-opus-5-6` aceita 256 ferramentas `strict` por pedido, e o 5.5 e anteriores só 20; com mais que isso todo turno viraria `ai_unavailable`.
 - Há um limite interno, não publicado, de complexidade de esquema que só a chave real testa. O candidato a estourar é o `data` do `record_care`: se estourar, só ele fica sem `strict`, porque o servidor já valida.
 - Os tetos das consultas são por contagem, não por caracteres: 150 registros dão uns 45 KB com textos curtos, mais com longos.

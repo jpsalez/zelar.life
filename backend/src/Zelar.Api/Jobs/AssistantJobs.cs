@@ -11,6 +11,9 @@ public static class AssistantJobs
     public static async Task PurgeAsync(
         ZelarDbContext database, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // A proposta vencida não grava mais e leva dado de saúde.
+        await database.PendingActions.Where(action => action.ExpiresAt <= now)
+            .ExecuteDeleteAsync(cancellationToken);
         var cutoff = now.AddYears(-1);
         await database.AssistantMessages.Where(message => message.CreatedAt < cutoff)
             .ExecuteDeleteAsync(cancellationToken);

@@ -14,6 +14,8 @@ public partial class ZelarDbContext
     public DbSet<PatientMemory> PatientMemories => Set<PatientMemory>();
     public DbSet<AgentAction> AgentActions => Set<AgentAction>();
 
+    public DbSet<PendingAction> PendingActions => Set<PendingAction>();
+
     private static void ConfigureAssistant(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Conversation>(conversation =>
@@ -38,12 +40,21 @@ public partial class ZelarDbContext
         {
             action.Property(entity => entity.Id).ValueGeneratedNever();
             action.Property(entity => entity.Seq).UseIdentityAlwaysColumn();
+            action.Property(entity => entity.Before).HasColumnType("jsonb");
             action.Property(entity => entity.After).HasColumnType("jsonb");
             action.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             action.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
             action.HasIndex(entity => new { entity.PatientId, entity.Seq });
             action.HasIndex(entity => entity.EntityId);
             action.HasIndex(entity => entity.MessageId);
+        });
+        modelBuilder.Entity<PendingAction>(pending =>
+        {
+            // json, para o comando voltar como foi escrito: o discriminador precisa vir primeiro.
+            pending.Property(entity => entity.Command).HasColumnType("json");
+            pending.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            pending.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+            pending.HasIndex(entity => entity.MessageId).IsUnique();
         });
         modelBuilder.Entity<PatientMemory>(memory =>
         {

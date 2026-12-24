@@ -8,6 +8,9 @@ public class Turn
     public required Guid PatientId { get; init; }
     public required Guid UserId { get; init; }
     public required Guid MessageId { get; init; }
+
+    /// <summary>O que a pessoa escreveu.</summary>
+    public required string PersonText { get; init; }
     public required Guid ConversationId { get; init; }
     public required int Attempt { get; init; }
     public required int Segment { get; init; }
@@ -29,6 +32,9 @@ public class Turn
 
     /// <summary>Quantas ferramentas já foram chamadas.</summary>
     public int ToolCalls { get; set; }
+
+    /// <summary>A mudança de nível 3 que a resposta mostra.</summary>
+    public PendingAction? Proposal { get; set; }
 
     public IEnumerable<AssistantMessage> Messages => History.Concat(Added);
 
@@ -55,6 +61,7 @@ public class Turn
         PatientId = PatientId,
         UserId = UserId,
         MessageId = MessageId,
+        PersonText = PersonText,
         ConversationId = ConversationId,
         Attempt = Attempt,
         Segment = Segment + 1,

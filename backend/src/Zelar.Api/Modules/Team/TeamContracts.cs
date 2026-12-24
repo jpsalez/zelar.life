@@ -15,17 +15,17 @@ public record RolesRequest(
 public record RemovalResponse(VacatedShift[] VacatedShifts);
 
 public record InvitationRequest(
-    [Required(ErrorMessage = "Informe o nome.")]
-    [StringLength(120, ErrorMessage = "Use até 120 caracteres.")]
+    [property: Required(ErrorMessage = "Informe o nome.")]
+    [property: StringLength(120, ErrorMessage = "Use até 120 caracteres.")]
     string Name,
-    [Required(ErrorMessage = "Informe a relação.")]
-    [StringLength(30, ErrorMessage = "Use até 30 caracteres.")]
+    [property: Required(ErrorMessage = "Informe a relação.")]
+    [property: StringLength(30, ErrorMessage = "Use até 30 caracteres.")]
     string Relation,
-    [Required(ErrorMessage = "Informe o celular ou o e-mail.")]
-    [StringLength(254, ErrorMessage = "Informe um celular ou e-mail válido.")]
+    [property: Required(ErrorMessage = "Informe o celular ou o e-mail.")]
+    [property: StringLength(254, ErrorMessage = "Informe um celular ou e-mail válido.")]
     string Contact,
-    [MinLength(1, ErrorMessage = "Escolha ao menos uma opção.")]
-    [MaxLength(3, ErrorMessage = "Escolha até três opções.")]
+    [property: MinLength(1, ErrorMessage = "Escolha ao menos uma opção.")]
+    [property: MaxLength(3, ErrorMessage = "Escolha até três opções.")]
     Role[] Roles) : IValidatableObject
 {
     public string NormalizedContact => Contact.Contains('@')

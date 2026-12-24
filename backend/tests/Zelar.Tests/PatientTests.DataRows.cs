@@ -55,6 +55,15 @@ public sealed partial class PatientTests
             CreatedAt = _clock.Now,
             UndoUntil = _clock.Now,
         });
+        database.Add(new PendingAction
+        {
+            PatientId = patientId,
+            UserId = userId,
+            MessageId = Guid.CreateVersion7(),
+            Tool = "propose_memory_change",
+            Command = "{}",
+            ExpiresAt = _clock.Now.AddDays(30),
+        });
     }
 
     private async Task AddHandoffRowsAsync(ZelarDbContext database, Shift shift)
@@ -122,6 +131,7 @@ public sealed partial class PatientTests
                 Cancellation),
             await database.Accounts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.AgentActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.PendingActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
         ]);
         return counts;
     }

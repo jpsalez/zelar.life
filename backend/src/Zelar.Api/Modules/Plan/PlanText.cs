@@ -5,8 +5,23 @@ namespace Zelar.Api.Modules.Plan;
 /// <summary>As frases do Histórico, iguais às de frontend/src/utils/planText.ts.</summary>
 public static class PlanText
 {
-    private static readonly string[] WeekdayNames =
+    public static readonly string[] WeekdayNames =
         ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+
+    /// <summary>Como ROUTINE_TYPE_LABELS de frontend/src/utils/planText.ts.</summary>
+    public static string TypeName(RoutineType type) => type switch
+    {
+        RoutineType.Meal => "Refeição",
+        RoutineType.Bath => "Banho",
+        RoutineType.Hygiene => "Higiene",
+        RoutineType.Vitals => "Sinais vitais",
+        RoutineType.Exercise => "Exercício",
+        RoutineType.Hydration => "Água",
+        RoutineType.Repositioning => "Posição",
+        RoutineType.Diaper => "Fralda",
+        RoutineType.Walk => "Caminhada",
+        _ => "Outro",
+    };
 
     public static string Title(PlanData data) =>
         data is MedicationData medication ? $"{medication.Name} {medication.Strength}".Trim() : data.Name;

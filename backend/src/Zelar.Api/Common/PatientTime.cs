@@ -4,6 +4,11 @@ namespace Zelar.Api.Common;
 
 public static class PatientTime
 {
+    /// <summary>Como "02/01 às 08:00", no fuso do paciente.</summary>
+    public static string DayAndTime(DateTimeOffset instant, string timeZoneId) => TimeZoneInfo
+        .ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId))
+        .ToString("dd/MM 'às' HH:mm", CultureInfo.InvariantCulture);
+
     /// <summary>A data local de um instante, no fuso do paciente.</summary>
     public static DateOnly ToDate(DateTimeOffset instant, string timeZoneId) => DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);

@@ -20,6 +20,8 @@ public static class AssistantEndpoints
         services.AddSingleton<SummaryLimiter>();
         services.AddScoped<AgentWrites>();
         services.AddScoped<UndoSaved>();
+        services.AddScoped<Proposer>();
+        services.AddScoped<ProposalAnswers>();
         services.AddScoped<IAssistantTool, AskChoiceTool>();
         services.AddScoped<IAssistantTool, DayTasksTool>();
         services.AddScoped<IAssistantTool, DeleteAccountTool>();
@@ -31,6 +33,11 @@ public static class AssistantEndpoints
         services.AddScoped<IAssistantTool, PatientSummaryTool>();
         services.AddScoped<IAssistantTool, PendingItemsTool>();
         services.AddScoped<IAssistantTool, PlanTool>();
+        services.AddScoped<IAssistantTool, ProposeAccessChangeTool>();
+        services.AddScoped<IAssistantTool, ProposeMemoryChangeTool>();
+        services.AddScoped<IAssistantTool, ProposeMessageTool>();
+        services.AddScoped<IAssistantTool, ProposePlanChangeTool>();
+        services.AddScoped<IAssistantTool, ProposeScheduleChangeTool>();
         services.AddScoped<IAssistantTool, RecordsTool>();
         services.AddScoped<IAssistantTool, ScheduleTool>();
     }
@@ -40,11 +47,23 @@ public static class AssistantEndpoints
         var assistant = api.MapGroup("/patients/{patientId:guid}/assistant").Requires(Permission.UseAssistant);
         assistant.MapGet("/messages", GetMessagesAsync);
         assistant.MapPost("/messages", SendAsync);
+        assistant.MapPost("/messages/{messageId:guid}/confirm", ConfirmAsync);
+        assistant.MapPost("/messages/{messageId:guid}/cancel", CancelAsync);
         assistant.MapPost("/messages/{messageId:guid}/undo", UndoAsync);
         assistant.MapGet("/actions", GetActionsAsync).Requires(Permission.ManageData);
         var patient = api.MapGroup("/patients/{patientId:guid}");
         patient.MapPost("/handoffs/draft/ai-summary", SummarizeHandoffAsync).Requires(Permission.View);
     }
+
+    private static Task<Message> ConfirmAsync(
+        Guid patientId, Guid messageId, ClaimsPrincipal principal, ProposalAnswers answers,
+        CancellationToken cancellationToken) =>
+        answers.ConfirmAsync(patientId, principal.UserId(), messageId, cancellationToken);
+
+    private static Task<Message> CancelAsync(
+        Guid patientId, Guid messageId, ClaimsPrincipal principal, ProposalAnswers answers,
+        CancellationToken cancellationToken) =>
+        answers.CancelAsync(patientId, principal.UserId(), messageId, cancellationToken);
 
     private static Task<Message> UndoAsync(
         Guid patientId, Guid messageId, ClaimsPrincipal principal, UndoSaved undo,

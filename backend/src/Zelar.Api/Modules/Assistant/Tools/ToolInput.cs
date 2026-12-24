@@ -20,6 +20,15 @@ public static class ToolInput
 
     public static JsonElement Schema(object schema) => JsonSerializer.SerializeToElement(schema);
 
+    /// <summary>Os nomes de um enum, como a API os usa.</summary>
+    /// <param name="optional">Aceita "", o "não informado".</param>
+    public static Dictionary<string, object> OneOf<T>(bool optional = false)
+        where T : struct, Enum
+    {
+        var names = Enum.GetNames<T>().Select(JsonNamingPolicy.CamelCase.ConvertName);
+        return new() { ["type"] = "string", ["enum"] = (optional ? names.Prepend("") : names).ToArray() };
+    }
+
     public static JsonElement Described(string description) => Schema(new { type = "string", description });
 
     public static string Text(this ToolCall call, string name) =>

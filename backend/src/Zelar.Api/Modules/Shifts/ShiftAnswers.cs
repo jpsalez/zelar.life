@@ -13,7 +13,7 @@ public static class ShiftAnswers
         ZelarDbContext database, Guid userId, Guid patientId, Guid shiftId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var shift = await LockOwnAsync(database, userId, patientId, shiftId, cancellationToken);
         if (shift.CanceledAt is null && shift.ConfirmedAt is not null)
         {
@@ -37,7 +37,7 @@ public static class ShiftAnswers
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         RecordRules.CheckLength(note);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var shift = await LockOwnAsync(database, userId, patientId, shiftId, cancellationToken);
         if (shift.CancelReason == CancelReason.Declined)
         {
@@ -62,7 +62,7 @@ public static class ShiftAnswers
         ZelarDbContext database, Guid userId, Guid patientId, Guid seriesId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var (_, shifts) = await LockOwnSeriesAsync(database, userId, patientId, seriesId, now, cancellationToken);
         shifts.ForEach(shift => Confirm(database, shift, userId, now));
         await Notifier.ShiftsSettledAsync(database, shifts, now, cancellationToken);
@@ -76,7 +76,7 @@ public static class ShiftAnswers
         CancellationToken cancellationToken)
     {
         RecordRules.CheckLength(note);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var (series, shifts) = await LockOwnSeriesAsync(
             database, userId, patientId, seriesId, now, cancellationToken);
         series.CutBefore(shifts[0].LocalDate);

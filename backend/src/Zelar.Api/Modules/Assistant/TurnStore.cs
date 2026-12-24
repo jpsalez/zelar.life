@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Common;
@@ -79,6 +78,11 @@ public class TurnStore(
             database.Add(message);
         }
 
+        if (turn.Proposal is not null)
+        {
+            database.Add(turn.Proposal);
+        }
+
         if (draft.ChoiceOf is { } choiceId)
         {
             await ResolveChoiceAsync(choiceId, draft.Text, cancellationToken);
@@ -154,7 +158,7 @@ public class TurnStore(
     {
         var message = await database.AssistantMessages.SingleAsync(
             entity => entity.Id == choiceId, cancellationToken);
-        var reply = JsonSerializer.Deserialize<ReplyBody>(message.Reply!, ApiJson.Options)!;
+        var reply = ReplyBody.Parse(message.Reply!);
         message.Reply = (reply with { Resolved = reply.Resolved ?? answer }).ToJson();
     }
 
@@ -221,12 +225,16 @@ public class TurnStore(
             PatientId = patient.Id,
             UserId = userId,
             MessageId = draft.Id,
+            PersonText = draft.Text,
             ConversationId = conversation.Id,
             Attempt = attempt,
             Segment = segment,
             SegmentKey = key,
             History = history,
-            Context = ModelRequest.Context(now, patient.TimeZone, patient.Nickname, name, roles, onShift),
+            Context = ModelRequest.Context(
+                now, patient.TimeZone, patient.Nickname, name, roles, onShift,
+                await AssistantQueries.ProposalsAsync(
+                    database, conversation.Id, now, cancellationToken)),
         };
         var startsSegment = segment != conversation.Segment;
         turn.Begin(draft, startsSegment ? await RecentAsync(conversation.Id, cancellationToken) : []);

@@ -34,7 +34,13 @@ public record ActionLine(
 public static class ReplyKind
 {
     public const string Choice = "choice";
+    public const string Confirm = "confirm";
+    public const string NoPermission = "no-permission";
+    public const string Rewrite = "rewrite";
 }
+
+/// <summary>O que a pessoa vê antes de confirmar, e o que é gravado.</summary>
+public record CardChange(string Title, string Before, string After);
 
 /// <summary>A parte da mensagem montada pelo servidor, guardada como o front a lê.</summary>
 public record ReplyBody
@@ -57,11 +63,30 @@ public record ReplyBody
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? Options { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardChange? Change { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Original { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Rewritten { get; init; }
+
+    /// <summary>O texto de quem não pode mudar, para mandar ao responsável.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Suggestion { get; init; }
+
     /// <summary>O que a pessoa fez no cartão.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Resolved { get; init; }
 
+    /// <summary>A ferramenta de uma proposta, para o modelo saber depois o que a pessoa fez com ela.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tool { get; init; }
+
     public string ToJson() => JsonSerializer.Serialize(this, ApiJson.Options);
+
+    public static ReplyBody Parse(string json) => JsonSerializer.Deserialize<ReplyBody>(json, ApiJson.Options)!;
 }
 
 public record Message : ReplyBody
@@ -69,6 +94,10 @@ public record Message : ReplyBody
     public Guid Id { get; init; }
     public MessageFrom From { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Só na resposta da confirmação de um convite: o código nunca é guardado.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InvitationCode { get; init; }
 
     public static Message Of(AssistantMessage message) =>
         JsonSerializer.Deserialize<Message>(message.Reply!, ApiJson.Options)! with
@@ -84,13 +113,20 @@ public record MessagePage(Message[] Messages, string? NextCursor);
 /// <summary>O que o responsável vê do que o assistente fez, sem texto de conversa.</summary>
 public record AgentActionResponse(
     Guid Id, long Seq, Guid UserId, string UserName, string Tool, int Level, string EntityType, Guid EntityId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? Before,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? After,
-    DateTimeOffset CreatedAt, DateTimeOffset UndoUntil,
+    DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? UndoUntil,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? UndoneAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? UndoneBy)
 {
     public static AgentActionResponse From(AgentAction action, string userName) => new(
         action.Id, action.Seq, action.UserId, userName, action.Tool, action.Level, action.EntityType,
-        action.EntityId, action.After is null ? null : JsonNode.Parse(action.After), action.CreatedAt,
-        action.UndoUntil, action.UndoneAt, action.UndoneBy);
+        action.EntityId, Parse(action.Before), Parse(action.After), action.CreatedAt, action.UndoUntil,
+        action.UndoneAt, action.UndoneBy);
+
+    private static JsonNode? Parse(string? json) => json is null ? null : JsonNode.Parse(json);
 }
+
+/// <summary>Uma proposta de quem exporta que ainda espera confirmação.</summary>
+public record ExportedProposal(string Tool, JsonNode Command, DateTimeOffset ExpiresAt);

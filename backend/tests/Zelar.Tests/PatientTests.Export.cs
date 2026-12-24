@@ -49,7 +49,8 @@ public sealed partial class PatientTests
         Assert.Equal(
             [
                 "accounts", "assistantActions", "audit", "careSignals", "consents", "conversation", "emergencies", "exportedAt", "handoffs",
-                "invitations", "members", "memory", "notices", "photos", "plan", "planChangesSeen", "profile", "questions", "records",
+                "invitations", "members", "memory", "notices", "photos", "plan", "planChangesSeen", "profile",
+                "proposals", "questions", "records",
                 "shiftRequests",
                 "shifts", "shiftSeries",
             ],

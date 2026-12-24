@@ -94,9 +94,30 @@ public class AgentAction
     public required int Level { get; init; }
     public required string EntityType { get; init; }
     public required Guid EntityId { get; init; }
+    public string? Before { get; init; }
     public string? After { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
-    public required DateTimeOffset UndoUntil { get; init; }
+
+    /// <summary>Nulo no nível 3, que não se desfaz.</summary>
+    public DateTimeOffset? UndoUntil { get; init; }
     public DateTimeOffset? UndoneAt { get; set; }
     public Guid? UndoneBy { get; set; }
+}
+
+/// <summary>
+/// Uma mudança de nível 3 esperando a confirmação de quem a pediu. Sai ao confirmar, cancelar ou vencer.
+/// </summary>
+public class PendingAction
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required Guid PatientId { get; init; }
+    public required Guid UserId { get; init; }
+
+    /// <summary>A mensagem da pessoa.</summary>
+    public required Guid MessageId { get; init; }
+    public required string Tool { get; init; }
+
+    /// <summary>Os dados exatos que a confirmação grava.</summary>
+    public required string Command { get; init; }
+    public required DateTimeOffset ExpiresAt { get; init; }
 }

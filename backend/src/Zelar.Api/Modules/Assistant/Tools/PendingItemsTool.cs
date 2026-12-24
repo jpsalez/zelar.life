@@ -20,7 +20,14 @@ public class PendingItemsTool(ZelarDbContext database, TimeProvider clock) : Que
         return new
         {
             items = items.Take(MaxItems)
-                .Select(item => new { item.Title, item.Detail, item.HappenedAt, item.Count }),
+                .Select(item => new
+                {
+                    item.Title,
+                    item.Detail,
+                    item.HappenedAt,
+                    item.Count,
+                    questionId = item.Kind == InboxKind.Question ? item.SubjectId : null,
+                }),
             omitted = Math.Max(0, items.Length - MaxItems),
         };
     }

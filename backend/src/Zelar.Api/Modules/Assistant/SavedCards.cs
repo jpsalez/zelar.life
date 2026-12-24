@@ -67,8 +67,7 @@ public static class SavedCards
     private static string Join(IEnumerable<string?> parts) =>
         string.Join(" · ", parts.Where(part => !string.IsNullOrEmpty(part)));
 
-    private static string Local(DateTimeOffset at, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(at, zone).ToString("dd/MM 'às' HH:mm", CultureInfo.InvariantCulture);
+    private static string Local(DateTimeOffset at, TimeZoneInfo zone) => PatientTime.DayAndTime(at, zone.Id);
 
     private static string? Describe(CareRecord record, RecordData data) => data switch
     {

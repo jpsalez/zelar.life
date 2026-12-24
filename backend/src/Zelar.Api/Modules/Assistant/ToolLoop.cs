@@ -125,12 +125,10 @@ public class ToolLoop(
             }
 
             var outcome = closing is null
-                ? await tools.ExecuteAsync(
-                    use.Name,
-                    new(turn.PatientId, turn.UserId, turn.MessageId, turn.ToolCalls++, use.Input),
-                    cancellationToken)
+                ? await ExecuteAsync(turn, use, cancellationToken)
                 : AssistantTools.Error("Uma pergunta ou proposta por vez.");
             closing ??= outcome.Closing;
+            turn.Proposal ??= outcome.Proposal;
             if (outcome.Saved is { } saved)
             {
                 turn.Saved.Add(saved);
@@ -152,5 +150,19 @@ public class ToolLoop(
 
         turn.Add(MessageFrom.Tool, JsonSerializer.Serialize(results));
         return closing;
+    }
+
+    private async Task<ToolOutcome> ExecuteAsync(
+        Turn turn, BetaToolUseBlock use, CancellationToken cancellationToken)
+    {
+        var outcome = await tools.ExecuteAsync(
+            use.Name,
+            new(turn.PatientId, turn.UserId, turn.MessageId, turn.ToolCalls++, use.Input, turn.PersonText),
+            cancellationToken);
+        // Um cartão por resposta: o do que foi gravado já tem o "Desfazer".
+        var card = outcome.Proposal is not null || outcome.Closing?.Kind == ReplyKind.NoPermission;
+        return card && turn.Saved.Count > 0
+            ? AssistantTools.Error("Já há um cartão nesta resposta. Peça para propor na próxima mensagem.")
+            : outcome;
     }
 }

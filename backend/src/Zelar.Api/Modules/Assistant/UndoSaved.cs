@@ -21,9 +21,9 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var (_, roles, _) = await PatientAccess.LockToRecordAsync(
             database, userId, patientId, null, cancellationToken);
-        var reply = await ReplyAsync(patientId, userId, messageId, cancellationToken);
+        var reply = await AssistantQueries.ReplyAsync(database, patientId, userId, messageId, cancellationToken);
         var actions = await database.AgentActions
-            .Where(action => action.MessageId == reply.ReplyToId && action.UserId == userId)
+            .Where(action => action.MessageId == reply.ReplyToId && action.UserId == userId && action.Level == 2)
             .OrderByDescending(action => action.Seq)
             .ToListAsync(cancellationToken);
         if (actions.Count == 0)
@@ -44,22 +44,12 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
             await database.SaveChangesAsync(cancellationToken);
         }
 
-        var body = JsonSerializer.Deserialize<ReplyBody>(reply.Reply!, ApiJson.Options)!;
+        var body = ReplyBody.Parse(reply.Reply!);
         reply.Reply = (body with { Resolved = Undone }).ToJson();
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Message.Of(reply);
     }
-
-    private async Task<AssistantMessage> ReplyAsync(
-        Guid patientId, Guid userId, Guid messageId, CancellationToken cancellationToken) =>
-        await (
-            from message in database.AssistantMessages
-            join conversation in database.Conversations on message.ConversationId equals conversation.Id
-            where message.Id == messageId && message.Reply != null
-                && conversation.PatientId == patientId && conversation.UserId == userId
-            select message).SingleOrDefaultAsync(cancellationToken)
-        ?? throw ApiError.NotFound();
 
     private Task RevertAsync(
         AgentAction action, Guid userId, Role[] roles, DateTimeOffset now, CancellationToken cancellationToken) =>

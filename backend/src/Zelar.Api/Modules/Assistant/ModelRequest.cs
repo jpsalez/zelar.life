@@ -9,6 +9,9 @@ using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Assistant;
 
+/// <param name="Proposta">O mesmo id que o resultado da ferramenta deu.</param>
+public record ProposalOutcome(Guid Proposta, string? Ferramenta, string Desfecho);
+
 /// <summary>O que vai ao modelo. Nada variável vem antes do histórico, para o cache valer.</summary>
 public static class ModelRequest
 {
@@ -91,7 +94,8 @@ public static class ModelRequest
 
     /// <summary>Apelido e nome são escritos por pessoas, então vão como valores de JSON.</summary>
     public static string Context(
-        DateTimeOffset now, string timeZone, string nickname, string userName, Role[] roles, bool onShift)
+        DateTimeOffset now, string timeZone, string nickname, string userName, Role[] roles, bool onShift,
+        ProposalOutcome[] proposals)
     {
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
         var context = new
@@ -103,6 +107,7 @@ public static class ModelRequest
             quemFala = ShiftCaregiver.FirstName(userName),
             papeis = roles,
             emTurno = onShift,
+            propostas = proposals.Length > 0 ? proposals : null,
         };
         return JsonSerializer.Serialize($"Contexto do app: {JsonSerializer.Serialize(context, Readable)}");
     }

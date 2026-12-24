@@ -27,15 +27,15 @@ public class AuditEntry
 
 public static class Audit
 {
-    /// <summary>Registra o que a pessoa fez, pelas telas se não for dito outro caminho; quem chama grava.</summary>
+    /// <summary>Registra o que a pessoa fez, pelo caminho do contexto se não for dito outro; quem chama grava.</summary>
     public static void AddAudit(
         this ZelarDbContext database, Guid patientId, Guid userId, string action, string entityType, Guid entityId,
-        DateTimeOffset at, object? before = null, object? after = null, AuditVia via = AuditVia.Form) =>
+        DateTimeOffset at, object? before = null, object? after = null, AuditVia? via = null) =>
         database.Add(new AuditEntry
         {
             PatientId = patientId,
             ActorUserId = userId,
-            Via = via,
+            Via = via ?? database.Via,
             Action = action,
             EntityType = entityType,
             EntityId = entityId,

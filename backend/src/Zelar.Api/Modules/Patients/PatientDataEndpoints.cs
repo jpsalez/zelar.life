@@ -116,6 +116,7 @@ public static class PatientDataEndpoints
         var notices = await InboxQueries.ExportAsync(database, patientId, cancellationToken);
         var emergencies = await EmergencyQueries.ExportAsync(database, patientId, cancellationToken);
         var conversation = await AssistantQueries.ExportAsync(database, patientId, userId, cancellationToken);
+        var proposals = await AssistantQueries.ExportProposalsAsync(database, patientId, userId, cancellationToken);
         var memory = await MemoryRules.ReadAsync(database, patientId, cancellationToken);
         var accounts = await AccountRules.ListAsync(database, patientId, null, null, null, cancellationToken);
         var actions = await AssistantQueries.ActionsAsync(database, patientId, null, null, cancellationToken);
@@ -128,7 +129,7 @@ public static class PatientDataEndpoints
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
             plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, questions,
-            careSignals, notices, emergencies, conversation, memory.Text, accounts, actions, audit);
+            careSignals, notices, emergencies, conversation, proposals, memory.Text, accounts, actions, audit);
         // Dado de saúde não fica em cache.
         response.Headers.CacheControl = "private, no-store";
         return Results.File(

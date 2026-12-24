@@ -242,3 +242,7 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - O som segue `ringing`, que volta a `true` quando alguém dispara de novo com a emergência aberta.
 - Enviar `at` só em resposta ou encerramento feitos sem internet: online vale a hora do servidor, e um `at` de relógio atrasado não pararia o toque.
 - Enviar sempre `X-Device-Time` no disparo.
+
+## Ajustes do front vindos da 5.4 (para a 7.1)
+
+- O cartão `rewrite` de uma resposta a dúvida traz também `change` (a dúvida e o texto reescrito): a tela precisa exibi-lo.

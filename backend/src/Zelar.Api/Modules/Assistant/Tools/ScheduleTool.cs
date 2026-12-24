@@ -12,7 +12,8 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
     public override string Name => "get_schedule";
 
     public override string Description =>
-        "Escala de um período de até 31 dias: turnos, horários vagos e os membros da equipe.";
+        "Escala de um período de até 31 dias: turnos, horários vagos, pedidos esperando resposta, os membros da "
+        + "equipe e os convites pendentes.";
 
     public override IReadOnlyDictionary<string, JsonElement> Parameters { get; } =
         new Dictionary<string, JsonElement> { ["from"] = ToolInput.Date, ["to"] = ToolInput.Date };
@@ -24,12 +25,12 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
         var (from, end) = query.Call.Period();
         var roles = await PatientAccess.RolesAsync(Database, query.Call.UserId, query.Patient.Id, cancellationToken);
         return PatientAccess.Allows(roles, Permission.ViewFullSchedule)
-            ? await FullAsync(query, from, end, cancellationToken)
+            ? await FullAsync(query, roles, from, end, cancellationToken)
             : await OwnAsync(query, roles.Contains(Role.Caregiver), from, end, cancellationToken);
     }
 
     private async Task<object> FullAsync(
-        Query query, DateOnly from, DateOnly end, CancellationToken cancellationToken)
+        Query query, Role[] roles, DateOnly from, DateOnly end, CancellationToken cancellationToken)
     {
         var schedule = await ScheduleQueries.ScheduleAsync(
             Database, query.Patient.Id, from, end, query.Now, cancellationToken);
@@ -40,8 +41,15 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
             orderby membership.JoinedAt, membership.Id
             select new { user.Id, user.Name, membership.Roles })
             .ToListAsync(cancellationToken);
+        var requests = await ScheduleQueries.PendingRequestsAsync(
+            Database, query.Call.UserId, query.Now, cancellationToken);
         return new
         {
+            requests = requests.Where(request => request.PatientId == query.Patient.Id)
+                .Select(request => new { request.Id, request.From, request.Start, request.End }),
+            invitations = PatientAccess.Allows(roles, Permission.Edit)
+                ? await InvitationsAsync(query.Patient.Id, cancellationToken)
+                : null,
             shifts = schedule.Shifts.Select(shift => new
             {
                 shift.Id,
@@ -60,6 +68,14 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
             }),
         };
     }
+
+    /// <summary>Sem o contato.</summary>
+    private Task<object[]> InvitationsAsync(Guid patientId, CancellationToken cancellationToken) =>
+        Database.Invitations.Pending()
+            .Where(invitation => invitation.PatientId == patientId)
+            .OrderBy(invitation => invitation.Id)
+            .Select(invitation => (object)new { invitation.Id, invitation.Name, invitation.Roles })
+            .ToArrayAsync(cancellationToken);
 
     /// <summary>A "Minha agenda", sem nome de ninguém (contrato 5.5).</summary>
     private async Task<object> OwnAsync(

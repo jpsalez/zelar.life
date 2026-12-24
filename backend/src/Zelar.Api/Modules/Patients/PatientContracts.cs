@@ -195,7 +195,8 @@ public record PatientExport(
     ShiftResponse[] Shifts, ExportedShiftSeries[] ShiftSeries, ShiftRequestResponse[] ShiftRequests,
     ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
     CareSignal[] CareSignals, ExportedInboxItem[] Notices, ExportedEmergency[] Emergencies,
-    Message[] Conversation, string Memory, AccountResponse[] Accounts, AgentActionResponse[] AssistantActions,
+    Message[] Conversation, ExportedProposal[] Proposals, string Memory, AccountResponse[] Accounts,
+    AgentActionResponse[] AssistantActions,
     AuditItem[] Audit);
 
 public record ExportedConsent(

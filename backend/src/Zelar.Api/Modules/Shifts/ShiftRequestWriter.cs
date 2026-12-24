@@ -22,7 +22,7 @@ public static class ShiftRequestWriter
             throw RecordRules.Invalid();
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, userId, patientId, Permission.VolunteerForShift, cancellationToken);
         if (await FindRepeatedAsync(database, userId, patientId, input.Id, period, now, cancellationToken)
@@ -46,7 +46,7 @@ public static class ShiftRequestWriter
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         RecordRules.CheckLength(answer.Note);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
         var request = await FindAsync(database, patientId, requestId, cancellationToken);
@@ -77,7 +77,7 @@ public static class ShiftRequestWriter
         ZelarDbContext database, Guid userId, Guid patientId, Guid requestId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.View, cancellationToken);
         var request = await FindAsync(database, patientId, requestId, cancellationToken);
         if (request.UserId != userId)
@@ -107,7 +107,7 @@ public static class ShiftRequestWriter
         ZelarDbContext database, Guid actorId, Guid patientId, Guid requestId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
         var request = await FindAsync(database, patientId, requestId, cancellationToken);

@@ -51,7 +51,7 @@ public class AgentWrites(ZelarDbContext database, TimeProvider clock)
     {
         var actions = await database.AgentActions.AsNoTracking()
             .Where(action => action.MessageId == messageId && action.PatientId == patientId
-                && action.UserId == userId)
+                && action.UserId == userId && action.Level == 2)
             .OrderBy(action => action.Seq)
             .ToListAsync(cancellationToken);
         if (actions.Count == 0)

@@ -6,10 +6,12 @@ using Zelar.Api.Data;
 namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>Versão 0: nada guardado.</summary>
-public record MemoryBody([property: StringLength(2000)] string Text, uint Version);
+public record MemoryBody([property: StringLength(MemoryRules.MaxLength)] string Text, uint Version);
 
 public static class MemoryRules
 {
+    public const int MaxLength = 2000;
+
     public static async Task<MemoryBody> ReadAsync(
         ZelarDbContext database, Guid patientId, CancellationToken cancellationToken) =>
         Body(await FindAsync(database, patientId, cancellationToken));
@@ -21,7 +23,7 @@ public static class MemoryRules
         ZelarDbContext database, Guid userId, Guid patientId, MemoryBody request, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.Edit, cancellationToken);
         var text = request.Text.Trim();
         if (text.Length > 0)

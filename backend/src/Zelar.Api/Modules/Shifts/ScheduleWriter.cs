@@ -16,7 +16,7 @@ public static class ScheduleWriter
         CancellationToken cancellationToken)
     {
         ScheduleRules.Check(input);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
         var shifts = await AddAsync(database, actorId, patient, input, now, cancellationToken);
@@ -33,7 +33,7 @@ public static class ScheduleWriter
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         ScheduleRules.Check(input);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
         var shift = await FindAsync(database, patientId, shiftId, cancellationToken);
@@ -59,7 +59,7 @@ public static class ScheduleWriter
         ZelarDbContext database, Guid actorId, Guid patientId, Guid shiftId, Scope scope, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, actorId, patientId, Permission.Edit, cancellationToken);
         var shift = await FindAsync(database, patientId, shiftId, cancellationToken);
         if (ScheduleRules.IsLocked(shift, now))

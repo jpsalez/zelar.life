@@ -31,7 +31,7 @@ public static class QuestionRules
             throw RecordRules.Invalid();
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.View, cancellationToken);
         if (await database.Questions.SingleOrDefaultAsync(entity => entity.Id == request.Id, cancellationToken)
             is { } existing)
@@ -63,7 +63,7 @@ public static class QuestionRules
         CancellationToken cancellationToken)
     {
         var text = Check(answer);
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.Edit, cancellationToken);
         var question = await database.Questions.SingleOrDefaultAsync(
             entity => entity.Id == questionId && entity.PatientId == patientId, cancellationToken)

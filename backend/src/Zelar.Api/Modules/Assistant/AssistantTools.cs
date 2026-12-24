@@ -23,8 +23,10 @@ public interface IAssistantTool
 }
 
 /// <param name="Position">A ordem da chamada no turno, para derivar ids que não se repetem num reenvio.</param>
+/// <param name="PersonText">O que a pessoa escreveu neste turno.</param>
 public record ToolCall(
-    Guid PatientId, Guid UserId, Guid MessageId, int Position, IReadOnlyDictionary<string, JsonElement> Input);
+    Guid PatientId, Guid UserId, Guid MessageId, int Position, IReadOnlyDictionary<string, JsonElement> Input,
+    string PersonText);
 
 public record ToolOutcome(string Result)
 {
@@ -34,6 +36,9 @@ public record ToolOutcome(string Result)
 
     /// <summary>Encerra o turno: é a resposta do app, sem voltar ao modelo.</summary>
     public ReplyBody? Closing { get; init; }
+
+    /// <summary>Gravada junto com a resposta que a mostra.</summary>
+    public PendingAction? Proposal { get; init; }
 }
 
 /// <summary>A lista fixa, igual para todos e sempre na mesma ordem, o que mantém o cache.</summary>

@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 
 namespace Zelar.Api.Modules.Assistant;
@@ -44,6 +46,56 @@ public static class AssistantQueries
             select new { action, user.Name };
         var rows = await (limit is { } count ? query.Take(count) : query).ToListAsync(cancellationToken);
         return [.. rows.Select(row => AgentActionResponse.From(row.action, row.Name))];
+    }
+
+    /// <summary>Uma resposta da própria conversa; a de outra pessoa não existe para quem pede.</summary>
+    public static async Task<AssistantMessage> ReplyAsync(
+        ZelarDbContext database, Guid patientId, Guid userId, Guid messageId, CancellationToken cancellationToken) =>
+        await (
+            from message in database.AssistantMessages
+            join conversation in database.Conversations on message.ConversationId equals conversation.Id
+            where message.Id == messageId && message.Reply != null
+                && conversation.PatientId == patientId && conversation.UserId == userId
+            select message).SingleOrDefaultAsync(cancellationToken)
+        ?? throw ApiError.NotFound();
+
+    public static async Task<ExportedProposal[]> ExportProposalsAsync(
+        ZelarDbContext database, Guid patientId, Guid userId, CancellationToken cancellationToken)
+    {
+        var pending = await database.PendingActions.AsNoTracking()
+            .Where(action => action.PatientId == patientId && action.UserId == userId)
+            .OrderBy(action => action.ExpiresAt)
+            .ToListAsync(cancellationToken);
+        return [.. pending.Select(action => new ExportedProposal(
+            action.Tool, JsonNode.Parse(action.Command)!, action.ExpiresAt))];
+    }
+
+    /// <summary>O desfecho das últimas propostas, que acontece fora da conversa do modelo.</summary>
+    public static async Task<ProposalOutcome[]> ProposalsAsync(
+        ZelarDbContext database, Guid conversationId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var since = now.AddDays(-2);
+        var replies = await database.AssistantMessages.AsNoTracking()
+            .Where(message => message.ConversationId == conversationId && message.Reply != null
+                && message.Content != null && message.CreatedAt > since)
+            .OrderByDescending(message => message.Seq)
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. replies
+                .Select(message => (Message: message, Card: ReplyBody.Parse(message.Reply!)))
+                .Where(reply => reply.Card.Kind is ReplyKind.Confirm or ReplyKind.Rewrite)
+                .Take(6)
+                .Reverse()
+                .Select(reply => new ProposalOutcome(
+                    reply.Message.ReplyToId!.Value, reply.Card.Tool, reply.Card.Resolved switch
+                    {
+                        null when reply.Message.CreatedAt + Proposer.Lifetime <= now => "vencida",
+                        null => "pendente",
+                        "cancelled" => "cancelada",
+                        _ => "confirmada",
+                    })),
+        ];
     }
 
     private static IQueryable<AssistantMessage> VisibleTo(ZelarDbContext database, Guid patientId, Guid userId) =>
