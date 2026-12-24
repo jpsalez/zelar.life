@@ -63,9 +63,7 @@ public static class RecordWriter
         database.Add(record);
         if (dose is { Time: not null })
         {
-            // A dose registrada não tem mais lembrete nem atraso.
-            var taskId = CareRecordResponse.TaskIdOf(dose.Item.Id, dose.Date, dose.Time);
-            await Notifier.ResolveAsync(database, SubjectTypes.Dose, [taskId], now, cancellationToken);
+            await Notifier.DoseRecordedAsync(database, record, patient.TimeZone, now, cancellationToken);
         }
 
         await NotifyAsync(database, record, NoticesOf(record), userId, now, cancellationToken);
@@ -124,6 +122,12 @@ public static class RecordWriter
         {
             await Notifier.RetractAsync(
                 database, SubjectTypes.Record, record.Id.ToString(), InboxKind.MedicationMissed, cancellationToken);
+        }
+
+        if (RecordMarks.IsTaken(previousStatus) && !RecordMarks.IsTaken(record.Status)
+            && record.ScheduledTime is not null)
+        {
+            await Notifier.DoseNotTakenAsync(database, record, cancellationToken);
         }
 
         if (previousStatus != RecordStatus.NotDone
@@ -211,9 +215,7 @@ public static class RecordWriter
         await database.SaveChangesAsync(cancellationToken);
         if (record is { ScheduledTime: not null, PlanItemId: { } itemId })
         {
-            await PromoteAsync(
-                database, patientId, itemId, record.ScheduledDate!.Value, record.ScheduledTime, now,
-                cancellationToken);
+            await PromoteAsync(database, record, itemId, now, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -340,12 +342,16 @@ public static class RecordWriter
             .ToListAsync(cancellationToken);
 
     private static async Task PromoteAsync(
-        ZelarDbContext database, Guid patientId, Guid itemId, DateOnly date, TimeOnly? time, DateTimeOffset now,
+        ZelarDbContext database, CareRecord deleted, Guid itemId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var remaining = await ActiveDoseAsync(database, patientId, itemId, date, time, cancellationToken);
+        var remaining = await ActiveDoseAsync(
+            database, deleted.PatientId, itemId, deleted.ScheduledDate!.Value, deleted.ScheduledTime,
+            cancellationToken);
         if (remaining.Count == 0)
         {
+            await Notifier.DoseUnrecordedAsync(database, deleted, cancellationToken);
+            await database.SaveChangesAsync(cancellationToken);
             return;
         }
 

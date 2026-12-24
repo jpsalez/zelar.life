@@ -6,7 +6,7 @@ namespace Zelar.Api.Modules.Shifts;
 /// <summary>As validações do que o responsável e o cuidador pedem na escala.</summary>
 public static class ScheduleRules
 {
-    private static readonly TimeSpan MaxDuration = TimeSpan.FromHours(24);
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(24);
     private static readonly TimeSpan RequestLifetime = TimeSpan.FromDays(2);
     private static readonly TimeSpan RequestNotice = TimeSpan.FromHours(6);
 

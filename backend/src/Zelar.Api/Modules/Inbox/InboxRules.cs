@@ -13,6 +13,8 @@ public enum InboxAction
     MarkImportant,
     Dismiss,
     View,
+    Volunteer,
+    StartShift,
 }
 
 /// <summary>Os assuntos dos itens: o que, resolvido, os tira da caixa.</summary>
@@ -29,6 +31,9 @@ public static class SubjectTypes
     public const string Invitation = "invitation";
     public const string Membership = "membership";
     public const string CareSignal = "care_signal";
+    public const string ShiftStart = "shift_start";
+    public const string ShiftVacancy = "shift_vacancy";
+    public const string DailySummary = "daily_summary";
 }
 
 /// <summary>O que cada tipo de aviso é: pede ação de quem, é alerta, aonde leva.</summary>
@@ -38,16 +43,40 @@ public static class InboxRules
     public static Role? ActorOf(InboxKind kind) => kind switch
     {
         InboxKind.VolunteerRequested or InboxKind.Question or InboxKind.CareSignal => Role.Responsible,
-        InboxKind.ShiftAssigned or InboxKind.ShiftChanged or InboxKind.MedicationChanged => Role.Caregiver,
+        InboxKind.ShiftAssigned or InboxKind.ShiftChanged or InboxKind.MedicationChanged
+            or InboxKind.ShiftUnconfirmed or InboxKind.LateShiftStart => Role.Caregiver,
         _ => null,
     };
 
-    public static bool IsAlert(InboxKind kind) => kind is InboxKind.MedicationMissed or InboxKind.RecordToCheck
-        or InboxKind.Incident or InboxKind.CareSignal;
+    /// <summary>Quem só é informado, como o responsável do turno não iniciado, diz isso no próprio aviso.</summary>
+    public static bool IsPending(InboxKind kind) => ActorOf(kind) is not null || IsLateDose(kind);
 
-    /// <summary>A primeira é a principal.</summary>
-    public static InboxAction[] ActionsOf(InboxKind kind, IReadOnlyCollection<Role> roles)
+    public static bool IsLateDose(InboxKind kind) =>
+        kind is InboxKind.LateMedication or InboxKind.LateRoutine or InboxKind.LateVitals;
+
+    public static bool IsAlert(InboxKind kind) => kind is InboxKind.MedicationMissed or InboxKind.RecordToCheck
+        or InboxKind.Incident or InboxKind.CareSignal or InboxKind.LateShiftStart || IsLateDose(kind);
+
+    /// <summary>A primeira é a principal. <see cref="InboxAction.StartShift"/> e "Ver" são do app.</summary>
+    public static InboxAction[] ActionsOf(InboxKind kind, bool pending, IReadOnlyCollection<Role> roles)
     {
+        // Os atrasos não têm botão.
+        if (IsLateDose(kind))
+        {
+            return [];
+        }
+
+        if (kind == InboxKind.ShiftVacant)
+        {
+            return roles.Contains(Role.Caregiver) ? [InboxAction.Volunteer, InboxAction.View] : [InboxAction.View];
+        }
+
+        // Nestes, o mesmo aviso só informa quem não é o escalado.
+        if (kind is InboxKind.ShiftUnconfirmed or InboxKind.LateShiftStart && !pending)
+        {
+            return [InboxAction.View];
+        }
+
         if (ActorOf(kind) is { } actor && !roles.Contains(actor))
         {
             return [];
@@ -56,7 +85,9 @@ public static class InboxRules
         return kind switch
         {
             InboxKind.VolunteerRequested => [InboxAction.Approve, InboxAction.Reject],
-            InboxKind.ShiftAssigned or InboxKind.ShiftChanged => [InboxAction.ConfirmShift, InboxAction.DeclineShift],
+            InboxKind.ShiftAssigned or InboxKind.ShiftChanged or InboxKind.ShiftUnconfirmed =>
+                [InboxAction.ConfirmShift, InboxAction.DeclineShift],
+            InboxKind.ShiftReminder or InboxKind.LateShiftStart => [InboxAction.StartShift, InboxAction.View],
             InboxKind.Question => [InboxAction.Reply],
             InboxKind.MedicationChanged => [InboxAction.ConfirmChange, InboxAction.View],
             InboxKind.CareSignal => [InboxAction.MarkImportant, InboxAction.Dismiss],
@@ -66,9 +97,9 @@ public static class InboxRules
 
     public static string LinkOf(string subjectType) => subjectType switch
     {
-        SubjectTypes.Record or SubjectTypes.Dose => "/tarefas",
+        SubjectTypes.Record or SubjectTypes.Dose or SubjectTypes.DailySummary => "/tarefas",
         SubjectTypes.Shift or SubjectTypes.ShiftSeries or SubjectTypes.ShiftNotice
-            or SubjectTypes.ShiftRequest => "/escala",
+            or SubjectTypes.ShiftRequest or SubjectTypes.ShiftStart or SubjectTypes.ShiftVacancy => "/escala",
         SubjectTypes.PlanVersion => "/plano",
         SubjectTypes.Invitation or SubjectTypes.Membership => "/familia",
         _ => "/caixa-de-entrada",

@@ -7,7 +7,7 @@ namespace Zelar.Api.Modules.Inbox;
 /// <summary>Um fato a avisar. O texto é montado por regra e não leva texto livre de saúde.</summary>
 public record Notice(
     Guid PatientId, InboxKind Kind, string SubjectType, string SubjectId, string DedupKey, string Title,
-    string Detail, DateTimeOffset HappenedAt);
+    string Detail, DateTimeOffset HappenedAt, bool? Pending = null);
 
 /// <summary>
 /// Único ponto que grava e resolve avisos. Chamado dentro da transação de quem gera o fato, com o paciente travado;
@@ -35,7 +35,7 @@ public static partial class Notifier
             Link = InboxRules.LinkOf(notice.SubjectType),
             HappenedAt = notice.HappenedAt,
             CreatedAt = now,
-            Pending = InboxRules.ActorOf(notice.Kind) is not null,
+            Pending = notice.Pending ?? InboxRules.IsPending(notice.Kind),
             Alert = InboxRules.IsAlert(notice.Kind),
             DedupKey = notice.DedupKey,
         }));
@@ -86,7 +86,9 @@ public static partial class Notifier
             .Where(item => item.PatientId == patientId && item.RecipientUserId == userId && item.Pending
                 && item.ResolvedAt == null)
             .ToListAsync(cancellationToken);
-        var lost = pending.Where(item => !roles.Contains(InboxRules.ActorOf(item.Kind)!.Value)).ToList();
+        var lost = pending
+            .Where(item => InboxRules.ActorOf(item.Kind) is { } actor && !roles.Contains(actor))
+            .ToList();
         await CloseAsync(database, lost, now, cancellationToken);
     }
 
@@ -96,7 +98,7 @@ public static partial class Notifier
             && (kind == null || item.Kind == kind));
 
     /// <summary>O que ainda estava na fila de envio não sai mais.</summary>
-    private static async Task CloseAsync(
+    public static async Task CloseAsync(
         ZelarDbContext database, List<InboxItem> items, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (items.Count == 0)

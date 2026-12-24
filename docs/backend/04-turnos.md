@@ -189,6 +189,5 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 - **Confiança no aparelho:** recuar também o `createdAt` contorna o limite de 24 h do início, como nos registros.
 - **Jornada em outras famílias:** o aviso não soma o que o responsável não pode ver (regra 28).
 - **12x36 com acordo e as 44 h:** os avisos são independentes (C5.9) e o acordo tira só o do 12x36. Ponto para o advogado (contrato 13).
-- **4.2:** as consultas dos avisos por horário (confirmação, não iniciado, turno vago) nascem com o agendador.
 - **Turno iniciado sem internet e enviado após a remoção:** se o turno da escala já foi cancelado pela remoção, entra como fora da escala.
 - **Agenda:** um vago que já começou não aparece em `open`.

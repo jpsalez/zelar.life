@@ -63,6 +63,11 @@ public static partial class Notifier
     {
         await ResolveAsync(
             database, SubjectTypes.Shift, [.. shifts.Select(shift => shift.Id.ToString())], now, cancellationToken);
+        // Só confirmar não tira o lembrete de início nem o "Turno não iniciado".
+        var startedOrCanceled = shifts.Where(shift => shift.StartedAt is not null || shift.CanceledAt is not null);
+        await ResolveAsync(
+            database, SubjectTypes.ShiftStart, [.. startedOrCanceled.Select(shift => shift.Id.ToString())], now,
+            cancellationToken);
         foreach (var seriesId in shifts.Select(shift => shift.SeriesId).OfType<Guid>().Distinct())
         {
             if ((await ShiftAnswers.UnansweredAsync(database, seriesId, now, cancellationToken)).Count == 0)

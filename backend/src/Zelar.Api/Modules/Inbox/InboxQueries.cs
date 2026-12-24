@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Inbox;
@@ -10,6 +11,8 @@ namespace Zelar.Api.Modules.Inbox;
 public static class InboxQueries
 {
     private const int GroupSize = 3;
+    private static readonly InboxKind[] LateDoseKinds =
+        [.. Enum.GetValues<InboxKind>().Where(InboxRules.IsLateDose)];
     private static readonly TimeSpan ReadRetention = TimeSpan.FromDays(30);
 
     public static async Task<InboxItemResponse[]> ListAsync(
@@ -34,8 +37,9 @@ public static class InboxQueries
             .ToListAsync(cancellationToken);
         return
         [
-            .. rows.GroupBy(item => (item.PatientId, item.Kind, Open: item.ResolvedAt == null))
-                .SelectMany(group => Collapse(group.Key.Open, [.. group], roles[group.Key.PatientId]))
+            .. rows.GroupBy(item => (item.PatientId, Kind: GroupKind(item), Open: item.ResolvedAt == null))
+                .SelectMany(group => Collapse(
+                    group.Key.Kind, group.Key.Open, [.. group], roles[group.Key.PatientId], now))
                 .OrderByDescending(item => item.Pending).ThenByDescending(item => item.HappenedAt),
         ];
     }
@@ -52,12 +56,13 @@ public static class InboxQueries
     public static async Task ReadAsync(
         ZelarDbContext database, InboxItem item, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var kinds = GroupKind(item) == InboxKind.LateGroup ? LateDoseKinds : [item.Kind];
         var alike = await database.InboxItems
             .Where(other => other.RecipientUserId == item.RecipientUserId && other.PatientId == item.PatientId
-                && other.Kind == item.Kind && other.ResolvedAt == null)
+                && kinds.Contains(other.Kind) && other.ResolvedAt == null)
             .OrderByDescending(other => other.HappenedAt).ThenByDescending(other => other.Id)
             .ToListAsync(cancellationToken);
-        var isGroup = alike.Count >= GroupSize && alike[0].Id == item.Id;
+        var isGroup = item.Kind != InboxKind.DailySummary && alike.Count >= GroupSize && alike[0].Id == item.Id;
         foreach (var read in isGroup ? alike : [item])
         {
             read.ReadAt ??= now;
@@ -87,14 +92,24 @@ public static class InboxQueries
         return (item, await PatientAccess.RolesAsync(database, userId, item.PatientId, cancellationToken));
     }
 
-    public static InboxItemResponse Response(InboxItem item, Role[] roles)
+    public static InboxItemResponse Response(InboxItem item, Role[] roles, DateTimeOffset now)
     {
         var open = item.ResolvedAt is null;
         return new(
             item.Id, item.PatientId, item.Kind, item.Title, item.Detail, item.HappenedAt, item.CreatedAt,
             item.ReadAt is not null, item.Pending && open, item.Alert,
-            open ? InboxRules.ActionsOf(item.Kind, roles) : [], item.SubjectId, item.Link,
+            open ? OfferedActions(item, roles, now) : [], item.SubjectId, item.Link,
             item.SubjectType == SubjectTypes.ShiftRequest ? item.SubjectId : null, item.Outcome);
+    }
+
+    /// <summary>"Me prontifico" some quando já é tarde para um pedido (contrato 5.8).</summary>
+    private static InboxAction[] OfferedActions(InboxItem item, Role[] roles, DateTimeOffset now)
+    {
+        var actions = InboxRules.ActionsOf(item.Kind, item.Pending, roles);
+        return item.Kind == InboxKind.ShiftVacant
+            && ScheduleRules.RequestExpiry(now, ShiftNotices.VacancyStart(item.SubjectId)) <= now
+                ? [.. actions.Where(action => action != InboxAction.Volunteer)]
+                : actions;
     }
 
     public static Task<ExportedInboxItem[]> ExportAsync(
@@ -108,22 +123,34 @@ public static class InboxQueries
              item.Outcome))
         .ToArrayAsync(cancellationToken);
 
+    /// <summary>Os atrasos de dose contam juntos; cada resumo do dia fica à parte.</summary>
+    private static InboxKind GroupKind(InboxItem item) =>
+        InboxRules.IsLateDose(item.Kind) ? InboxKind.LateGroup : item.Kind;
+
     /// <summary>"3 ou mais iguais viram um" (contrato 6): calculado na leitura, representado pelo mais novo.</summary>
-    private static IEnumerable<InboxItemResponse> Collapse(bool open, InboxItem[] items, Role[] roles)
+    private static IEnumerable<InboxItemResponse> Collapse(
+        InboxKind groupKind, bool open, InboxItem[] items, Role[] roles, DateTimeOffset now)
     {
-        var responses = items.Select(item => Response(item, roles)).ToArray();
-        return open && responses.Length >= GroupSize
-            ?
-            [
-                responses[0] with
-                {
-                    Title = $"{responses[0].Title} ({responses.Length})",
-                    Read = responses.All(item => item.Read),
-                    Count = responses.Length,
-                    Children = responses,
-                },
-            ]
-            : responses;
+        var responses = items.Select(item => Response(item, roles, now)).ToArray();
+        if (!open || responses.Length < GroupSize || groupKind == InboxKind.DailySummary)
+        {
+            return responses;
+        }
+
+        var isLate = groupKind == InboxKind.LateGroup;
+        return
+        [
+            responses[0] with
+            {
+                Kind = groupKind,
+                Title = isLate
+                    ? $"{responses.Length} itens atrasados"
+                    : $"{responses[0].Title} ({responses.Length})",
+                Read = responses.All(item => item.Read),
+                Count = responses.Length,
+                Children = responses,
+            },
+        ];
     }
 
     private static IQueryable<InboxItem> Own(

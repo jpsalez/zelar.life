@@ -6,6 +6,9 @@ namespace Zelar.Api.Modules.Shifts;
 /// <summary>Os horários vagos: a cobertura necessária menos os turnos, por dia no fuso do paciente.</summary>
 public static class Coverage
 {
+    /// <summary>Até onde se procuram vagos a avisar; o job e a Caixa precisam enxergar o mesmo.</summary>
+    public const int UpcomingDays = 8;
+
     /// <summary>Sem nenhuma janela, a cobertura é o dia todo (contrato 14.1).</summary>
     public static List<TimeRange> Gaps(
         IReadOnlyCollection<CoverageWindow> windows, IReadOnlyCollection<TimeRange> taken, DateOnly from, DateOnly to,
@@ -21,6 +24,34 @@ public static class Coverage
         }
 
         return gaps;
+    }
+
+    /// <summary>
+    /// Os vagos que ainda vão começar, em blocos que cabem num turno. O vago mais longo é cortado nas meias-noites,
+    /// para os inícios não mudarem de um dia para o outro.
+    /// </summary>
+    /// <param name="gaps">Os de hoje até <see cref="UpcomingDays"/> dias à frente.</param>
+    public static TimeRange[] Upcoming(IEnumerable<TimeRange> gaps, DateTimeOffset now, string timeZoneId) =>
+        [.. Merge(gaps).SelectMany(gap => Blocks(gap, timeZoneId)).Where(block => block.Start > now)];
+
+    private static IEnumerable<TimeRange> Blocks(TimeRange gap, string timeZoneId)
+    {
+        if (gap.End - gap.Start <= ScheduleRules.MaxDuration)
+        {
+            yield return gap;
+            yield break;
+        }
+
+        for (var start = gap.Start; start < gap.End;)
+        {
+            var nextDay = PatientTime.ToDate(start, timeZoneId).AddDays(1);
+            var midnight = PatientTime.ToInstant(nextDay, TimeOnly.MinValue, timeZoneId);
+            var end = midnight < gap.End ? midnight : gap.End;
+            // O dia em que o horário de verão acaba tem 25 h.
+            var limit = start + ScheduleRules.MaxDuration;
+            yield return new(start, end < limit ? end : limit);
+            start = end;
+        }
     }
 
     /// <summary>Junta os intervalos que se sobrepõem ou se encostam.</summary>

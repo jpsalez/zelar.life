@@ -127,10 +127,10 @@ public static class ShiftWriter
         {
             shift.StartRequestId = request.Id;
             shift.ConfirmedAt ??= now;
-            await Notifier.ShiftsSettledAsync(database, [shift], now, cancellationToken);
         }
 
         shift.StartedAt = startedAt;
+        await Notifier.ShiftsSettledAsync(database, [shift], now, cancellationToken);
         shift.StartCreatedAt = createdAt;
         shift.StartReceivedAt = now;
         shift.UpdatedAt = now;

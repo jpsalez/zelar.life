@@ -18,6 +18,17 @@ public enum InboxKind
     MedicationMissed,
     RecordToCheck,
     CareSignal,
+    DoseReminder,
+    LateMedication,
+    LateRoutine,
+    LateVitals,
+    /// <summary>Só na leitura: os atrasos agrupados.</summary>
+    LateGroup,
+    ShiftReminder,
+    ShiftUnconfirmed,
+    LateShiftStart,
+    ShiftVacant,
+    DailySummary,
 }
 
 /// <summary>Uma linha por destinatário.</summary>

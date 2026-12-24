@@ -1,5 +1,6 @@
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Shifts;
 
@@ -18,6 +19,8 @@ public class ScheduledJobs(
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
         await PatientDataEndpoints.PurgeDueAsync(database, files, clock.GetUtcNow(), logger, cancellationToken);
         await ShiftJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
+        // Depois das transições de turno, para avisar já sobre o que elas deixaram.
+        await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

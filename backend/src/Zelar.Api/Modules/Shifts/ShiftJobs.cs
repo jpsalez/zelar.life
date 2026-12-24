@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 
@@ -25,7 +26,7 @@ public static class ShiftJobs
         var overdue = database.Shifts.Active().Where(shift => shift.PlannedEnd != null
             ? shift.PlannedEnd <= plannedEndLimit
             : shift.StartedAt <= startLimit);
-        return ForEachPatientAsync(
+        return PatientJobs.ForEachAsync(
             database, overdue.Select(shift => shift.PatientId), logger,
             async patient =>
             {
@@ -44,7 +45,7 @@ public static class ShiftJobs
     {
         var due = database.ShiftRequests.Where(
             request => request.Status == ShiftRequestStatus.Pending && request.ExpiresAt <= now);
-        return ForEachPatientAsync(
+        return PatientJobs.ForEachAsync(
             database, due.Select(request => request.PatientId), logger,
             async patient =>
             {
@@ -75,7 +76,7 @@ public static class ShiftJobs
         var horizon = DateOnly.FromDateTime(now.UtcDateTime).AddDays(SeriesGenerator.HorizonDays);
         var behind = database.ShiftSeries.Where(series =>
             series.GeneratedThrough < horizon && (series.Until == null || series.GeneratedThrough < series.Until));
-        return ForEachPatientAsync(
+        return PatientJobs.ForEachAsync(
             database, behind.Select(series => series.PatientId), logger,
             async patient =>
             {
@@ -86,27 +87,5 @@ public static class ShiftJobs
                 }
             },
             cancellationToken);
-    }
-
-    /// <summary>A falha em um paciente não impede os demais.</summary>
-    private static async Task ForEachPatientAsync(
-        ZelarDbContext database, IQueryable<Guid> patientIds, ILogger logger, Func<Patient, Task> action,
-        CancellationToken cancellationToken)
-    {
-        foreach (var patientId in await patientIds.Distinct().ToListAsync(cancellationToken))
-        {
-            try
-            {
-                await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                await action(await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken));
-                await database.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                logger.LogError("Falha nas tarefas de turno do paciente {PatientId}", patientId);
-                database.ChangeTracker.Clear();
-            }
-        }
     }
 }

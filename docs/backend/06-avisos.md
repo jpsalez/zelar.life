@@ -86,7 +86,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | Fora da escala (só quem é cuidador, C5.2); "Não posso" | responsável | `shift_off_schedule:{shiftId}`; `shift_declined:{shiftId}:{userId}` | lido |
 | Resposta ao convite (aceito ou recusado) | responsável | `request_answered:{invitationId}` | lido (o convidado não recebe aviso: só vale o link) |
 | "Me prontifico" e resultado | responsáveis; cuidador | `volunteer:{requestId}`; `request_answered:{requestId}` | aprovar, recusar ou vencer (C5.8) |
-| Plantão escalado ou alterado; 1 h antes | cuidador | `shift_assigned:{shiftId}`; `shift_changed:{shiftId}` (editar cria outro turno); `shift_reminder:{shiftId}`. Uma série gera um aviso só, que responde por todos os plantões futuros ainda sem resposta | confirmar, recusar, cancelar ou iniciar |
+| Plantão escalado ou alterado; 1 h antes | cuidador | `shift_assigned:{shiftId}`; `shift_changed:{shiftId}` (editar cria outro turno); `shift_reminder:{shiftId}`. Uma série gera um aviso só, que responde por todos os plantões futuros ainda sem resposta | confirmar, recusar, cancelar ou iniciar (o lembrete, só recusar, cancelar ou iniciar) |
 | Plano alterado (não medicação) | responsável e cuidadores | `plan_changed:{planItemVersionId}` | lido |
 | Sinal (C8) | responsável | `care_signal:{signalId}` | "É importante" ou dispensar |
 | Entrou, saiu, mudou de papel | responsável e familiar | `family_changed:{membershipId}:{ms}` | lido |
@@ -102,7 +102,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 7. GET omite lidos há mais de 30 dias; ordem: emergência aberta, pendentes, depois `HappenedAt` decrescente.
 8. C1.7: itens de paciente a que a pessoa perdeu o acesso não são devolvidos nem enviados. Conferir de novo no envio.
 9. C10: aviso de fato vindo do offline sai no recebimento, com a hora do fato. Lembrete e atraso não se criam para dose que já tem registro.
-10. Jobs são idempotentes pela `DedupKey`: inserir e ignorar o conflito. Só geram gatilhos das últimas 2 h, para uma parada do servidor não despejar avisos velhos (dúvida 8).
+10. Jobs são idempotentes pela `DedupKey`: inserir e ignorar o conflito. Só geram gatilhos das últimas 2 h, para uma parada do servidor não despejar avisos velhos (dúvida 8); o atraso de dose vale até 24 h depois do horário previsto.
 11. C2.2: só o responsável responde; uma resposta.
 12. C3.3: tolerância vem do plano (padrão 60 min medicação, 30 min o resto). O atraso vale para medicação e rotina; o lembrete, só para dose com hora ("se necessário" não tem).
 
@@ -170,11 +170,29 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - Ler o item que representa um grupo marca todos os itens dele.
 - A Caixa não entra em `/sync/changes` (precisa de internet, como a spec).
 
+### Decisões tomadas na 4.2
+
+- O agendador roda no laço de 30 s, depois das transições de turno. Uma passada sem travas compara o que deveria existir com o que existe; só o paciente com diferença é travado, relido e gravado.
+- **Recuperação:** lembrete de dose e "não iniciado" só saem até 2 h depois do gatilho; o atraso (os dois passos), até 24 h depois do horário previsto. Sem confirmação, lembrete de 1 h e turno vago valem enquanto a situação durar e o turno não começar. O resumo sai das 20:00 à meia-noite do paciente.
+- Sem consentimento ou em exclusão, nada novo é avisado, e os avisos de dose abertos saem.
+- "Sem confirmação" ao cuidador só quando o turno já existia 24 h antes (senão "Plantão escalado" já pede a resposta); ao responsável, sempre que faltarem menos de 12 h. O responsável é só informado, assim como em "não iniciado".
+- Os avisos de dose usam como assunto o `taskId` (`item|data|HH:mm`), também na chave.
+- Desfeito o único registro da dose, o atraso reabre (até vencer) e o lembrete é apagado, para o agendador recriar se ainda for hora. "Feito com atraso" só quando a hora do fato passou do fim da tolerância.
+- O atraso vence 24 h depois do horário previsto (o job o resolve; a dose segue sem registro no dia e no resumo). Antes disso, sai com o registro, ou se o item for suspenso ou excluído. Corrigido o registro para "não feito", perde o "Feito com atraso".
+- Confirmar o turno não tira o lembrete de 1 h nem o "não iniciado"; iniciar ou cancelar tira.
+- Os três tipos `late_*` de dose agrupam em `late_group`.
+- Turno vago é o vago de cobertura que começa em menos de 24 h, para pacientes com cuidador; assunto `paciente:início`. O vago de mais de 24 h é cortado nas meias-noites do paciente, um aviso por dia. Coberto ou começado, o aviso é apagado, para avisar de novo se o horário voltar a vagar. `volunteer` pede o bloco inteiro, usa o id do aviso como id do pedido e não é oferecido a menos de 6 h do início.
+- `start_shift` é do app, como `view`: ele usa a rota de iniciar turno, que resolve o aviso.
+- Medido na revisão, com 1.000 pacientes de 5 itens: rodada sem novidade em cerca de 0,2 s, sem travar ninguém; rodada com novidade para todos, de 13 a 18 s, um paciente por vez.
+- O resumo traz tarefas até as 20h (feitas, não feitas, sem registro), número de ocorrências e vagos dos próximos 7 dias, sem nomes nem texto livre, igual para todos.
+
 ## Anotado para depois
 
-- **4.2:** turno vago (inclusive o que nasce de uma ação) com a ação `volunteer`; lembrete de dose, atraso, turno não iniciado (ação `start_shift`), sem confirmação, lembrete de 1 h e resumo. Turno usa o assunto `shift`, que confirmar, iniciar e cancelar já resolvem; dose usa o assunto `dose`. Falta o `outcome` "Feito com atraso (12:40)", o item suspenso resolver os lembretes e o resumo ficar fora do agrupamento.
-- **4.2, obrigação:** plantão que passou sem resposta fica pendente para sempre na caixa; o job precisa resolver `shift_assigned` e `shift_changed` no início previsto (no de série, quando não sobrar dia futuro sem resposta).
-- **4.2:** desfeito o registro, a `DedupKey` já usada impede recriar o lembrete ou o atraso.
+- O resumo tem um link só (`/tarefas`); o contrato pede fontes, e um link por linha exige campo novo no aviso e a tela.
+- "Me prontifico" pela Caixa não tem Desfazer (a spec 05 mostra 6 s); desiste-se pela Escala.
+- Plantão criado a menos de 12 h avisa "sem confirmação" aos outros responsáveis na mesma hora.
+- Quem se prontificou e foi recusado não recebe de novo o mesmo vago (o aviso resolvido segura a chave).
+- **4.4:** o `Detail` do aviso de dose leva o nome do remédio ou o título livre da rotina; o push não pode usá-lo.
 - Reatribuir ou excluir um plantão não avisa o cuidador que o perdeu (a tabela não pede): perguntar ao usuário.
 - A listagem da caixa não tem paginação, e informativo não lido acumula.
 - **4.4:** `Device`, rotas `/devices` e a criação de `Delivery` em `Notifier.NotifyAsync` (resolver já cancela o que está na fila).

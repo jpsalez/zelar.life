@@ -19,6 +19,7 @@ public sealed partial class PatientTests : IDisposable
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
     private readonly WebApplicationFactory<Program> _api;
     private readonly string _filesPath;
+    private readonly List<(HttpClient Client, string Email)> _accounts = [];
 
     public PatientTests(ApiFactory factory)
     {
@@ -441,7 +442,9 @@ public sealed partial class PatientTests : IDisposable
     private async Task<(HttpClient Client, Guid UserId)> SignUpAsync(string? email = null)
     {
         var client = _api.CreateClient();
+        email ??= $"{Guid.NewGuid():N}@exemplo.com";
         var response = await client.PostAsJsonAsync("/api/v1/auth/sign-up", NewAccount(email), Cancellation);
+        _accounts.Add((client, email));
         return (client, Authorize(client, await response.Content.ReadFromJsonAsync<Session>(Cancellation)));
     }
 

@@ -51,6 +51,23 @@ public static class ScheduleQueries
         return Coverage.Merge(gaps).Any(gap => gap.Contains(period));
     }
 
+    /// <summary>O bloco vago que começa em <paramref name="start"/>, como o aviso o calculou.</summary>
+    public static async Task<TimeRange> VacancyAsync(
+        ZelarDbContext database, Guid patientId, DateTimeOffset start, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // Sem rastrear: quem travar o paciente depois precisa lê-lo de novo.
+        var patient = await database.Patients.AsNoTracking()
+            .SingleAsync(entity => entity.Id == patientId, cancellationToken);
+        var today = PatientTime.ToDate(now, patient.TimeZone);
+        var gaps = await GapsAsync(
+            database, patient, today, today.AddDays(Coverage.UpcomingDays), now, cancellationToken);
+        // O aviso guarda o início só até os segundos.
+        return Coverage.Upcoming(gaps, now, patient.TimeZone)
+            .FirstOrDefault(block => block.Start.ToUnixTimeSeconds() == start.ToUnixTimeSeconds())
+            ?? throw new ApiError(409, "not_vacant", "Este horário não está mais vago.");
+    }
+
     /// <summary>Os turnos da pessoa e, onde ela é cuidadora, os vagos que ainda não começaram.</summary>
     public static async Task<Agenda> AgendaAsync(
         ZelarDbContext database, Guid userId, DateOnly from, DateOnly to, DateTimeOffset now,

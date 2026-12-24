@@ -6,7 +6,8 @@ using Zelar.Api.Modules.Plan;
 namespace Zelar.Api.Modules.Records;
 
 /// <summary>Uma dose ou ocorrência com hora, como o plano a prevê.</summary>
-public record PlannedDose(string TaskId, string Title, DateTimeOffset At);
+/// <param name="Deadline">O fim da janela ou o horário, mais a tolerância (contrato 3.3).</param>
+public record PlannedDose(string TaskId, string Title, RecordType Type, DateTimeOffset At, DateTimeOffset Deadline);
 
 /// <summary>As tarefas do dia não são gravadas: saem das versões do plano e dos registros.</summary>
 public static class DayTasks
@@ -53,7 +54,6 @@ public static class DayTasks
             var medication = data as MedicationData;
             var routine = data as RoutineItemData;
             var window = routine?.Timing as TimeWindow;
-            var end = window is null ? at : WindowEnd(window, date, timeZone);
             var tolerance = data.LateToleranceMinutes!.Value;
             var responses = dose
                 .Select(record => CareRecordResponse.From(record, context))
@@ -72,7 +72,7 @@ public static class DayTasks
                 time is null ? null : TimeText.Format(time), window?.To, tolerance,
                 medication?.Route == MedicationRoute.Injectable, version.PlanVersion,
                 status is null ? "pending" : JsonNamingPolicy.CamelCase.ConvertName(status.Value.ToString()),
-                time is not null && dose.Length == 0 && now > end.AddMinutes(tolerance),
+                time is not null && dose.Length == 0 && now > DeadlineOf(data, date, at, timeZone),
                 responses.FirstOrDefault(), [.. responses.Skip(1)], null);
         }
     }
@@ -90,8 +90,13 @@ public static class DayTasks
             where slot.At >= start && slot.At <= end
             orderby slot.At
             select new PlannedDose(
-                CareRecordResponse.TaskIdOf(item.Id, date, slot.Time), PlanText.Title(slot.Data), slot.At);
+                CareRecordResponse.TaskIdOf(item.Id, date, slot.Time), PlanText.Title(slot.Data),
+                RecordTypeOf(slot.Data), slot.At, DeadlineOf(slot.Data, date, slot.At, timeZone));
     }
+
+    /// <summary>Se o item vale no instante: nem suspenso, nem excluído, nem por começar.</summary>
+    public static bool IsActiveAt(PlanItem item, DateTimeOffset at) =>
+        PlanRules.InForce(item.Versions, at) is { } version && IsActive(version);
 
     public static RecordType RecordTypeOf(PlanData data) => data is RoutineItemData routine
         ? Enum.Parse<RecordType>(routine.Type.ToString())
@@ -162,6 +167,12 @@ public static class DayTasks
         return new(
             taken.Count(at => at > now - Day), schedule.MaxPerDay, schedule.MinIntervalHours,
             taken.Count == 0 ? null : taken.Max().AddHours(schedule.MinIntervalHours));
+    }
+
+    private static DateTimeOffset DeadlineOf(PlanData data, DateOnly date, DateTimeOffset at, string timeZone)
+    {
+        var end = data is RoutineItemData { Timing: TimeWindow window } ? WindowEnd(window, date, timeZone) : at;
+        return end.AddMinutes(data.LateToleranceMinutes!.Value);
     }
 
     // A exclusão é uma versão que mantém a situação anterior.

@@ -64,7 +64,7 @@ Detalhe: `04-turnos.md` (3.1, 3.2, 3.4) e `05-passagem.md` (3.3)
 Detalhe: `06-avisos.md` (4.1, 4.2, 4.4), `07-emergencia.md` (4.3, 4.5)
 
 - [x] 4.1 Caixa de entrada: criar, agrupar, resolver; dúvidas e "Sugerir ao responsável".
-- [ ] 4.2 Agendador dos avisos da tabela, incluindo o resumo das 20 h montado por regra.
+- [x] 4.2 Agendador dos avisos da tabela, incluindo o resumo das 20 h montado por regra.
 - [ ] 4.3 Emergência: disparar, atender, encerrar e ficha.
 - [ ] 4.4 Notificação push no Android.
 - [ ] 4.5 SMS ou ligação após 2 minutos sem resposta.

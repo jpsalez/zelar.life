@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
@@ -17,7 +16,7 @@ public static class InboxActions
         CancellationToken cancellationToken)
     {
         var (item, roles) = await InboxQueries.FindAsync(database, userId, itemId, cancellationToken);
-        if (!InboxRules.ActionsOf(item.Kind, roles).Contains(request.Action))
+        if (!InboxRules.ActionsOf(item.Kind, item.Pending, roles).Contains(request.Action))
         {
             throw NotAvailable();
         }
@@ -32,7 +31,7 @@ public static class InboxActions
         // O reenvio não executa de novo; a resposta a uma dúvida segue, para recusar um texto diferente.
         if (item.ResolvedAt is not null && request.Action != InboxAction.Reply)
         {
-            return InboxQueries.Response(item, roles);
+            return InboxQueries.Response(item, roles, now);
         }
 
         // Marcado antes, o desfecho vai na mesma transação da ação.
@@ -41,7 +40,7 @@ public static class InboxActions
         await DispatchAsync(database, userId, item, request, now, cancellationToken);
         // Sem desfecho gravado, outra pessoa chegou antes.
         await database.Entry(item).ReloadAsync(cancellationToken);
-        return item.Outcome is null ? throw NotAvailable() : InboxQueries.Response(item, roles);
+        return item.Outcome is null ? throw NotAvailable() : InboxQueries.Response(item, roles, now);
     }
 
     /// <summary>Só a resposta a um "Me prontifico" se desfaz, e por pouco tempo.</summary>
@@ -66,7 +65,7 @@ public static class InboxActions
             await database.Entry(item).ReloadAsync(cancellationToken);
         }
 
-        return InboxQueries.Response(item, roles);
+        return InboxQueries.Response(item, roles, now);
     }
 
     private static string DoneBy(InboxAction action) => action switch
@@ -79,6 +78,7 @@ public static class InboxActions
         InboxAction.ConfirmChange => "confirmou que viu",
         InboxAction.MarkImportant => "marcou como importante",
         InboxAction.Dismiss => "dispensou",
+        InboxAction.Volunteer => "se prontificou",
         _ => throw NotAvailable(),
     };
 
@@ -86,6 +86,11 @@ public static class InboxActions
         ZelarDbContext database, Guid userId, InboxItem item, InboxActionRequest request, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        if (request.Action == InboxAction.Volunteer)
+        {
+            return VolunteerAsync(database, userId, item, now, cancellationToken);
+        }
+
         var (patientId, subjectId) = (item.PatientId, Guid.Parse(item.SubjectId));
         var isSeries = item.SubjectType == SubjectTypes.ShiftSeries;
         return request.Action switch
@@ -113,6 +118,22 @@ public static class InboxActions
         };
     }
 
+    /// <summary>Pede o vago que começa na hora do aviso; o id do item torna o reenvio o mesmo pedido.</summary>
+    private static async Task VolunteerAsync(
+        ZelarDbContext database, Guid userId, InboxItem item, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var period = await ScheduleQueries.VacancyAsync(
+            database, item.PatientId, ShiftNotices.VacancyStart(item.SubjectId), now, cancellationToken);
+        var (_, created) = await ShiftRequestWriter.VolunteerAsync(
+            database, userId, item.PatientId, new(item.Id, period.Start, period.End), now, cancellationToken);
+        // Pedido já feito pela Escala: nada foi gravado, mas o desfecho do aviso precisa ser.
+        if (!created)
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     private static async Task<string> TimeAsync(
         ZelarDbContext database, Guid patientId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -121,8 +142,7 @@ public static class InboxActions
             .Where(patient => patient.Id == patientId)
             .Select(patient => patient.TimeZone)
             .SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
-        return TimeZoneInfo.ConvertTime(now, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
+        return PatientTime.Clock(now, timeZone);
     }
 
     private static ApiError NotAvailable() =>
