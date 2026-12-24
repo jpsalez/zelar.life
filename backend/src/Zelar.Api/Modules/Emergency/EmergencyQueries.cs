@@ -17,6 +17,14 @@ public static class EmergencyQueries
         emergencies.Where(emergency => emergency.PatientId == patientId && emergency.ClosedAt == null
             && emergency.MergedIntoId == null);
 
+    /// <summary>
+    /// Os disparos, juntados ou não, de emergência aberta que ninguém respondeu depois deles (contrato 7.3).
+    /// </summary>
+    public static IQueryable<Emergency> Unanswered(this ZelarDbContext database) =>
+        database.Emergencies.Where(sent => sent.ClosedAt == null && database.Emergencies.Any(
+            target => target.Id == (sent.MergedIntoId ?? sent.Id) && target.ClosedAt == null
+                && !target.Responses.Any(response => response.At >= sent.ReceivedAt)));
+
     public static async Task<EmergencyView?> ActiveAsync(
         ZelarDbContext database, Guid viewerId, Guid patientId, CancellationToken cancellationToken)
     {
@@ -68,6 +76,10 @@ public static class EmergencyQueries
         // Os avisos do último toque nasceram no instante dele.
         var nobodyNotified = !accessRemoved && !await NoticesOf(database, emergency.Id)
             .AnyAsync(item => item.CreatedAt == emergency.RangAt, cancellationToken);
+        var smsFailed = !accessRemoved && await NoticesOf(database, emergency.Id).AnyAsync(
+            item => database.Deliveries.Any(delivery => delivery.InboxItemId == item.Id
+                && delivery.Channel == DeliveryChannel.Sms && delivery.Status == DeliveryStatus.Failed),
+            cancellationToken);
         var canClose = open && EmergencyRules.MayClose(emergency, viewerId, roles, EmergencyOutcome.Resolved);
         var canMarkMistake = canClose
             || (open && EmergencyRules.MayClose(emergency, viewerId, roles, EmergencyOutcome.Mistake)
@@ -86,7 +98,7 @@ public static class EmergencyQueries
             emergency.Id, emergency.PatientId, emergency.Reason, emergency.Source,
             FirstName(names[emergency.TriggeredByUserId]), emergency.StartedAt, emergency.ReceivedAt,
             emergency.CheckClock, emergency.RangAt, ringing, responders, emergency.EscalatedAt, closed,
-            nobodyNotified,
+            nobodyNotified, smsFailed,
             IsMine: emergency.TriggeredByUserId == viewerId,
             canRespond, canClose, canMarkMistake);
     }

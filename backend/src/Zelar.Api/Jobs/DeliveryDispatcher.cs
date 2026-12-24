@@ -5,7 +5,7 @@ using Zelar.Api.Modules.Inbox;
 namespace Zelar.Api.Jobs;
 
 /// <summary>Acorda o envio logo depois do commit de quem não pode esperar a próxima volta.</summary>
-public sealed class PushBell : IDisposable
+public sealed class DeliveryBell : IDisposable
 {
     private readonly SemaphoreSlim _rang = new(0, 1);
 
@@ -28,10 +28,10 @@ public sealed class PushBell : IDisposable
     public void Dispose() => _rang.Dispose();
 }
 
-/// <summary>Envio dos push, à parte do laço dos avisos para a emergência não esperar por ele.</summary>
-public class PushDispatcher(
-    IServiceScopeFactory scopes, IPushSender sender, PushBell bell, TimeProvider clock,
-    ILogger<PushDispatcher> logger)
+/// <summary>Envio de push e SMS, à parte do laço dos avisos para a emergência não esperar por ele.</summary>
+public class DeliveryDispatcher(
+    IServiceScopeFactory scopes, IPushSender push, ISmsSender sms, DeliveryBell bell, TimeProvider clock,
+    ILogger<DeliveryDispatcher> logger)
     : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
@@ -43,8 +43,9 @@ public class PushDispatcher(
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await PushOutbox.SendDueAsync(
-                    scope.ServiceProvider.GetRequiredService<ZelarDbContext>(), sender, clock, logger, stoppingToken);
+                var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
+                await PushOutbox.SendDueAsync(database, push, clock, logger, stoppingToken);
+                await SmsOutbox.SendDueAsync(database, sms, clock, logger, stoppingToken);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

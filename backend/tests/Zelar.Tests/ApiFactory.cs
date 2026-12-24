@@ -64,7 +64,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             foreach (var job in services.Where(service => service.ImplementationType == typeof(ScheduledJobs)
-                || service.ImplementationType == typeof(PushDispatcher)).ToList())
+                || service.ImplementationType == typeof(DeliveryDispatcher)).ToList())
             {
                 services.Remove(job);
             }

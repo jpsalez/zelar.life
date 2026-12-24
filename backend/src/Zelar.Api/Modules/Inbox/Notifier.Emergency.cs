@@ -9,6 +9,11 @@ namespace Zelar.Api.Modules.Inbox;
 
 public static partial class Notifier
 {
+    public const string EmergencyKeyPrefix = "emergency:";
+
+    /// <summary>Cada disparo, juntado ou não, tem os seus avisos.</summary>
+    public static string EmergencyKey(Guid emergencyId) => $"{EmergencyKeyPrefix}{emergencyId}";
+
     /// <summary>
     /// Familiares, responsáveis e quem está em turno, menos quem disparou (contrato 6). O disparo juntado avisa de
     /// novo sobre a emergência aberta. O que chega já encerrado só informa. O texto não leva o motivo, que é dado
@@ -53,7 +58,7 @@ public static partial class Notifier
         await NotifyAsync(
             database,
             new(patient.Id, InboxKind.Emergency, SubjectTypes.Emergency, subjectId,
-                $"emergency:{emergency.Id}", title, detail, emergency.StartedAt, Pending: isOpen),
+                EmergencyKey(emergency.Id), title, detail, emergency.StartedAt, Pending: isOpen),
             recipients, now, cancellationToken);
     }
 }

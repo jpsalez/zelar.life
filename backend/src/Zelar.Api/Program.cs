@@ -36,9 +36,10 @@ builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddSingleton<IPushSender, FakePushSender>();
-builder.Services.AddSingleton<PushBell>();
+builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
+builder.Services.AddSingleton<DeliveryBell>();
 builder.Services.AddHostedService<ScheduledJobs>();
-builder.Services.AddHostedService<PushDispatcher>();
+builder.Services.AddHostedService<DeliveryDispatcher>();
 
 var app = builder.Build();
 app.UseApiErrors();

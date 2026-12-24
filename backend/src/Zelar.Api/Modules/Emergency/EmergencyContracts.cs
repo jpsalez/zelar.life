@@ -21,7 +21,7 @@ public record EmergencyView(
     DateTimeOffset ReceivedAt, bool CheckClock, DateTimeOffset RangAt, bool Ringing, ResponderView[] Responders,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EscalatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClosureView? Closed,
-    bool NobodyNotified, bool IsMine, bool CanRespond, bool CanClose, bool CanMarkMistake);
+    bool NobodyNotified, bool SmsFailed, bool IsMine, bool CanRespond, bool CanClose, bool CanMarkMistake);
 
 public record EmergencySheetData(
     string Address, string[] Allergies, string[] Medications, ContactResponse[] Contacts);

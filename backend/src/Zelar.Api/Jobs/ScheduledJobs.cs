@@ -1,5 +1,6 @@
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Shifts;
@@ -8,7 +9,8 @@ namespace Zelar.Api.Jobs;
 
 /// <summary>Laço único dos trabalhos agendados. Cada um precisa poder rodar duas vezes sem repetir o efeito.</summary>
 public class ScheduledJobs(
-    IServiceScopeFactory scopes, IFileStore files, TimeProvider clock, ILogger<ScheduledJobs> logger)
+    IServiceScopeFactory scopes, IFileStore files, DeliveryBell bell, TimeProvider clock,
+    ILogger<ScheduledJobs> logger)
     : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
@@ -17,11 +19,17 @@ public class ScheduledJobs(
     {
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
+        // Primeiro: é o único com os minutos contados.
+        if (await EmergencyEscalation.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken))
+        {
+            bell.Ring();
+        }
+
         await PatientDataEndpoints.PurgeDueAsync(database, files, clock.GetUtcNow(), logger, cancellationToken);
         await ShiftJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
         // Depois das transições de turno, para avisar já sobre o que elas deixaram.
         await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
-        await PushOutbox.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
+        await DeliveryQueue.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

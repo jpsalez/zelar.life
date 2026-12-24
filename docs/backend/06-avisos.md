@@ -173,7 +173,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 ### Decisões tomadas na 4.4
 
 - O título do push é só o tipo do aviso e o apelido do paciente ("Hora do remédio: Dona Maria"), montado do `Kind`, nunca do título ou detalhe do item. O corpo fica vazio; o detalhe o app busca autenticado.
-- A fila sai por um serviço próprio (`Jobs/PushDispatcher`), a cada 10 s, e é acordada depois das rotas de emergência. Cada envio é reservado por 2 min antes de sair (`SKIP LOCKED`): duas instâncias não repetem, e uma queda no meio só atrasa. Queda entre o envio e a gravação repete o push, que a *tag* substitui no aparelho.
+- A fila sai por um serviço próprio (`Jobs/DeliveryDispatcher`, que desde a 4.5 também manda o SMS), a cada 10 s, e é acordada depois das rotas de emergência. Cada envio é reservado por 2 min antes de sair (`SKIP LOCKED`): duas instâncias não repetem, e uma queda no meio só atrasa. Queda entre o envio e a gravação repete o push, que a *tag* substitui no aparelho.
 - Na hora de enviar confere de novo: item não resolvido, aparelho ativo e ainda da pessoa, e acesso ao paciente. O que não passa é cancelado.
 - Falha passageira: até 5 tentativas, com 30 s, 2 min, 8 min e 32 min entre elas. Na emergência, até 30 tentativas a cada 10 s (cerca de 5 min).
 - Alarme calado não volta a tocar: se o aviso já tem `stopAlarm`, a nova tentativa sai sem `alarm`.

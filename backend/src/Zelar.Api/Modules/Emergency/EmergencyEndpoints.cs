@@ -13,15 +13,15 @@ public static class EmergencyEndpoints
     {
         var emergencies = api.MapGroup("/patients/{patientId:guid}/emergencies");
         // Sem o filtro de rota: quem foi removido ainda envia o que disparou antes.
-        WakePush(emergencies.MapPost("", TriggerAsync));
+        WakeDelivery(emergencies.MapPost("", TriggerAsync));
         emergencies.MapGet("/active", GetActiveAsync).Requires(Permission.View);
-        WakePush(emergencies.MapPost("/{id:guid}/responses", (
+        WakeDelivery(emergencies.MapPost("/{id:guid}/responses", (
             Guid patientId, Guid id, RespondEmergencyRequest request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
             EmergencyRules.RespondAsync(
                 database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
             .Requires(Permission.TriggerEmergency));
-        WakePush(emergencies.MapPost("/{id:guid}/close", (
+        WakeDelivery(emergencies.MapPost("/{id:guid}/close", (
             Guid patientId, Guid id, CloseEmergencyRequest request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
             EmergencyRules.CloseAsync(
@@ -30,11 +30,11 @@ public static class EmergencyEndpoints
         api.MapGet("/patients/{patientId:guid}/emergency-sheet", GetSheetAsync).Requires(Permission.View);
     }
 
-    /// <summary>O push da emergência sai logo depois do commit, sem esperar a volta do envio.</summary>
-    private static void WakePush(RouteHandlerBuilder route) => route.AddEndpointFilter(async (context, next) =>
+    /// <summary>Os envios da emergência saem logo depois do commit, sem esperar a volta do envio.</summary>
+    private static void WakeDelivery(RouteHandlerBuilder route) => route.AddEndpointFilter(async (context, next) =>
     {
         var result = await next(context);
-        context.HttpContext.RequestServices.GetRequiredService<PushBell>().Ring();
+        context.HttpContext.RequestServices.GetRequiredService<DeliveryBell>().Ring();
         return result;
     });
 

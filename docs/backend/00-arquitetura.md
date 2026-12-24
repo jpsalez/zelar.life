@@ -32,7 +32,7 @@ backend/
     Program.cs
     Common/                   erros, relógio, acesso ao paciente, auditoria, paginação
     Data/                     ZelarDbContext, migrações
-    Jobs/                     laço dos trabalhos agendados e, à parte, o envio de push
+    Jobs/                     laço dos trabalhos agendados e, à parte, o envio de push e SMS
     Modules/<Modulo>/         <Modulo>Endpoints.cs, entidades, regras, DTOs
   tests/Zelar.Tests/
 ```

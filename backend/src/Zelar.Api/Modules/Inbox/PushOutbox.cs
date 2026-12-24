@@ -4,20 +4,14 @@ using Zelar.Api.Data;
 
 namespace Zelar.Api.Modules.Inbox;
 
-/// <summary>
-/// Manda a fila de push fora de qualquer transação. Cada envio é reservado por um prazo antes de sair: outra
-/// instância não o pega, e uma queda no meio só o atrasa.
-/// </summary>
+/// <summary>Os envios de push da fila.</summary>
 public static class PushOutbox
 {
-    private const int BatchSize = 20;
     private const int MaxAttempts = 5;
     // Com 10 s entre elas, o alarme atravessa uns 5 minutos de provedor fora.
     private const int MaxUrgentAttempts = 30;
-    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan EmergencyRetry = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 
     private record Outgoing(Delivery Delivery, PushMessage Message, bool Urgent);
 
@@ -25,39 +19,24 @@ public static class PushOutbox
         ZelarDbContext database, IPushSender sender, TimeProvider clock, ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (await ClaimAsync(database, clock.GetUtcNow(), cancellationToken) is { Count: > 0 } claimed)
+        while (await DeliveryQueue.ClaimAsync(database, DeliveryChannel.Push, clock.GetUtcNow(), cancellationToken)
+            is { Count: > 0 } claimed)
         {
             var sendable = await SendableAsync(database, claimed, cancellationToken);
-            await CancelAsync(
+            await DeliveryQueue.CancelAsync(
                 database, [.. claimed.Except(sendable.Select(outgoing => outgoing.Delivery.Id))], cancellationToken);
             foreach (var outgoing in sendable)
             {
-                await SendAsync(database, sender, outgoing, clock, logger, cancellationToken);
+                var delivery = outgoing.Delivery;
+                await DeliveryQueue.AttemptAsync(
+                    database, delivery,
+                    () => SendAsync(database, sender, outgoing, clock, cancellationToken),
+                    outgoing.Urgent ? MaxUrgentAttempts : MaxAttempts,
+                    outgoing.Urgent ? EmergencyRetry : FirstRetry * Math.Pow(4, delivery.Attempts - 1),
+                    clock, logger, cancellationToken);
             }
         }
     }
-
-    /// <summary>Apaga o que já saiu da fila há tempo.</summary>
-    public static Task PurgeAsync(
-        ZelarDbContext database, DateTimeOffset now, CancellationToken cancellationToken) =>
-        database.Deliveries
-            .Where(delivery => delivery.Status != DeliveryStatus.Queued && delivery.NextAttemptAt < now - Retention)
-            .ExecuteDeleteAsync(cancellationToken);
-
-    /// <summary>Emergência primeiro.</summary>
-    private static Task<List<Guid>> ClaimAsync(
-        ZelarDbContext database, DateTimeOffset now, CancellationToken cancellationToken) =>
-        database.Database.SqlQuery<Guid>($"""
-            UPDATE "Deliveries" SET "NextAttemptAt" = {now + Lease}, "Attempts" = "Attempts" + 1
-            WHERE "Id" IN (
-                SELECT delivery."Id" FROM "Deliveries" AS delivery
-                JOIN "InboxItems" AS item ON item."Id" = delivery."InboxItemId"
-                WHERE delivery."Channel" = 'Push' AND delivery."Status" = 'Queued' AND delivery."NextAttemptAt" <= {now}
-                ORDER BY item."Kind" = 'Emergency' DESC, delivery."NextAttemptAt"
-                LIMIT {BatchSize}
-                FOR UPDATE OF delivery SKIP LOCKED)
-            RETURNING "Id" AS "Value"
-            """).ToListAsync(cancellationToken);
 
     /// <summary>
     /// Confere de novo na hora de enviar: aviso ainda de pé, aparelho ainda da pessoa e acesso ao paciente.
@@ -103,67 +82,19 @@ public static class PushOutbox
         return new(token, signal, title, alarm, item.Id, item.PatientId, item.Link, item.DedupKey);
     }
 
-    private static async Task SendAsync(
-        ZelarDbContext database, IPushSender sender, Outgoing outgoing, TimeProvider clock, ILogger logger,
+    /// <returns>O motivo de uma recusa definitiva do provedor.</returns>
+    private static async Task<string?> SendAsync(
+        ZelarDbContext database, IPushSender sender, Outgoing outgoing, TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var delivery = outgoing.Delivery;
-        try
+        if (await sender.SendAsync(outgoing.Message, cancellationToken) != PushResult.InvalidToken)
         {
-            var result = await sender.SendAsync(outgoing.Message, cancellationToken);
-            var now = clock.GetUtcNow();
-            if (result == PushResult.InvalidToken)
-            {
-                await database.Devices.Where(device => device.Id == delivery.DeviceId)
-                    .ExecuteUpdateAsync(set => set.SetProperty(device => device.RevokedAt, now), cancellationToken);
-                await FinishAsync(
-                    database, delivery.Id, DeliveryStatus.Failed, null, "invalid_token", cancellationToken);
-                return;
-            }
+            return null;
+        }
 
-            await FinishAsync(database, delivery.Id, DeliveryStatus.Sent, now, null, cancellationToken);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Só o tipo: a mensagem do provedor pode trazer o token ou o texto.
-            var error = exception.GetType().Name;
-            logger.LogWarning("Falha no envio {DeliveryId}: {Error}", delivery.Id, error);
-            await RetryAsync(database, outgoing, clock.GetUtcNow(), error, cancellationToken);
-        }
+        var now = clock.GetUtcNow();
+        await database.Devices.Where(device => device.Id == outgoing.Delivery.DeviceId)
+            .ExecuteUpdateAsync(set => set.SetProperty(device => device.RevokedAt, now), cancellationToken);
+        return "invalid_token";
     }
-
-    private static Task RetryAsync(
-        ZelarDbContext database, Outgoing outgoing, DateTimeOffset now, string error,
-        CancellationToken cancellationToken)
-    {
-        var delivery = outgoing.Delivery;
-        if (delivery.Attempts >= (outgoing.Urgent ? MaxUrgentAttempts : MaxAttempts))
-        {
-            return FinishAsync(database, delivery.Id, DeliveryStatus.Failed, null, error, cancellationToken);
-        }
-
-        var wait = outgoing.Urgent ? EmergencyRetry : FirstRetry * Math.Pow(4, delivery.Attempts - 1);
-        return Queued(database, [delivery.Id]).ExecuteUpdateAsync(
-            set => set.SetProperty(entity => entity.NextAttemptAt, now + wait)
-                .SetProperty(entity => entity.Error, error),
-            cancellationToken);
-    }
-
-    private static Task CancelAsync(
-        ZelarDbContext database, List<Guid> ids, CancellationToken cancellationToken) =>
-        Queued(database, ids).ExecuteUpdateAsync(
-            set => set.SetProperty(delivery => delivery.Status, DeliveryStatus.Canceled), cancellationToken);
-
-    private static Task FinishAsync(
-        ZelarDbContext database, Guid id, DeliveryStatus status, DateTimeOffset? sentAt, string? error,
-        CancellationToken cancellationToken) =>
-        Queued(database, [id]).ExecuteUpdateAsync(
-            set => set.SetProperty(delivery => delivery.Status, status)
-                .SetProperty(delivery => delivery.SentAt, sentAt)
-                .SetProperty(delivery => delivery.Error, error),
-            cancellationToken);
-
-    // O que foi cancelado enquanto saía continua cancelado.
-    private static IQueryable<Delivery> Queued(ZelarDbContext database, List<Guid> ids) =>
-        database.Deliveries.Where(delivery => ids.Contains(delivery.Id) && delivery.Status == DeliveryStatus.Queued);
 }

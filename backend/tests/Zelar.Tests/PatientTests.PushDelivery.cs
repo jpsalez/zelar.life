@@ -67,7 +67,7 @@ public sealed partial class PatientTests
     public async Task C7_Emergencia_sai_primeiro_com_alarme_e_acorda_o_envio()
     {
         var team = await QueuedQuestionAsync();
-        var bell = _api.Services.GetRequiredService<PushBell>();
+        var bell = _api.Services.GetRequiredService<DeliveryBell>();
 
         await ReadAsync(await TriggerAsync(team.Caregiver, team.PatientId, NewEmergency()));
         var rang = await bell.WaitAsync(TimeSpan.Zero, Cancellation);
@@ -208,7 +208,7 @@ public sealed partial class PatientTests
             sent.TrySetResult();
             return Task.FromResult(PushResult.Sent);
         };
-        using var dispatcher = ActivatorUtilities.CreateInstance<PushDispatcher>(_api.Services, _push);
+        using var dispatcher = ActivatorUtilities.CreateInstance<DeliveryDispatcher>(_api.Services, _push);
 
         await dispatcher.StartAsync(Cancellation);
         await sent.Task.WaitAsync(TimeSpan.FromSeconds(5), Cancellation);

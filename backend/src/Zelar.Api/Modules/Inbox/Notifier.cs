@@ -103,7 +103,10 @@ public static partial class Notifier
         database.InboxItems.Where(item => item.SubjectType == subjectType && subjectIds.Contains(item.SubjectId)
             && (kind == null || item.Kind == kind));
 
-    /// <summary>O que ainda estava na fila de envio não sai mais.</summary>
+    /// <summary>
+    /// O push que ainda estava na fila não sai mais. O SMS confere a emergência na hora de sair: o aviso substituído
+    /// por um toque novo não o cancela.
+    /// </summary>
     public static async Task CloseAsync(
         ZelarDbContext database, List<InboxItem> items, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -115,7 +118,8 @@ public static partial class Notifier
         items.ForEach(item => item.ResolvedAt = now);
         var ids = items.Select(item => item.Id).ToList();
         var queued = await database.Deliveries
-            .Where(delivery => ids.Contains(delivery.InboxItemId) && delivery.Status == DeliveryStatus.Queued)
+            .Where(delivery => ids.Contains(delivery.InboxItemId) && delivery.Channel == DeliveryChannel.Push
+                && delivery.Status == DeliveryStatus.Queued)
             .ToListAsync(cancellationToken);
         queued.ForEach(delivery => delivery.Status = DeliveryStatus.Canceled);
     }

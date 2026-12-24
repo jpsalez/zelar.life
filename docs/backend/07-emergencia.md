@@ -46,7 +46,7 @@ Base `/api/v1/patients/{patientId}`.
 | POST `/emergencies/{id}/close` | ver 4.2 | `{outcome, at?}` | `Emergency` | `forbidden`, `emergency_closed` |
 | GET `/emergency-sheet` | membro | | `EmergencySheetData` | `not_found` |
 
-`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede.
+`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém), `smsFailed` (algum SMS desta emergência não saiu; o registro é apagado após 30 dias) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede.
 
 ## 4. Regras
 
@@ -86,8 +86,8 @@ Base `/api/v1/patients/{patientId}`.
 
 1. Na transação: `Emergency`, itens da caixa e `Delivery` de push. O envio é do serviço em segundo plano, **acordado logo após o commit**, sem esperar o laço de 30 s (dúvida 2).
 2. Push de alta prioridade, canal próprio de emergência, com som: "Emergência: {nome do paciente}". Sem motivo nem dado de saúde.
-3. C7.3 (4.5): o job escala **cada linha de disparo**, inclusive as juntadas, em `ReceivedAt + 2 min`: a emergência-alvo aberta, `EscalatedAt` nulo na linha e nenhuma resposta com `At >=` esse `ReceivedAt` → cria `Delivery` `sms` para os responsáveis (menos quem disparou a linha) e grava `EscalatedAt`, na mesma transação. Contar de `RangAt` deixaria cada toque novo adiar o SMS. Com o laço de 30 s sai entre 2:00 e 2:30.
-4. SMS por `ISmsSender` (falso até haver fornecedor): "{Paciente}: emergência às HH:mm sem resposta. Abra o Zelar ou ligue." Falha: até 3 tentativas rápidas; o erro fica no `Delivery`, sem dado pessoal no log.
+3. C7.3 (4.5): o job escala **cada linha de disparo**, inclusive as juntadas, em `ReceivedAt + 2 min`: a emergência-alvo aberta, a linha não encerrada, `EscalatedAt` nulo nela e nenhuma resposta com `At >=` esse `ReceivedAt` → cria `Delivery` `sms` para os responsáveis ativos (menos quem disparou a linha) e grava `EscalatedAt`, na mesma transação, respeitando a cobertura e o teto da 4.5. Com SMS desta emergência ainda na fila, a linha espera a próxima rodada. Contar de `RangAt` deixaria cada toque novo adiar o SMS. Com o laço de 30 s sai entre 2:00 e 2:30.
+4. SMS por `ISmsSender` (falso até haver fornecedor): "{Paciente}: emergencia as HH:mm sem resposta. Abra o Zelar ou ligue." Sem acentos e só com GSM-7 (o apelido perde os diacríticos e o que não couber no alfabeto), até 160 caracteres, para cobrar um SMS só. Falha: até 3 tentativas, a cada 10 s; o erro fica no `Delivery`, sem dado pessoal no log.
 
 ### 4.4 Ficha
 
@@ -153,5 +153,24 @@ Testes: `C7_3_Sem_resposta_em_2_min_envia_sms`; `C7_3_Com_resposta_nao_envia`; e
 
 - **4.4 (feito):** o push marca `alarm` no aviso que toca; a primeira resposta ao último toque manda `stopAlarm` (silencioso) e o encerramento manda `emergencyClosed` ("Emergência encerrada: {nome}"). O canal próprio e o som são do sender real e do app (7.4).
 - Na Caixa de entrada o aviso de emergência só tem "Ver": `seen`, `resolve` e `false_alarm` da spec 05 não estão em `/inbox/{id}/actions`; o front usa as rotas da emergência (7.1).
-- **4.5:** escala por linha de disparo (4.3, item 3); o esquema já basta.
+- **SMS, fornecedor real:** implementar `ISmsSender` (o `DeliveryId` serve de chave de idempotência; o número é só DDD e celular, falta o `+55`).
+- **Relógio atrasado:** resposta online com `at` do aparelho anterior ao recebimento do disparo não conta, e o SMS sai mesmo com "Estou vendo" (erra para o lado seguro). Na 7.1 o front só manda `at` em resposta feita offline.
+- **Parada longa do servidor:** ao voltar, o job manda SMS de emergência antiga ainda aberta, com "as HH:mm" sem data.
+- **Telefone:** o cadastro aceita 10 ou 11 dígitos quaisquer (fixo passa e não recebe SMS; estrangeiro de 11 dígitos passa como brasileiro; `+55 11 9...` é recusado). Rever a validação junto do fornecedor real.
+- **Fornecedor real, tempo limite:** o lote de 20 é sequencial, com reserva de 2 min, e divide o laço com o push; o tempo limite precisa ficar abaixo de ~5 s.
+- **7.1:** `escalatedAt` diz que o disparo passou pela escalada, não que alguém recebeu SMS (pode não haver a quem mandar): a tela não deve afirmar o envio só por ele. Usar `smsFailed` para mostrar a falha.
+- **7.3:** em produção, o log de subida precisa avisar que o SMS é falso (`11-integracao.md`).
 - A ficha baixada por `/sync/changes` não gera auditoria; só o GET `/emergency-sheet`.
+
+### Decisões tomadas na 4.5
+
+- O `Delivery` de SMS é do aviso daquele disparo na Caixa (`emergency:{id do disparo}`); a restrição única (aviso, canal) garante um por disparo e destinatário. Sem tabela nem migração novas. Por isso, quem vira responsável depois do disparo não recebe o SMS dele.
+- **Um SMS cobre os toques anteriores:** quem já teve um SMS desta emergência enviado depois do recebimento do disparo não recebe outro por ele; a linha é marcada em `EscalatedAt` do mesmo jeito. O SMS na fila não cobre, porque ainda pode ser cancelado: enquanto houver um da emergência, a linha não é marcada nem auditada.
+- **Teto:** no máximo 5 SMS por hora (janela móvel) por paciente e destinatário, contando os na fila e os enviados. O push continua tocando e a auditoria registra quantos SMS saíram (`sms`). Não é por emergência: calaria para sempre um pedido legítimo numa emergência esquecida aberta.
+- **Custo no pior caso:** um disparo gera no máximo um SMS por responsável; toques repetidos sem resposta, no máximo 5 por hora por responsável (120 em 24 h). Falha do fornecedor repete até 3 tentativas; um fornecedor que aceite e não confirme, ou uma queda entre o envio e a gravação, pode cobrar a repetição.
+- Na hora de enviar confere de novo: emergência aberta, sem resposta depois do disparo, e quem recebe ainda responsável. Senão o envio é cancelado. Resposta que chegue com o envio já no fornecedor não o desfaz.
+- O aviso substituído por um toque novo cancela o push em fila, nunca o SMS.
+- Sem ninguém a quem mandar (só há responsável quem disparou), `EscalatedAt` é gravado e a auditoria `escalate` (ator: sistema) registra `sms: 0`. Telefone inválido: o envio fica `failed` (`invalid_phone`) e os outros saem.
+- Sem prazo de recuperação: após uma parada do servidor, o que ainda estiver aberto e sem resposta é escalado.
+- Push e SMS dividem a fila (`DeliveryQueue`) e o serviço de envio (`Jobs/DeliveryDispatcher`), que o job acorda ao escalar.
+- `EscalatedAt` e a auditoria já entram na exportação; o `Delivery` é registro técnico, não se exporta e é apagado com o aviso (30 dias depois do envio, ou no expurgo do paciente).
