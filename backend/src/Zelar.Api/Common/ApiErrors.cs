@@ -77,6 +77,8 @@ public static class ApiErrors
         StatusCodes.Status409Conflict => ("conflict", "Alguém alterou isto antes de você. Atualize e tente de novo."),
         StatusCodes.Status413PayloadTooLarge when path.Value!.Contains("/photos/") =>
             ("photo_too_large", "A foto passa de 10 MB."),
+        StatusCodes.Status413PayloadTooLarge when path.Value!.EndsWith("/prescription-readings") =>
+            ("photo_too_large", "A foto passa de 5 MB."),
         StatusCodes.Status413PayloadTooLarge => ("payload_too_large", "O envio é grande demais."),
         StatusCodes.Status429TooManyRequests => ("rate_limited", "Muitas tentativas. Aguarde um pouco."),
         >= StatusCodes.Status500InternalServerError => ("internal_error", "Algo deu errado. Tente de novo."),

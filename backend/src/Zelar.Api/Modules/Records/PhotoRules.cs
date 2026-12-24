@@ -14,6 +14,22 @@ public static class PhotoRules
                 && membership.RemovedAt == null
                 && (membership.Roles.Contains(Role.Responsible) || membership.Roles.Contains(Role.Caregiver))));
 
+    /// <summary>O tipo vem do conteúdo, e o que se grava ou se envia à IA já vai sem metadados.</summary>
+    public static async Task<(string ContentType, byte[] Content)> ReadImageAsync(
+        IFormFile file, int maxMegabytes, CancellationToken cancellationToken)
+    {
+        if (file.Length > maxMegabytes * 1024 * 1024)
+        {
+            throw new ApiError(409, "photo_too_large", $"A foto passa de {maxMegabytes} MB.");
+        }
+
+        using var buffer = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(buffer, cancellationToken);
+        return ImageMetadata.Strip(buffer.ToArray()) ?? throw InvalidType();
+    }
+
+    public static ApiError InvalidType() => new(409, "photo_type", "Envie uma imagem JPEG, PNG ou WebP.");
+
     /// <summary>Quando o consentimento de fotos é desmarcado. Quem chama já travou o paciente.</summary>
     public static async Task DeleteAllAsync(
         ZelarDbContext database, IFileStore files, Guid patientId, DateTimeOffset now,

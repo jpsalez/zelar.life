@@ -15,7 +15,11 @@ public sealed class FakeAssistantModel : IAssistantModel
 
     public Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken)
     {
-        Requests.Add(JsonNode.Parse(JsonSerializer.Serialize(request.RawBodyData))!);
+        lock (Requests)
+        {
+            Requests.Add(JsonNode.Parse(JsonSerializer.Serialize(request.RawBodyData))!);
+        }
+
         // Sem roteiro, responde sempre a mesma coisa.
         return _script.TryDequeue(out var step) ? step() : Task.FromResult(Response("end_turn", Text("Certo.")));
     }

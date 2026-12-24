@@ -45,7 +45,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `validation`, `consent_required` (só para gravar texto; apagar não exige), `conflict` |
 | GET `/accounts?from=&to=` | autor (os seus) ou responsável (todos; contrato 9.3a) | | `Note[]` da spec 07 | |
 | POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `ai_consent_required`, `validation`, `transcription_failed` |
-| POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` (`[]` = ilegível) | `forbidden`, `ai_consent_required`, `ai_unavailable` |
+| POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` com vazios (`[]` = ilegível) | `forbidden`, `consent_required`, `ai_consent_required`, `photo_type`, `photo_too_large`, `rate_limited`, `ai_unavailable` |
 
 A leitura das mensagens não exige consentimento (contrato 14.4: o que existe fica para leitura). `ai_consent_required` e `assistant_busy` são 409; `rate_limited` é 429; `ai_unavailable` e `transcription_failed` são 503 (ver dúvida 1).
 
@@ -200,9 +200,10 @@ Reenvio do mesmo `id` depois de uma falha nunca regrava o que o turno já gravou
 
 ### Foto da receita (5.6)
 
-- Chamada isolada: sem conversa e sem ferramentas; imagem em base64 (`BetaImageBlockParam`) e saída por esquema JSON (`OutputConfig.Format`). Sem transação.
-- Até 5 MB, `jpeg`, `png`, `webp`. A foto não é guardada.
-- O prompt manda transcrever só o que está escrito; o que faltar vem vazio (horários: lista vazia) e o formulário obriga a preencher. O servidor valida cada item. Nada é salvo sem o responsável revisar (contrato 2.11).
+- Chamada isolada: sem conversa e sem ferramentas; imagem em base64 (`BetaImageBlockParam`) e saída por esquema JSON (`OutputConfig.Format`). Sem transação durante a chamada.
+- Até 5 MB e 8000 px de lado (dimensão zero é recusada), `jpeg`, `png`, `webp`. EXIF e demais metadados saem antes do envio. A foto não é guardada.
+- O prompt manda transcrever só o que está escrito; o que faltar vem vazio (horários: lista vazia) e o formulário obriga a preencher. O servidor passa cada item pelas regras do plano e esvazia o que elas recusam. Nada é salvo sem o responsável revisar (contrato 2.11): quem grava é o POST do plano, com o aviso de alergia de sempre.
+- Cada leitura conta no limite diário de turnos da pessoa.
 
 ## 5. Correspondência
 
@@ -287,6 +288,17 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
+- 5.6, como ficou:
+  - Não vira proposta no chat: a leitura só preenche o formulário do plano, e o responsável revisa e salva cada item pela rota de sempre. Não há outro caminho de escrita.
+  - Vazio é: texto `""` em `name` e `strength`; nulo em `form`, `amount`, `route`, `days`, `condition`, `duration`, `prescribedBy` e `notes`; `schedule` sempre vem, com `times: []` ou, em `interval` e `as_needed`, `startsAt: ""`, `reason: ""` e 0 nos números. `lateToleranceMinutes` não vem (vale o do formulário). Só é descartado o item em que todos os campos vieram vazios. Qualquer campo de "se necessário" prevalece sobre horários, e o "de 8 em 8 horas" desse item é o intervalo mínimo. Número quebrado onde cabe inteiro vem vazio (no `propose_plan_change`, é erro da ferramenta).
+  - Sem `id` de pedido: nada é gravado, então reenviar lê de novo, cobra de novo e conta de novo no limite. A leitura conta como um `AssistantTurn` encerrado e sem mensagens (cria a `Conversation`, se não houver), mesmo quando a IA falha; imagem recusada antes da chamada não conta.
+  - A imagem não é reduzida no servidor (exigiria biblioteca): a API reduz sozinha acima de 2576 px de lado, até uns 4.800 tokens (cerca de US$ 0,02 no Opus 5.6). O app pode reduzir antes de enviar (7.4).
+  - CRM, CPF, endereço e dados do paciente ficam de fora por instrução ao modelo; o servidor não tem como garantir isso em `notes`, que a pessoa revisa antes de salvar. Nada da resposta vai a log, `AgentAction` ou auditoria.
+  - Recusa do modelo volta `[]`, como receita ilegível. Mais de 30 itens: `ai_unavailable`, sem cortar.
+  - A repetição em `schema_enforcement_failed` cobra duas vezes e conta uma no limite. Com o tempo de 60 s e 1 repetição do SDK, o pior caso da rota é de cerca de 4 min: medir com chave real na 5.8.
+  - GIF fica de fora por escolha. CRM ou CPF em `notes` dependem da instrução ao modelo e da revisão da pessoa.
+  - O corpo fica em memória (sem arquivo temporário), porque a foto original ainda leva o local. O limite diário é serializado por usuário (`pg_advisory_xact_lock`), sempre depois da trava do paciente.
+  - 5.8, com chave real: conferir se o esquema passa (inclusive o `""` nos enums) e a leitura de receitas manuscritas.
 - 5.5, como ficou:
   - Quem dispara é a regra do servidor, pelo mesmo `EmergencyRules.TriggerAsync` do botão; o modelo não tem ferramenta para isso. O motivo é fixo ("Aviso pelo assistente"): o texto da conversa não vai à emergência, ao aviso nem ao log. O termo grave não cria `CareSignal`.
   - A resposta leva `emergency: { id }` (a ativa) e o texto fixo antes do que o modelo escreveu. Se o turno falha (IA fora, sem consentimento, `assistant_busy`, limite), volta 200 só com o texto fixo, e essa resposta **não é guardada**: a mensagem não fica na conversa e some ao recarregar. Reenviar o mesmo `id` roda o turno e não dispara de novo.
@@ -304,6 +316,7 @@ Testes: limites, formato, áudio ausente do disco e do log.
   - `AgentAction` do nível 3 guarda o antes e o depois do cartão, este precedido do título (sem o contato, num convite); o de `propose_message` fica sem os dois, por ser texto de conversa.
   - `propose_schedule_change`: `repeat` é texto (`daily`, `weekdays:1,3,5`, `every:N`, `rotation:12x36`), com `until`; `shiftId` também leva o id do pedido em `approve` e `reject`. `get_schedule` passou a trazer os pedidos pendentes e, para o responsável, os convites; `get_pending_items`, o `questionId`.
   - Mudar, suspender ou reativar sem data um item que ainda não começou vale a partir do início previsto, que não muda. Mudar um item suspenso diz no cartão que ele continua suspenso.
+  - No `propose_plan_change`, horário (`times`, `everyHours`, `startsAt`) junto de campo de "se necessário" (`asNeededReason`, `minIntervalHours`, `maxPerDay`) é erro da ferramenta, para o modelo perguntar qual vale. Informar só os campos do outro tipo troca o tipo, e o cartão mostra o antes e o depois.
   - `propose_plan_change` não cria rotina de sinais vitais nem grava item que bate com alergia (isso se faz na tela, onde há o aviso para aceitar).
   - A exportação leva as propostas abertas de quem exporta.
   - `propose_supply_removal` (8.1) e `propose_report` (6.1) não existem ainda.

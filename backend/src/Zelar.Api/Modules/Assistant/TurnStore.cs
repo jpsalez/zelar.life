@@ -9,7 +9,7 @@ using Zelar.Api.Modules.Team;
 namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>As duas transações de um turno: a que o abre e a que o grava. Ambas com o paciente travado.</summary>
-public class TurnStore(
+public partial class TurnStore(
     ZelarDbContext database, AssistantTools tools, IOptions<AiOptions> options, TimeProvider clock)
 {
     public static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(3);
@@ -181,15 +181,7 @@ public class TurnStore(
             throw AssistantErrors.Busy();
         }
 
-        var used = await (
-            from turn in database.AssistantTurns
-            join owner in database.Conversations on turn.ConversationId equals owner.Id
-            where owner.UserId == conversation.UserId && turn.StartedAt > now.AddDays(-1)
-            select turn.Attempts).SumAsync(cancellationToken);
-        if (used >= options.Value.DailyLimit)
-        {
-            throw AssistantErrors.DailyLimit();
-        }
+        await RequireWithinDailyLimitAsync(conversation.UserId, now, cancellationToken);
 
         // Grava a liberação do preso antes, porque só um turno da conversa pode estar em andamento.
         await database.SaveChangesAsync(cancellationToken);

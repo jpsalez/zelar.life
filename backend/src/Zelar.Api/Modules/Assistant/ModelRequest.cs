@@ -15,7 +15,7 @@ public record ProposalOutcome(Guid Proposta, string? Ferramenta, string Desfecho
 /// <summary>O que vai ao modelo. Nada variável vem antes do histórico, para o cache valer.</summary>
 public static class ModelRequest
 {
-    private const int MaxTokens = 16000;
+    public const int MaxTokens = 16000;
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
 
     // Acentos como letras: o modelo lê o texto, e o escape só gastaria tokens.

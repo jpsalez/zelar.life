@@ -75,16 +75,20 @@ public class EmergencyTermsTests
     [InlineData("")]
     public void C7_1_Outras_palavras_nao_casam(string text) => Assert.False(EmergencyTerms.Matches(text));
 
+    /// <summary>Todos os códigos, em faixas: um por chamada custava 1,1 milhão de comparações.</summary>
     [Fact]
     public void C7_1_Nenhum_caractere_impede_a_comparacao()
     {
-        for (var code = 0; code <= 0x10FFFF; code++)
+        const int Block = 0x1000;
+        for (var start = 0; start <= 0x10FFFF; start += Block)
         {
             // O substituto solto não vira string por ConvertFromUtf32.
-            var character = code is >= 0xD800 and <= 0xDFFF
+            var characters = Enumerable.Range(start, Block).Select(code => code is >= 0xD800 and <= 0xDFFF
                 ? ((char)code).ToString()
-                : char.ConvertFromUtf32(code);
-            Assert.True(EmergencyTerms.Matches($"ela caiu {character}"), $"U+{code:X4}");
+                : char.ConvertFromUtf32(code));
+            Assert.True(
+                EmergencyTerms.Matches($"ela caiu {string.Join(' ', characters)}"),
+                $"U+{start:X4} a U+{start + Block - 1:X4}");
         }
     }
 }

@@ -11,9 +11,9 @@ namespace Zelar.Api.Modules.Records;
 public static class PhotoEndpoints
 {
     private const int MaxPhotosPerRecord = 4;
-    private const int MaxSizeBytes = 10 * 1024 * 1024;
+    private const int MaxSizeMegabytes = 10;
     // O corpo leva também os cabeçalhos do multipart e o createdAt.
-    private const int MaxBodyBytes = MaxSizeBytes + 64 * 1024;
+    private const int MaxBodyBytes = MaxSizeMegabytes * 1024 * 1024 + 64 * 1024;
     private static readonly TimeSpan UploaderWindow = TimeSpan.FromHours(24);
 
     public static void MapPhotos(this IEndpointRouteBuilder api)
@@ -38,7 +38,7 @@ public static class PhotoEndpoints
         }
 
         var userId = principal.UserId();
-        var (contentType, content) = await ReadImageAsync(file, cancellationToken);
+        var (contentType, content) = await PhotoRules.ReadImageAsync(file, MaxSizeMegabytes, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.RecordCare, cancellationToken);
         await CheckMayAttachAsync(database, userId, patientId, recordId, cancellationToken);
@@ -79,21 +79,6 @@ public static class PhotoEndpoints
             photo.PatientId, photo.UploadedByUserId, "create", nameof(Photo), photo.Id, photo.ReceivedAt);
         await database.SaveNewAsync("PK_Photos", cancellationToken);
         await files.SaveAsync(photo.StorageKey, content, cancellationToken);
-    }
-
-    /// <summary>O tipo vem do conteúdo, e o que se grava já vai sem metadados.</summary>
-    private static async Task<(string ContentType, byte[] Content)> ReadImageAsync(
-        IFormFile file, CancellationToken cancellationToken)
-    {
-        if (file.Length > MaxSizeBytes)
-        {
-            throw new ApiError(409, "photo_too_large", "A foto passa de 10 MB.");
-        }
-
-        using var buffer = new MemoryStream((int)file.Length);
-        await file.CopyToAsync(buffer, cancellationToken);
-        return ImageMetadata.Strip(buffer.ToArray())
-            ?? throw new ApiError(409, "photo_type", "Envie uma imagem JPEG, PNG ou WebP.");
     }
 
     private static async Task CheckMayAttachAsync(

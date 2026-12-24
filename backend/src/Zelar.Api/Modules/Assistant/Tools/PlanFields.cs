@@ -6,13 +6,13 @@ using Zelar.Api.Modules.Records;
 namespace Zelar.Api.Modules.Assistant.Tools;
 
 /// <summary>
-/// O <c>fields</c> do <c>propose_plan_change</c>: todos texto, vazio para "não informado", que numa mudança fica
-/// como está.
+/// Os campos de um item do plano escritos pelo modelo: todos texto, vazio para "não informado". Valem no
+/// <c>fields</c> do <c>propose_plan_change</c>, onde o vazio de uma mudança fica como está, e na leitura da receita.
 /// </summary>
 public static class PlanFields
 {
     private const string AllDays = "todos";
-    private const string NoEnd = "contínuo";
+    public const string NoEnd = "contínuo";
 
     private static readonly Dictionary<string, object> Properties = new()
     {
@@ -48,6 +48,9 @@ public static class PlanFields
         required = Properties.Keys,
         additionalProperties = false,
     });
+
+    public static Dictionary<string, object> Only(params string[] names) =>
+        names.ToDictionary(name => name, name => Properties[name]);
 
     /// <param name="current">O item em vigor; nulo na criação.</param>
     public static PlanData Read(ToolCall call, PlanItemKind kind, PlanData? current, DateOnly today)
@@ -114,38 +117,46 @@ public static class PlanFields
 
     private static Schedule Times(Func<string, string?> text, Schedule? current)
     {
+        bool Any(params string[] names) => names.Any(name => text(name) is not null);
+        var asNeededInformed = Any("asNeededReason", "minIntervalHours", "maxPerDay");
+        // Escolher um dos dois perderia o que a pessoa disse; no chat dá para perguntar.
+        if (asNeededInformed && Any("times", "everyHours", "startsAt"))
+        {
+            throw RecordRules.Invalid(
+                "O remédio é de horário certo ou \"se necessário\", não os dois. Pergunte à pessoa qual deles.");
+        }
+
         if (text("times") is { } times)
         {
             return new FixedTimes(List(times));
         }
 
-        if (text("everyHours") is not null || text("startsAt") is not null)
+        if (Any("everyHours", "startsAt"))
         {
             var interval = current as Interval;
             return new Interval(
-                (int?)Number(text("everyHours")) ?? interval?.EveryHours ?? 0,
+                Whole(text("everyHours")) ?? interval?.EveryHours ?? 0,
                 text("startsAt") ?? interval?.StartsAt ?? "");
         }
 
-        if (text("asNeededReason") is not null || text("minIntervalHours") is not null
-            || text("maxPerDay") is not null)
+        if (asNeededInformed)
         {
             var asNeeded = current as AsNeeded;
             return new AsNeeded(
                 text("asNeededReason") ?? asNeeded?.Reason ?? "",
                 Number(text("minIntervalHours")) ?? asNeeded?.MinIntervalHours ?? 0,
-                (int?)Number(text("maxPerDay")) ?? asNeeded?.MaxPerDay ?? 0);
+                Whole(text("maxPerDay")) ?? asNeeded?.MaxPerDay ?? 0);
         }
 
         return current ?? new Schedule();
     }
 
-    private static Days Days(Func<string, string?> text, Days? current, DateOnly today) =>
+    public static Days Days(Func<string, string?> text, Days? current, DateOnly today) =>
         (text("weekdays"), text("everyNDays")) switch
         {
             (AllDays, _) => new EveryDay(),
-            ({ } weekdays, _) => new Weekdays([.. List(weekdays).Select(day => (int)Number(day)!)]),
-            (_, { } every) => EveryN((int)Number(every)!, current, today),
+            ({ } weekdays, _) => new Weekdays([.. List(weekdays).Select(day => Whole(day)!.Value)]),
+            (_, { } every) => EveryN(Whole(every)!.Value, current, today),
             _ => current ?? new EveryDay(),
         };
 
@@ -153,12 +164,20 @@ public static class PlanFields
     private static EveryNDays EveryN(int every, Days? current, DateOnly today) =>
         current is EveryNDays same && same.Every == every ? same : new(every, today);
 
-    private static int? Minutes(Func<string, string?> text) => (int?)Number(text("lateToleranceMinutes"));
+    private static int? Minutes(Func<string, string?> text) => Whole(text("lateToleranceMinutes"));
 
-    private static string[] List(string text) =>
+    public static string[] List(string text) =>
         text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static double? Number(string? text)
+    /// <summary>Um número quebrado onde só cabe inteiro não é arredondado: seria chutar.</summary>
+    public static int? Whole(string? text) => Number(text) switch
+    {
+        null => null,
+        { } number when double.IsInteger(number) => (int)number,
+        _ => throw RecordRules.Invalid("Confira os números."),
+    };
+
+    public static double? Number(string? text)
     {
         if (text is null)
         {

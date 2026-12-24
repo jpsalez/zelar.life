@@ -12,12 +12,9 @@ using Zelar.Api.Common;
 
 namespace Zelar.Tests;
 
-public sealed class ApiErrorTests(ApiFactory factory) : IDisposable
+public sealed class ApiErrorTests(FailingApi failing) : IClassFixture<FailingApi>
 {
-    private readonly WebApplicationFactory<Program> _api = factory.CreateIsolated(builder =>
-        builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, FailingEndpoints>()));
-
-    public void Dispose() => _api.Dispose();
+    private readonly WebApplicationFactory<Program> _api = failing.Api;
 
     [Theory]
     [InlineData("/missing", HttpStatusCode.NotFound, "not_found")]
@@ -28,6 +25,7 @@ public sealed class ApiErrorTests(ApiFactory factory) : IDisposable
     [InlineData("/crash", HttpStatusCode.InternalServerError, "internal_error")]
     [InlineData("/too-large", HttpStatusCode.RequestEntityTooLarge, "payload_too_large")]
     [InlineData("/photos/too-large", HttpStatusCode.RequestEntityTooLarge, "photo_too_large")]
+    [InlineData("/prescription-readings", HttpStatusCode.RequestEntityTooLarge, "photo_too_large")]
     public async Task Errors_are_problem_json_with_a_stable_code(string path, HttpStatusCode status, string code)
     {
         using var client = _api.CreateClient();
@@ -52,6 +50,15 @@ public sealed class ApiErrorTests(ApiFactory factory) : IDisposable
         Assert.Equal("validation", invalid.GetProperty("code").GetString());
         Assert.Equal("Informe o nome.", invalid.GetProperty("errors").GetProperty("name")[0].GetString());
     }
+}
+
+/// <summary>Uma API só para a classe: as rotas que falham não têm estado.</summary>
+public sealed class FailingApi(ApiFactory factory) : IDisposable
+{
+    public WebApplicationFactory<Program> Api { get; } = factory.CreateIsolated(builder =>
+        builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, FailingEndpoints>()));
+
+    public void Dispose() => Api.Dispose();
 
     private class FailingEndpoints : IStartupFilter
     {
@@ -67,7 +74,7 @@ public sealed class ApiErrorTests(ApiFactory factory) : IDisposable
             endpoints.MapGet("/unauthenticated", () => Results.Unauthorized());
             endpoints.MapGet("/forbidden", () => Results.StatusCode(StatusCodes.Status403Forbidden));
             endpoints.MapGet("/number", (int value) => value);
-            foreach (var path in new[] { "/too-large", "/photos/too-large" })
+            foreach (var path in new[] { "/too-large", "/photos/too-large", "/prescription-readings" })
             {
                 endpoints.MapGet(path, () => Results.StatusCode(StatusCodes.Status413PayloadTooLarge));
             }

@@ -251,3 +251,12 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 
 - Termos graves repetidos no aparelho enviam `POST /emergencies` com origem `assistant`, que é o caminho do botão e toca sempre: online, cada mensagem voltaria a tocar. O app só dispara por conta própria sem internet, usando o id da mensagem como id da emergência; online, quem dispara é o servidor ao receber a mensagem.
 - A resposta do assistente traz `emergency: { id }`: abrir a tela de emergência, consultando `GET /emergencies/active`, também enquanto a resposta não chega.
+
+## Ajustes do front vindos da 5.6 (para a 7.1)
+
+- `readPrescription(patientId, photo)`: POST `P/plan/prescription-readings`, multipart, campo `photo` (JPEG, PNG ou WebP, até 5 MB e 8000 px; reduzir no aparelho a cerca de 2576 px de lado poupa envio). Sem consentimento de fotos também funciona.
+- Os itens podem vir com campos vazios (nulo, `""`, `0` ou `times: []`; `09-assistente.md`, "Anotado para depois"): o formulário mostra o campo em branco e exige o preenchimento, sem pôr valor por conta própria. O tipo do retorno deixa de ser `MedicationInput[]` estrito.
+- `[]`: "Não consegui ler a receita. Tente outra foto ou preencha à mão.". `photo_type`, `photo_too_large` e `rate_limited` mostram a `message`; `ai_unavailable` oferece tentar de novo (cada tentativa conta no limite diário).
+- Salvar cada item é o POST normal do plano, que pode responder `allergy_match`.
+- Conferir o tamanho (5 MB) **antes** de enviar: acima do limite do corpo o servidor corta o envio, e o app pode ver só erro de conexão no lugar de `photo_too_large` (visto com 6 MB).
+- O POST do plano recusa `form`, `route`, `days`, `condition` e `duration` vazios, mas aceita `strength: ""`: a exigência da força é só do formulário.

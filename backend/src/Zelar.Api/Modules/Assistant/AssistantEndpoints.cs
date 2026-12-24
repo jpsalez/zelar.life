@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
@@ -18,6 +19,7 @@ public static class AssistantEndpoints
         services.AddScoped<AssistantChat>();
         services.AddScoped<AssistantEmergency>();
         services.AddScoped<HandoffAiSummary>();
+        services.AddScoped<PrescriptionReader>();
         services.AddSingleton<SummaryLimiter>();
         services.AddScoped<AgentWrites>();
         services.AddScoped<UndoSaved>();
@@ -54,6 +56,12 @@ public static class AssistantEndpoints
         assistant.MapGet("/actions", GetActionsAsync).Requires(Permission.ManageData);
         var patient = api.MapGroup("/patients/{patientId:guid}");
         patient.MapPost("/handoffs/draft/ai-summary", SummarizeHandoffAsync).Requires(Permission.View);
+        patient.MapPost("/plan/prescription-readings", ReadPrescriptionAsync).Requires(Permission.Edit)
+            .WithMetadata(new RequestSizeLimitAttribute(PrescriptionReader.MaxBodyBytes))
+            // Sem arquivo temporário: a foto original, com o local, não vai para o disco.
+            .WithFormOptions(memoryBufferThreshold: PrescriptionReader.MaxBodyBytes)
+            // A conta vem no cabeçalho, não em cookie.
+            .DisableAntiforgery();
     }
 
     private static Task<Message> ConfirmAsync(
@@ -79,6 +87,11 @@ public static class AssistantEndpoints
         Guid patientId, ClaimsPrincipal principal, HandoffAiSummary summary,
         CancellationToken cancellationToken) =>
         new(await summary.SuggestAsync(patientId, principal.UserId(), cancellationToken));
+
+    private static Task<PrescriptionMedication[]> ReadPrescriptionAsync(
+        Guid patientId, IFormFile photo, ClaimsPrincipal principal, PrescriptionReader reader,
+        CancellationToken cancellationToken) =>
+        reader.ReadAsync(patientId, principal.UserId(), photo, cancellationToken);
 
     private static Task<MessagePage> GetMessagesAsync(
         Guid patientId, long? before, int? limit, ClaimsPrincipal principal, ZelarDbContext database,

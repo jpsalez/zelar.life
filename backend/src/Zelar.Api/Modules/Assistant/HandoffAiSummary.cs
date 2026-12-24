@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Anthropic.Exceptions;
 using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Common;
@@ -29,19 +28,9 @@ public class HandoffAiSummary(
         }
 
         limiter.Take(userId);
-        BetaMessage response;
-        try
-        {
-            response = await model.CreateAsync(
-                ModelRequest.Summary(options.Value, draft.Summary), cancellationToken);
-        }
-        catch (Exception exception) when (exception is AnthropicException or OperationCanceledException)
-        {
-            logger.LogWarning(
-                "Falha do modelo no resumo da passagem do paciente {PatientId}: {Exception}, pedido {RequestId}",
-                patientId, exception.GetType().Name, (exception as AnthropicApiException)?.RequestID);
-            throw AssistantErrors.Unavailable();
-        }
+        var response = await model.AskAsync(
+            ModelRequest.Summary(options.Value, draft.Summary), logger, "resumo da passagem", patientId,
+            cancellationToken);
 
         var text = ModelRequest.TextOf(response);
         // Recusa, corte ou um texto que o encerramento não aceitaria.

@@ -1,4 +1,5 @@
 using Anthropic;
+using Anthropic.Exceptions;
 using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Common;
@@ -26,4 +27,27 @@ public sealed class ClaudeModel(IOptions<AiOptions> options) : IAssistantModel
 
     public Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken) =>
         _client?.Beta.Messages.Create(request, cancellationToken) ?? throw AssistantErrors.Unavailable();
+}
+
+public static class AssistantModelCalls
+{
+    /// <summary>
+    /// Uma chamada isolada, fora da conversa: a falha vai ao log sem conteúdo e vira <c>ai_unavailable</c>.
+    /// </summary>
+    public static async Task<BetaMessage> AskAsync(
+        this IAssistantModel model, MessageCreateParams request, ILogger logger, string purpose, Guid patientId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await model.CreateAsync(request, cancellationToken);
+        }
+        catch (Exception exception) when (exception is AnthropicException or OperationCanceledException)
+        {
+            logger.LogWarning(
+                "Falha do modelo ({Purpose}) no paciente {PatientId}: {Exception}, pedido {RequestId}",
+                purpose, patientId, exception.GetType().Name, (exception as AnthropicApiException)?.RequestID);
+            throw AssistantErrors.Unavailable();
+        }
+    }
 }
