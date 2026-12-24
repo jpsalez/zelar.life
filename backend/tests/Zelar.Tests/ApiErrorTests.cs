@@ -21,6 +21,8 @@ public class ApiErrorTests(ApiFactory factory)
     [InlineData("/number?value=abc", HttpStatusCode.BadRequest, "validation")]
     [InlineData("/rule", HttpStatusCode.Conflict, "shift_already_active")]
     [InlineData("/crash", HttpStatusCode.InternalServerError, "internal_error")]
+    [InlineData("/too-large", HttpStatusCode.RequestEntityTooLarge, "payload_too_large")]
+    [InlineData("/photos/too-large", HttpStatusCode.RequestEntityTooLarge, "photo_too_large")]
     public async Task Errors_are_problem_json_with_a_stable_code(string path, HttpStatusCode status, string code)
     {
         using var client = CreateClient();
@@ -65,6 +67,11 @@ public class ApiErrorTests(ApiFactory factory)
             endpoints.MapGet("/unauthenticated", () => Results.Unauthorized());
             endpoints.MapGet("/forbidden", () => Results.StatusCode(StatusCodes.Status403Forbidden));
             endpoints.MapGet("/number", (int value) => value);
+            foreach (var path in new[] { "/too-large", "/photos/too-large" })
+            {
+                endpoints.MapGet(path, () => Results.StatusCode(StatusCodes.Status413PayloadTooLarge));
+            }
+
             endpoints.MapGet("/invalid", () => Results.ValidationProblem(
                 new Dictionary<string, string[]> { ["name"] = ["Informe o nome."] }));
             endpoints.MapGet("/rule", IResult () =>

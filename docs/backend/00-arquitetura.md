@@ -63,6 +63,7 @@ Um módulo usa outro chamando a classe de regras dele, direto. Nada de eventos e
 | 409 | `consent_required` | paciente sem consentimento ativo |
 | 409 | `ai_consent_required`, `photos_consent_required` | falta o consentimento opcional |
 | 409 | código próprio | regra de negócio (ex.: `shift_already_active`); é o padrão dos códigos dos módulos |
+| 413 | `payload_too_large`; `photo_too_large` no envio de foto | corpo acima do limite |
 | 426 | `app_outdated` | versão do app antiga demais (contrato 11.5); a fila do aparelho não é descartada |
 | 429 | `rate_limited`, `too_many_attempts` | limite de uso; login bloqueado |
 | 500 | `internal_error` | falha inesperada do servidor |

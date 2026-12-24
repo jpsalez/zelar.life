@@ -15,7 +15,7 @@ public static class DayTasks
     /// <param name="records">Os do dia e os de "se necessário" desde <see cref="AsNeededSince"/>.</param>
     public static CareTask[] Generate(
         IReadOnlyCollection<PlanItem> items, IReadOnlyCollection<CareRecord> records,
-        IReadOnlyDictionary<Guid, string> authorNames, DateOnly date, string timeZone, DateTimeOffset now)
+        RecordContext context, DateOnly date, string timeZone, DateTimeOffset now)
     {
         var active = records.Where(record => record.DeletedAt is null).ToArray();
         // O registro principal vem primeiro; os duplicados, na ordem em que chegaram.
@@ -53,7 +53,7 @@ public static class DayTasks
             var end = window is null ? at : WindowEnd(window, date, timeZone);
             var tolerance = data.LateToleranceMinutes!.Value;
             var responses = dose
-                .Select(record => CareRecordResponse.From(record, authorNames))
+                .Select(record => CareRecordResponse.From(record, context))
                 .ToArray();
             var status = dose.Any(record => record.Status == RecordStatus.Done)
                 ? RecordStatus.Done

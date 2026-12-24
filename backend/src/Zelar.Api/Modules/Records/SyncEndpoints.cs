@@ -49,7 +49,7 @@ public static class SyncEndpoints
         var next = (now - CursorSlack).UtcDateTime;
         if (await PatientAccess.WasRemovedAsync(database, principal.UserId(), patientId, cancellationToken))
         {
-            return new(next, AccessRemoved: true, [], null);
+            return new(next, AccessRemoved: true, [], [], null);
         }
 
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
@@ -58,10 +58,30 @@ public static class SyncEndpoints
             .Include(record => record.Edits)
             .OrderBy(record => record.At).ThenBy(record => record.Id)
             .ToListAsync(cancellationToken);
-        var names = await RecordQueries.UserNamesAsync(database, records, cancellationToken);
+        var viewerId = principal.UserId();
+        var context = await RecordQueries.ContextAsync(database, viewerId, records, cancellationToken);
+        var photos = await ChangedPhotos(database, patient.Id, records, cursor)
+            .VisibleTo(database, viewerId)
+            .OrderBy(photo => photo.ReceivedAt).ThenBy(photo => photo.Id)
+            .ToListAsync(cancellationToken);
         return new(
-            next, AccessRemoved: false, [.. records.Select(record => CareRecordResponse.From(record, names))],
+            next, AccessRemoved: false, [.. records.Select(record => CareRecordResponse.From(record, context))],
+            [.. photos.Select(PhotoResponse.From)],
             await PlanQueries.CurrentAsync(database, patient, now, cancellationToken));
+    }
+
+    /// <summary>Sem cursor, as dos registros enviados; com ele, as enviadas ou apagadas desde então.</summary>
+    private static IQueryable<Photo> ChangedPhotos(
+        ZelarDbContext database, Guid patientId, List<CareRecord> records, DateTimeOffset? cursor)
+    {
+        var photos = database.Photos.Where(photo => photo.PatientId == patientId);
+        if (cursor?.ToUniversalTime() is { } since)
+        {
+            return photos.Where(photo => photo.ReceivedAt >= since || photo.DeletedAt >= since);
+        }
+
+        var recordIds = records.Select(record => record.Id).ToList();
+        return photos.Where(photo => recordIds.Contains(photo.RecordId));
     }
 
     /// <summary>Sem cursor, os de hoje e dos 7 dias anteriores; com ele, o que mudou desde então.</summary>

@@ -25,6 +25,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<CareRecord> CareRecords => Set<CareRecord>();
     public DbSet<RecordEdit> RecordEdits => Set<RecordEdit>();
+    public DbSet<Photo> Photos => Set<Photo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -144,6 +145,13 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             edit.HasOne<CareRecord>().WithMany(record => record.Edits).HasForeignKey(entity => entity.RecordId);
             edit.Property(entity => entity.Before).HasColumnType("jsonb");
             edit.HasIndex(entity => new { entity.RecordId, entity.At });
+        });
+        modelBuilder.Entity<Photo>(photo =>
+        {
+            photo.Property(entity => entity.Id).ValueGeneratedNever();
+            photo.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            photo.HasOne<CareRecord>().WithMany().HasForeignKey(entity => entity.RecordId);
+            photo.HasIndex(entity => entity.RecordId);
         });
         modelBuilder.Entity<AuditEntry>(audit =>
         {

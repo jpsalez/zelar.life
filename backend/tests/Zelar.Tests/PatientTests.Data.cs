@@ -199,7 +199,7 @@ public sealed partial class PatientTests
         var text = await response.Content.ReadAsStringAsync(Cancellation);
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
-            ["audit", "consents", "exportedAt", "invitations", "members", "plan", "profile", "records"],
+            ["audit", "consents", "exportedAt", "invitations", "members", "photos", "plan", "profile", "records"],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
         var exported = Assert.Single(export["records"]!.AsArray())!;

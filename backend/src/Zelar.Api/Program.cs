@@ -30,6 +30,7 @@ builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).Add
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
+builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddHostedService<ScheduledJobs>();
 
 var app = builder.Build();
@@ -54,6 +55,7 @@ api.MapInvitations();
 api.MapPlan();
 api.MapContacts();
 api.MapRecords();
+api.MapPhotos();
 api.MapSync();
 
 app.Run();

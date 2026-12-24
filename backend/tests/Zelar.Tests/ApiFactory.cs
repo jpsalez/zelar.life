@@ -23,6 +23,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Database = $"zelar_test_{Guid.NewGuid():N}",
     }.ConnectionString;
 
+    /// <summary>Onde ficam os arquivos enviados nesta execução.</summary>
+    public string FilesPath { get; } = Directory.CreateTempSubdirectory("zelar_test_").FullName;
+
     public async ValueTask InitializeAsync()
     {
         await using var scope = Services.CreateAsyncScope();
@@ -37,11 +40,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         await base.DisposeAsync();
+        Directory.Delete(FilesPath, recursive: true);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Zelar", _connectionString);
+        builder.UseSetting("Files:Path", FilesPath);
         // Sem comandos do EF nem requisições no resultado dos testes.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         // Os testes rodam os trabalhos agendados à mão, com o relógio falso, sem rodada em paralelo.

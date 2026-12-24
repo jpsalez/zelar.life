@@ -27,7 +27,7 @@ public static class ApiErrors
             var problem = context.ProblemDetails;
             var error = context.Exception as ApiError;
             var (code, message) = error is null
-                ? Describe(context.HttpContext.Response.StatusCode)
+                ? Describe(context.HttpContext.Response.StatusCode, context.HttpContext.Request.Path)
                 : (error.Code, error.Message);
 
             problem.Extensions["code"] = code;
@@ -69,12 +69,15 @@ public static class ApiErrors
         app.UseStatusCodePages();
     }
 
-    private static (string Code, string Message) Describe(int status) => status switch
+    private static (string Code, string Message) Describe(int status, PathString path) => status switch
     {
         StatusCodes.Status401Unauthorized => ("unauthenticated", "Entre novamente para continuar."),
         StatusCodes.Status403Forbidden => ("forbidden", "Você não tem permissão para isso."),
         StatusCodes.Status404NotFound => ("not_found", "Não encontrado."),
         StatusCodes.Status409Conflict => ("conflict", "Alguém alterou isto antes de você. Atualize e tente de novo."),
+        StatusCodes.Status413PayloadTooLarge when path.Value!.Contains("/photos/") =>
+            ("photo_too_large", "A foto passa de 10 MB."),
+        StatusCodes.Status413PayloadTooLarge => ("payload_too_large", "O envio é grande demais."),
         StatusCodes.Status429TooManyRequests => ("rate_limited", "Muitas tentativas. Aguarde um pouco."),
         >= StatusCodes.Status500InternalServerError => ("internal_error", "Algo deu errado. Tente de novo."),
         _ => ("validation", "Confira os dados enviados."),

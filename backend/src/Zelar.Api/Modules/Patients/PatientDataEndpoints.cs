@@ -23,13 +23,41 @@ public static class PatientDataEndpoints
         patient.MapDelete("/deletion", UndoDeletionAsync);
     }
 
+    /// <summary>Apaga os pacientes com o prazo vencido. A falha em um não impede os demais.</summary>
+    public static async Task PurgeDueAsync(
+        ZelarDbContext database, IFileStore files, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var due = database.Patients.Where(patient => patient.DeleteAt <= now);
+        foreach (var patientId in await due.Select(patient => patient.Id).ToListAsync(cancellationToken))
+        {
+            try
+            {
+                await PurgeAsync(database, files, due, patientId, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError("Falha ao expurgar o paciente {PatientId}", patientId);
+            }
+        }
+    }
+
     /// <summary>
-    /// Apaga os pacientes com o prazo vencido. O resto sai junto pela exclusão em cascata: toda tabela nova com
-    /// dados do paciente precisa dela. Arquivos (tarefa 2.5) não saem assim e têm de ser apagados aqui, antes.
+    /// As linhas saem pela exclusão em cascata: toda tabela nova com dados do paciente precisa dela. Os arquivos saem
+    /// antes do commit: se falhar, a próxima rodada tenta de novo.
     /// </summary>
-    public static Task PurgeDueAsync(
-        ZelarDbContext database, DateTimeOffset now, CancellationToken cancellationToken) =>
-        database.Patients.Where(patient => patient.DeleteAt <= now).ExecuteDeleteAsync(cancellationToken);
+    private static async Task PurgeAsync(
+        ZelarDbContext database, IFileStore files, IQueryable<Patient> due, Guid patientId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        // Apagar confere o prazo de novo, depois de quem o estava desfazendo.
+        if (await due.Where(patient => patient.Id == patientId).ExecuteDeleteAsync(cancellationToken) > 0)
+        {
+            files.DeleteFolder(Photo.FolderOf(patientId));
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
 
     private static async Task<IResult> ExportAsync(
         Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
@@ -68,7 +96,8 @@ public static class PatientDataEndpoints
             .ToListAsync(cancellationToken);
         var meals = await PlanQueries.MealsAsync(database, patientId, now, cancellationToken);
         var plan = await PlanQueries.ExportAsync(database, patient, cancellationToken);
-        var records = await RecordQueries.ExportAsync(database, patientId, cancellationToken);
+        var records = await RecordQueries.ExportAsync(database, userId, patientId, cancellationToken);
+        var photos = await RecordQueries.ExportPhotosAsync(database, patientId, cancellationToken);
         var audit = await PatientEndpoints.ReadAuditAsync(
             database, database.AuditEntries.Where(entry => entry.PatientId == patientId), null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -77,7 +106,7 @@ public static class PatientDataEndpoints
             now, ProfileResponse.From(patient, coverage, meals), [.. consents.Select(ExportedConsent.From)], members,
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
-            plan, records, audit);
+            plan, records, photos, audit);
         return Results.File(
             JsonSerializer.SerializeToUtf8Bytes(export, ApiJson.Options), "application/json", "dados-paciente.json");
     }

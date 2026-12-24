@@ -138,6 +138,9 @@ Com o paciente travado, o servidor procura o registro ativo da dose antes de gra
 38. Ver (C3.9): responsável e cuidador, todas; familiar, só as que enviou. Vale no download e nas listagens (o registro omite ids que a pessoa não pode ver). Download sempre passa por `PatientAccess`; sem URL pública.
 39. A foto sobe depois do registro (spec 15). Limites: até 4 por registro, 10 MB, JPEG, PNG ou WebP, conferidos pelo conteúdo do arquivo; remover os metadados EXIF.
 40. Foto de registro desfeito não é servida. Apagar o paciente apaga os arquivos (C9.5).
+41. `Photo` (resposta): `id`, `recordId`, `contentType`, `sizeBytes`, `createdAt`, `deletedAt?`; o `CareRecord` traz `photoIds`. A exportação de dados leva os dados das fotos, sem os arquivos.
+42. O prazo de 24 h para quem enviou apagar conta do recebimento no servidor; apagar não exige consentimento ativo.
+43. Dos metadados fica só a orientação do JPEG, sem a qual a foto do celular aparece deitada.
 
 ## 5. Front e endpoints
 
@@ -202,6 +205,11 @@ Testes: `C1_6_Sem_consentimento_de_fotos_nao_entra`; `C3_9_Familiar_ve_so_as_sua
 
 ## 8. Anotado para depois
 
+- Corpo acima do limite: o servidor responde 413 `photo_too_large` e pode fechar a conexão antes de o aparelho terminar de enviar; o app deve conferir o tamanho antes.
+- Foto enviada ou apagada não muda `version` nem `updatedAt` do registro: o aparelho a recebe pela lista `photos` de `/sync/changes`.
+- Arquivo sem linha (commit que falhou sem reenvio) só sai no expurgo do paciente.
+- Linha de foto ativa sem arquivo (commit que falha depois de apagar o arquivo) faz o download dar 500 até repetirem a exclusão.
+- Ex-membro não envia foto de registro lançado antes da remoção (a rota dá 404): a exceção de ex-membro vale só para a fila e emergências, como diz a arquitetura. A foto pendente fica no aparelho.
 - Faixas para valores absurdos em `data` (ex.: sono negativo) não estão definidas.
 - `checkTime` é marcado só no lançamento; correção e desfazer com relógio errado não marcam.
 - A fila não confere `appVersion` (426 `app_outdated`): entra na 7.4.

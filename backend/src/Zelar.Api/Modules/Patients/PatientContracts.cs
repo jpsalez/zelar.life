@@ -186,7 +186,8 @@ public record DeletionResponse(DateTimeOffset DeleteAt);
 /// <summary>Cada módulo acrescenta a sua seção. Nada de códigos de convite, senhas ou hashes.</summary>
 public record PatientExport(
     DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
-    ExportedInvitation[] Invitations, PlanExport Plan, ExportedCareRecord[] Records, AuditItem[] Audit);
+    ExportedInvitation[] Invitations, PlanExport Plan, ExportedCareRecord[] Records, ExportedPhoto[] Photos,
+    AuditItem[] Audit);
 
 public record ExportedConsent(
     GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,

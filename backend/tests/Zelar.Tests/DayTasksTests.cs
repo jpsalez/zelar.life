@@ -350,5 +350,7 @@ public class DayTasksTests
     }
 
     private CareTask[] Generate(DateOnly date, DateTimeOffset now, string timeZone = SaoPaulo) => DayTasks.Generate(
-        _items, _records, new Dictionary<Guid, string> { [AuthorId] = "Carla" }, date, timeZone, now);
+        _items, _records, new(new Dictionary<Guid, string> { [AuthorId] = "Carla" }, NoPhotos), date, timeZone, now);
+
+    private static readonly ILookup<Guid, Guid> NoPhotos = Array.Empty<Guid>().ToLookup(id => id);
 }

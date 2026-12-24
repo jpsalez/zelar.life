@@ -1,10 +1,12 @@
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
 
 namespace Zelar.Api.Jobs;
 
 /// <summary>Laço único dos trabalhos agendados. Cada um precisa poder rodar duas vezes sem repetir o efeito.</summary>
-public class ScheduledJobs(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ScheduledJobs> logger)
+public class ScheduledJobs(
+    IServiceScopeFactory scopes, IFileStore files, TimeProvider clock, ILogger<ScheduledJobs> logger)
     : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
@@ -13,7 +15,7 @@ public class ScheduledJobs(IServiceScopeFactory scopes, TimeProvider clock, ILog
     {
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
-        await PatientDataEndpoints.PurgeDueAsync(database, clock.GetUtcNow(), cancellationToken);
+        await PatientDataEndpoints.PurgeDueAsync(database, files, clock.GetUtcNow(), logger, cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

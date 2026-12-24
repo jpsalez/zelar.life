@@ -24,7 +24,7 @@ public static class RecordEndpoints
     }
 
     private static async Task<CareTask[]> GetTasksAsync(
-        Guid patientId, string date, ZelarDbContext database, TimeProvider clock,
+        Guid patientId, string date, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var day = RecordRules.ParseDate(date);
@@ -41,8 +41,8 @@ public static class RecordEndpoints
             .Include(record => record.Edits)
             .Where(record => record.PatientId == patientId && (record.ScheduledDate == day || record.At > since))
             .ToListAsync(cancellationToken);
-        var names = await RecordQueries.UserNamesAsync(database, records, cancellationToken);
-        return DayTasks.Generate(items, records, names, day, patient.TimeZone, now);
+        var context = await RecordQueries.ContextAsync(database, principal.UserId(), records, cancellationToken);
+        return DayTasks.Generate(items, records, context, day, patient.TimeZone, now);
     }
 
     private static async Task<Dictionary<string, VitalsRange>> GetVitalsRangesAsync(
@@ -51,7 +51,8 @@ public static class RecordEndpoints
             await PlanQueries.ItemsAsync(database, patientId, cancellationToken), clock.GetUtcNow());
 
     private static async Task<ExtraRecord[]> GetExtraRecordsAsync(
-        Guid patientId, string date, string scope, ZelarDbContext database, CancellationToken cancellationToken)
+        Guid patientId, string date, string scope, ClaimsPrincipal principal, ZelarDbContext database,
+        CancellationToken cancellationToken)
     {
         if (scope != "extra")
         {
@@ -72,19 +73,20 @@ public static class RecordEndpoints
                 && record.At >= start && record.At < end)
             .OrderBy(record => record.At).ThenBy(record => record.Id)
             .ToListAsync(cancellationToken);
-        var names = await RecordQueries.UserNamesAsync(database, records, cancellationToken);
+        var context = await RecordQueries.ContextAsync(database, principal.UserId(), records, cancellationToken);
         return
         [
             .. records.Select(record => new ExtraRecord(
-                CareRecordResponse.From(record, names), record.PlanItemId is null ? null : record.Title)),
+                CareRecordResponse.From(record, context), record.PlanItemId is null ? null : record.Title)),
         ];
     }
 
     private static async Task<CareRecordResponse> GetRecordAsync(
-        Guid patientId, Guid recordId, ZelarDbContext database, CancellationToken cancellationToken) =>
+        Guid patientId, Guid recordId, ClaimsPrincipal principal, ZelarDbContext database,
+        CancellationToken cancellationToken) =>
         await RecordQueries.ResponseAsync(
-            database, await RecordQueries.FindAsync(database, patientId, recordId, cancellationToken),
-            cancellationToken);
+            database, principal.UserId(),
+            await RecordQueries.FindAsync(database, patientId, recordId, cancellationToken), cancellationToken);
 
     private static async Task<IResult> CreateAsync(
         Guid patientId, RecordDraft draft, [FromHeader(Name = "X-Device-Time")] DateTimeOffset? deviceTime,

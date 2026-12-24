@@ -21,6 +21,9 @@ public record UndoRequest(DateTimeOffset CreatedAt);
 /// <summary>De onde veio o lançamento: a fila do aparelho tem regras próprias (contrato 10).</summary>
 public record RecordOrigin(DateTimeOffset? DeviceTime, bool FromOutbox);
 
+/// <summary>O que a resposta de um registro junta de fora dele; as fotos, só as que quem pede pode ver.</summary>
+public record RecordContext(IReadOnlyDictionary<Guid, string> Names, ILookup<Guid, Guid> PhotoIds);
+
 public record RecordCorrection(string Name, DateTimeOffset At, string Reason, JsonNode Before);
 
 /// <summary>Um registro do dia fora das tarefas: avulso ou "se necessário".</summary>
@@ -39,21 +42,22 @@ public record CareRecordResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OverLimitReason,
     RecordAuthor By, bool OffShift, bool ByFamily, RecordFlag[] Flags,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DeletedAt,
-    JsonNode Data, uint Version, RecordCorrection[] Corrections)
+    JsonNode Data, uint Version, RecordCorrection[] Corrections, Guid[] PhotoIds)
 {
-    public static CareRecordResponse From(CareRecord record, IReadOnlyDictionary<Guid, string> userNames) => new(
+    public static CareRecordResponse From(CareRecord record, RecordContext context) => new(
         record.Id, record.PatientId,
         record is { PlanItemId: { } itemId, ScheduledDate: { } date }
             ? TaskIdOf(itemId, date, record.ScheduledTime)
             : null,
         record.Status, record.Reason, record.At, record.CreatedAt, record.ReceivedAt, record.PlanVersion, record.Note,
-        record.OverLimitReason, new(userNames[record.AuthorUserId], record.Via), record.OffShift, record.ByFamily,
+        record.OverLimitReason, new(context.Names[record.AuthorUserId], record.Via), record.OffShift, record.ByFamily,
         record.Flags,
         record.DeletedAt, JsonNode.Parse(record.Data)!, record.Version,
         [
             .. record.Edits.OrderBy(edit => edit.ReceivedAt).Select(edit => new RecordCorrection(
-                userNames[edit.UserId], edit.At, edit.Reason, JsonNode.Parse(edit.Before)!)),
-        ]);
+                context.Names[edit.UserId], edit.At, edit.Reason, JsonNode.Parse(edit.Before)!)),
+        ],
+        record.DeletedAt is null ? [.. context.PhotoIds[record.Id]] : []);
 
     /// <summary>O aparelho sem internet monta o mesmo texto.</summary>
     public static string TaskIdOf(Guid planItemId, DateOnly date, TimeOnly? time) => time is null
@@ -65,6 +69,16 @@ public record CareRecordResponse(
 public record ExportedCareRecord(
     CareRecordResponse Record, string Title, RecordType Type, bool IsDuplicate,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DeletedBy);
+
+public record PhotoResponse(
+    Guid Id, Guid RecordId, string ContentType, int SizeBytes, DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DeletedAt)
+{
+    public static PhotoResponse From(Photo photo) => new(
+        photo.Id, photo.RecordId, photo.ContentType, photo.SizeBytes, photo.CreatedAt, photo.DeletedAt);
+}
+
+public record ExportedPhoto(PhotoResponse Photo, string UploadedBy);
 
 public enum TaskKind
 {

@@ -20,12 +20,16 @@ public sealed partial class PatientTests : IDisposable
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
     private readonly NoticeLog _notices = new();
     private readonly WebApplicationFactory<Program> _api;
+    private readonly string _filesPath;
 
-    public PatientTests(ApiFactory factory) =>
+    public PatientTests(ApiFactory factory)
+    {
+        _filesPath = factory.FilesPath;
         _api = factory.WithWebHostBuilder(builder => builder
             .UseSetting("Logging:LogLevel:Notifier", "Information")
             .ConfigureLogging(logging => logging.AddProvider(_notices))
             .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_clock)));
+    }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 

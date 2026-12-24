@@ -114,6 +114,15 @@ public static class PatientAccess
         }
     }
 
+    public static async Task RequirePhotosConsentAsync(
+        ZelarDbContext database, Guid patientId, CancellationToken cancellationToken)
+    {
+        if (!(await RequireConsentAsync(database, patientId, cancellationToken)).Photos)
+        {
+            throw new ApiError(409, "photos_consent_required", "Falta o consentimento para guardar fotos.");
+        }
+    }
+
     private static async Task<Membership> MembershipAsync(
         ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken) =>
         await database.Memberships.AsNoTracking().SingleOrDefaultAsync(

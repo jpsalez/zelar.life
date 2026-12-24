@@ -31,5 +31,5 @@ public record RecordTarget(Guid Id);
 
 // Cursor em DateTime UTC: sai com "Z", e o "+00:00" de um DateTimeOffset viraria espaço na consulta.
 public record SyncChanges(
-    DateTime Cursor, bool AccessRemoved, CareRecordResponse[] Records,
+    DateTime Cursor, bool AccessRemoved, CareRecordResponse[] Records, PhotoResponse[] Photos,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CarePlan? Plan);

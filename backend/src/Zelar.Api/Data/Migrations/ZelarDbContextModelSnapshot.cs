@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224043329_RecordUpdatedAt";
+    public override string LastMigrationId => "20261224050328_Photos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -615,6 +615,49 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CareRecords");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Records.Photo", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("RecordId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SizeBytes")
+                    .HasColumnType("integer");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("UploadedByUserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId");
+
+                b.HasIndex("RecordId");
+
+                b.ToTable("Photos");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Records.RecordEdit", b =>
             {
                 b.Property<Guid>("Id")
@@ -852,6 +895,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("PlanItemId")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Records.Photo", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Records.CareRecord", null)
+                    .WithMany()
+                    .HasForeignKey("RecordId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Records.RecordEdit", b =>

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
@@ -35,7 +34,7 @@ public static class RecordWriter
             database, userId, patientId, origin.FromOutbox ? draft.CreatedAt : null, cancellationToken);
         if (await ExistingAsync(database, userId, patientId, draft.Id, cancellationToken) is { } existing)
         {
-            return (await RecordQueries.ResponseAsync(database, existing, cancellationToken), false);
+            return (await RecordQueries.ResponseAsync(database, userId, existing, cancellationToken), false);
         }
 
         await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
@@ -44,15 +43,15 @@ public static class RecordWriter
         var dose = await DoseOfAsync(database, patient, draft.TaskId, entry, cancellationToken);
         // A fila nunca descarta um registro (contrato 10.4).
         var others = await OtherRecordsAsync(
-            database, patientId, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
+            database, userId, patientId, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
         var record = await NewRecordAsync(
             database, userId, patientId, draft, entry, dose, roles, now, cancellationToken);
         await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
         database.Add(record);
         await NotifyAsync(database, record, NoticesOf(record), cancellationToken);
-        await SaveNewAsync(database, cancellationToken);
+        await database.SaveNewAsync("PK_CareRecords", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return (await RecordQueries.ResponseAsync(database, record, cancellationToken), true);
+        return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
     }
 
     /// <returns><c>Applied</c> é falso no reenvio, pela fila, de uma correção já feita.</returns>
@@ -67,7 +66,7 @@ public static class RecordWriter
         var (at, createdAt) = (change.At.ToUniversalTime(), change.CreatedAt.ToUniversalTime());
         if (fromOutbox && record.Edits.Any(edit => edit.UserId == userId && edit.At == createdAt))
         {
-            return (await RecordQueries.ResponseAsync(database, record, cancellationToken), false);
+            return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), false);
         }
 
         await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
@@ -81,7 +80,7 @@ public static class RecordWriter
         {
             throw new ApiError(
                 409, "conflict", "Alguém alterou este registro antes de você. Confira e tente de novo.",
-                await RecordQueries.ResponseAsync(database, record, cancellationToken));
+                await RecordQueries.ResponseAsync(database, userId, record, cancellationToken));
         }
 
         var (previousStatus, previousAt) = (record.Status, record.At);
@@ -89,7 +88,7 @@ public static class RecordWriter
         await NotifyCorrectionAsync(database, record, previousStatus, previousAt, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return (await RecordQueries.ResponseAsync(database, record, cancellationToken), true);
+        return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
     }
 
     private static async Task NotifyCorrectionAsync(
@@ -206,23 +205,7 @@ public static class RecordWriter
             .SingleOrDefaultAsync(record => record.Id == recordId, cancellationToken);
         return existing is null || (existing.PatientId == patientId && existing.AuthorUserId == userId)
             ? existing
-            : throw IdInUse();
-    }
-
-    private static ApiError IdInUse() => new(409, "id_in_use", "Não foi possível usar este identificador.");
-
-    private static async Task SaveNewAsync(ZelarDbContext database, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        // O mesmo id enviado ao mesmo tempo em dois pacientes, que a trava não serializa.
-        catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException { ConstraintName: "PK_CareRecords" })
-        {
-            throw IdInUse();
-        }
+            : throw ClientIds.InUse();
     }
 
     private static Entry Read(RecordDraft draft)
@@ -250,7 +233,8 @@ public static class RecordWriter
 
     /// <summary>Os já ativos na mesma dose; sem permissão para duplicar, recusa mostrando o que existe.</summary>
     private static async Task<List<CareRecord>> OtherRecordsAsync(
-        ZelarDbContext database, Guid patientId, Dose? dose, bool mayDuplicate, CancellationToken cancellationToken)
+        ZelarDbContext database, Guid userId, Guid patientId, Dose? dose, bool mayDuplicate,
+        CancellationToken cancellationToken)
     {
         if (dose is not { Time: not null })
         {
@@ -263,7 +247,7 @@ public static class RecordWriter
             ? others
             : throw new ApiError(
                 409, "dose_already_recorded", "Esta dose já foi registrada.",
-                await RecordQueries.ResponseAsync(database, others[0], cancellationToken));
+                await RecordQueries.ResponseAsync(database, userId, others[0], cancellationToken));
     }
 
     private static async Task<CareRecord> NewRecordAsync(
