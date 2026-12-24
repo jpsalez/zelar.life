@@ -27,6 +27,13 @@ public static partial class EmergencyRules
         if (emergency.ClosedAt is null && (advances || current!.At < emergency.RangAt))
         {
             Answer(emergency, current, userId, request, now);
+            // Só a resposta ao último toque o cala: uma atrasada, feita antes dele, não sabia dele.
+            if (HappenedAt(request.At, now) >= emergency.RangAt)
+            {
+                await Notifier.SignalEmergencyAsync(
+                    database, emergency.Id, PushSignal.StopAlarm, now, cancellationToken);
+            }
+
             database.AddAudit(
                 patientId, userId, "respond", nameof(Emergency), emergency.Id, now, after: new { request.Action });
             await database.SaveChangesAsync(cancellationToken);
@@ -142,6 +149,8 @@ public static partial class EmergencyRules
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         MarkClosed(database, emergency, userId, request, now);
+        await Notifier.SignalEmergencyAsync(
+            database, emergency.Id, PushSignal.EmergencyClosed, now, cancellationToken);
         await Notifier.ResolveAsync(
             database, SubjectTypes.Emergency, [emergency.Id.ToString()], now, cancellationToken);
     }

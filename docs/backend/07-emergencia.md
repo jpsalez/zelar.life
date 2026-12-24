@@ -151,7 +151,7 @@ Testes: `C7_3_Sem_resposta_em_2_min_envia_sms`; `C7_3_Com_resposta_nao_envia`; e
 
 ## Anotado para depois
 
-- **4.4:** `Delivery` em `Notifier.NotifyAsync`; canal próprio, acordar o envio depois do commit de `EmergencyRules`, push silencioso de "parar o som" na primeira resposta e push de encerramento. Aviso de emergência com `Pending` falso (chegou já encerrada) é informação e não toca.
+- **4.4 (feito):** o push marca `alarm` no aviso que toca; a primeira resposta ao último toque manda `stopAlarm` (silencioso) e o encerramento manda `emergencyClosed` ("Emergência encerrada: {nome}"). O canal próprio e o som são do sender real e do app (7.4).
 - Na Caixa de entrada o aviso de emergência só tem "Ver": `seen`, `resolve` e `false_alarm` da spec 05 não estão em `/inbox/{id}/actions`; o front usa as rotas da emergência (7.1).
 - **4.5:** escala por linha de disparo (4.3, item 3); o esquema já basta.
 - A ficha baixada por `/sync/changes` não gera auditoria; só o GET `/emergency-sheet`.

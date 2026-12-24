@@ -263,6 +263,12 @@ public sealed class AuthTests : IDisposable
     public async Task Password_reset_works_once_and_ends_every_session_and_lock()
     {
         var session = await ReadSessionAsync(await SignUpAsync());
+        using var register = new HttpRequestMessage(HttpMethod.Put, "/api/v1/devices")
+        {
+            Content = JsonContent.Create(new { pushToken = "celular", platform = "android", appVersion = "1.0" }),
+            Headers = { Authorization = new("Bearer", session.AccessToken) },
+        };
+        (await _client.SendAsync(register, Cancellation)).EnsureSuccessStatusCode();
         for (var attempt = 0; attempt < 5; attempt++)
         {
             await SignInAsync("errada");
@@ -282,6 +288,8 @@ public sealed class AuthTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(Password)).StatusCode);
         var renewed = await ReadSessionAsync(await SignInAsync("senha-nova-2"));
         Assert.True(renewed.User.EmailConfirmed);
+        await using var scope = _api.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<ZelarDbContext>().Devices.AnyAsync(Cancellation));
     }
 
     [Fact]

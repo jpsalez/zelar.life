@@ -243,6 +243,8 @@ public static class AuthEndpoints
         await database.RefreshTokens
             .Where(token => token.UserId == userId && token.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(token => token.RevokedAt, now), cancellationToken);
+        // As sessões caíram: os aparelhos delas também deixam de receber avisos.
+        await database.Devices.Where(device => device.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();
     }

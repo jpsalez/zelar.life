@@ -21,6 +21,7 @@ public class ScheduledJobs(
         await ShiftJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
         // Depois das transições de turno, para avisar já sobre o que elas deixaram.
         await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
+        await PushOutbox.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

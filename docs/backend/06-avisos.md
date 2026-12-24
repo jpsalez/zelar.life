@@ -30,7 +30,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 Único `(RecipientUserId, DedupKey)`. Índices: `(RecipientUserId, ResolvedAt, CreatedAt desc)`, `(SubjectType, SubjectId)`. `actions` não se grava: é calculado na leitura, pelo tipo e pelo papel atual.
 
-**Delivery**: Id, InboxItemId, Channel (`push|sms|email`), DeviceId?, Status (`queued|sent|failed|canceled`), Attempts, NextAttemptAt, SentAt?, Error?. Único `(InboxItemId, Channel, DeviceId)`, com nulos não distintos.
+**Delivery**: Id, InboxItemId, Channel (`push|sms|email`), DeviceId?, Signal (`notice|stopAlarm|emergencyClosed`), Status (`queued|sent|failed|canceled`), Attempts, NextAttemptAt, SentAt?, Error?. Único `(InboxItemId, Channel, DeviceId, Signal)`, com nulos não distintos. Sai junto com o item. Sem chave estrangeira para o aparelho: o envio de um aparelho removido é cancelado.
 
 **Device**: Id, UserId, PushToken (único), Platform (`android`), AppVersion, LastSeenAt, RevokedAt?.
 
@@ -170,6 +170,21 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - Ler o item que representa um grupo marca todos os itens dele.
 - A Caixa não entra em `/sync/changes` (precisa de internet, como a spec).
 
+### Decisões tomadas na 4.4
+
+- O título do push é só o tipo do aviso e o apelido do paciente ("Hora do remédio: Dona Maria"), montado do `Kind`, nunca do título ou detalhe do item. O corpo fica vazio; o detalhe o app busca autenticado.
+- A fila sai por um serviço próprio (`Jobs/PushDispatcher`), a cada 10 s, e é acordada depois das rotas de emergência. Cada envio é reservado por 2 min antes de sair (`SKIP LOCKED`): duas instâncias não repetem, e uma queda no meio só atrasa. Queda entre o envio e a gravação repete o push, que a *tag* substitui no aparelho.
+- Na hora de enviar confere de novo: item não resolvido, aparelho ativo e ainda da pessoa, e acesso ao paciente. O que não passa é cancelado.
+- Falha passageira: até 5 tentativas, com 30 s, 2 min, 8 min e 32 min entre elas. Na emergência, até 30 tentativas a cada 10 s (cerca de 5 min).
+- Alarme calado não volta a tocar: se o aviso já tem `stopAlarm`, a nova tentativa sai sem `alarm`.
+- Cada conta guarda os 10 aparelhos vistos por último; os outros são apagados no registro.
+- O laço dos trabalhos agendados apaga a `Delivery` fora da fila há mais de 30 dias.
+- `tag` = `DedupKey` (regra 4.3.4); o agrupamento de 3 ou mais iguais no aparelho fica com o app.
+- O token é do aparelho: quem o registra o leva. O app chama `DELETE /devices/{token}` antes de sair da conta; redefinir a senha apaga todos os aparelhos da conta. Token com `/` ou espaço é recusado.
+- `Device` é dado da conta: não entra na exportação nem no expurgo do paciente. `Delivery` segue o aviso e é apagada com ele; é registro técnico e não se exporta.
+- Aviso reaberto por Desfazer não toca de novo, e quem registra o aparelho não recebe o que já estava na caixa.
+- Não há conta no Firebase: `FakePushSender` só registra no log o sinal e o id do aviso.
+
 ### Decisões tomadas na 4.2
 
 - O agendador roda no laço de 30 s, depois das transições de turno. Uma passada sem travas compara o que deveria existir com o que existe; só o paciente com diferença é travado, relido e gravado.
@@ -192,10 +207,11 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - "Me prontifico" pela Caixa não tem Desfazer (a spec 05 mostra 6 s); desiste-se pela Escala.
 - Plantão criado a menos de 12 h avisa "sem confirmação" aos outros responsáveis na mesma hora.
 - Quem se prontificou e foi recusado não recebe de novo o mesmo vago (o aviso resolvido segura a chave).
-- **4.4:** o `Detail` do aviso de dose leva o nome do remédio ou o título livre da rotina; o push não pode usá-lo.
+- **Sender real do Firebase:** implementar `IPushSender` quando houver conta: dados `inboxItemId`, `patientId`, `link`, `tag` e `signal`; canal próprio e alta prioridade quando `alarm`; sem título, mensagem silenciosa.
+- **7.4:** o aparelho continua registrado se o app sair da conta sem internet ou se a sessão vencer (30 dias). O app precisa remover o token ao voltar; avaliar se o servidor deve parar de enviar a aparelho sem uso.
+- **Sender real, tempo limite:** o envio é sequencial, em lotes de 20. Dar timeout curto ao provedor: com o padrão de 100 s a emergência espera o lote inteiro e a reserva de 2 min vence, o que duplica envios com duas instâncias.
 - Reatribuir ou excluir um plantão não avisa o cuidador que o perdeu (a tabela não pede): perguntar ao usuário.
 - A listagem da caixa não tem paginação, e informativo não lido acumula.
-- **4.4:** `Device`, rotas `/devices` e a criação de `Delivery` em `Notifier.NotifyAsync` (resolver já cancela o que está na fila).
 - **5.3 e 5.5:** aviso de relato; `CareSignal` e o aviso `care_signal` (as ações já existem).
 
 ## 7. Dúvidas

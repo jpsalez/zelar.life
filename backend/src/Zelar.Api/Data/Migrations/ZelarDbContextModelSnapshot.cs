@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224112526_Emergency";
+    public override string LastMigrationId => "20261224125237_Push";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -431,18 +431,64 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("SentAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("Signal")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasColumnType("text");
 
                 b.HasKey("Id");
 
-                var index = b.HasIndex("InboxItemId", "Channel", "DeviceId")
+                b.HasIndex("NextAttemptAt")
+                    .HasFilter("\"Status\" = 'Queued'");
+
+                var index = b.HasIndex("InboxItemId", "Channel", "DeviceId", "Signal")
                     .IsUnique();
 
                 NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("Deliveries");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Device", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AppVersion")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("PushToken")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PushToken")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Devices");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Inbox.InboxItem", b =>
@@ -1515,6 +1561,15 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Inbox.InboxItem", null)
                     .WithMany()
                     .HasForeignKey("InboxItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Device", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
 
 namespace Zelar.Api.Modules.Emergency;
@@ -12,22 +13,30 @@ public static class EmergencyEndpoints
     {
         var emergencies = api.MapGroup("/patients/{patientId:guid}/emergencies");
         // Sem o filtro de rota: quem foi removido ainda envia o que disparou antes.
-        emergencies.MapPost("", TriggerAsync);
+        WakePush(emergencies.MapPost("", TriggerAsync));
         emergencies.MapGet("/active", GetActiveAsync).Requires(Permission.View);
-        emergencies.MapPost("/{id:guid}/responses", (
+        WakePush(emergencies.MapPost("/{id:guid}/responses", (
             Guid patientId, Guid id, RespondEmergencyRequest request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
             EmergencyRules.RespondAsync(
                 database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
-            .Requires(Permission.TriggerEmergency);
-        emergencies.MapPost("/{id:guid}/close", (
+            .Requires(Permission.TriggerEmergency));
+        WakePush(emergencies.MapPost("/{id:guid}/close", (
             Guid patientId, Guid id, CloseEmergencyRequest request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
             EmergencyRules.CloseAsync(
                 database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
-            .Requires(Permission.TriggerEmergency);
+            .Requires(Permission.TriggerEmergency));
         api.MapGet("/patients/{patientId:guid}/emergency-sheet", GetSheetAsync).Requires(Permission.View);
     }
+
+    /// <summary>O push da emergência sai logo depois do commit, sem esperar a volta do envio.</summary>
+    private static void WakePush(RouteHandlerBuilder route) => route.AddEndpointFilter(async (context, next) =>
+    {
+        var result = await next(context);
+        context.HttpContext.RequestServices.GetRequiredService<PushBell>().Ring();
+        return result;
+    });
 
     private static async Task<IResult> TriggerAsync(
         Guid patientId, TriggerEmergencyRequest request,

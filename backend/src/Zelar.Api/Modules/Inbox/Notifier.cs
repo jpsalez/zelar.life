@@ -23,7 +23,7 @@ public static partial class Notifier
             .Where(item => item.DedupKey == notice.DedupKey)
             .Select(item => item.RecipientUserId)
             .ToListAsync(cancellationToken);
-        database.AddRange(recipients.Except(alreadyNotified).Select(recipient => new InboxItem
+        var items = recipients.Except(alreadyNotified).Select(recipient => new InboxItem
         {
             RecipientUserId = recipient,
             PatientId = notice.PatientId,
@@ -38,7 +38,13 @@ public static partial class Notifier
             Pending = notice.Pending ?? InboxRules.IsPending(notice.Kind),
             Alert = InboxRules.IsAlert(notice.Kind),
             DedupKey = notice.DedupKey,
-        }));
+        }).ToList();
+        database.AddRange(items);
+        // O resumo do dia fica só na Caixa.
+        if (notice.Kind != InboxKind.DailySummary)
+        {
+            await QueuePushAsync(database, items, PushSignal.Notice, now, cancellationToken);
+        }
     }
 
     /// <summary>Assunto resolvido sai de todas as caixas, ou só da de <paramref name="recipient"/>.</summary>

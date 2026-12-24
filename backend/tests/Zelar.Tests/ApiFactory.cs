@@ -60,8 +60,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Sem comandos do EF nem requisições no resultado dos testes.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         // Os testes rodam os trabalhos agendados à mão, com o relógio falso, sem rodada em paralelo.
-        builder.ConfigureTestServices(services => services.Remove(
-            services.Single(service => service.ImplementationType == typeof(ScheduledJobs))));
+        // O envio de push também é chamado à mão.
+        builder.ConfigureTestServices(services =>
+        {
+            foreach (var job in services.Where(service => service.ImplementationType == typeof(ScheduledJobs)
+                || service.ImplementationType == typeof(PushDispatcher)).ToList())
+            {
+                services.Remove(job);
+            }
+        });
     }
 
     private sealed class IsolatedApi(ApiFactory shared, TestDatabase database, Action<IWebHostBuilder> configure)

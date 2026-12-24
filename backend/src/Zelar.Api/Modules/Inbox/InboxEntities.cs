@@ -58,35 +58,6 @@ public class InboxItem
     public required string DedupKey { get; init; }
 }
 
-public enum DeliveryChannel
-{
-    Push,
-    Sms,
-    Email,
-}
-
-public enum DeliveryStatus
-{
-    Queued,
-    Sent,
-    Failed,
-    Canceled,
-}
-
-/// <summary>Um envio de um item para fora do app; quem cria e envia é a tarefa 4.4.</summary>
-public class Delivery
-{
-    public Guid Id { get; init; } = Guid.CreateVersion7();
-    public required Guid InboxItemId { get; init; }
-    public required DeliveryChannel Channel { get; init; }
-    public Guid? DeviceId { get; init; }
-    public DeliveryStatus Status { get; set; }
-    public int Attempts { get; set; }
-    public required DateTimeOffset NextAttemptAt { get; set; }
-    public DateTimeOffset? SentAt { get; set; }
-    public string? Error { get; set; }
-}
-
 /// <summary>Dúvida ou sugestão ao responsável (contrato 2.2).</summary>
 public class Question
 {

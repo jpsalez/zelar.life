@@ -32,7 +32,7 @@ backend/
     Program.cs
     Common/                   erros, relógio, acesso ao paciente, auditoria, paginação
     Data/                     ZelarDbContext, migrações
-    Jobs/                     laço único de tarefas agendadas
+    Jobs/                     laço dos trabalhos agendados e, à parte, o envio de push
     Modules/<Modulo>/         <Modulo>Endpoints.cs, entidades, regras, DTOs
   tests/Zelar.Tests/
 ```
@@ -145,7 +145,9 @@ Duas decisões que valem para todos:
 
 ## 7. Testes
 
-xUnit com a API em memória (`WebApplicationFactory`) e PostgreSQL real do `docker-compose`, um banco por execução. Relógio falso. Serviços externos e modelo falsos. Cada regra numerada do contrato que o módulo cobre tem ao menos um teste, com o número no nome (ex.: `C3_6_Retroativo_acima_de_24h_so_responsavel`). Permissão: um teste negando para cada papel sem acesso.
+xUnit com a API em memória (`WebApplicationFactory`) e PostgreSQL real do `docker-compose`, um banco por teste, copiado de um modelo já migrado, com os testes em paralelo. Relógio falso. Serviços externos e modelo falsos. Cada regra numerada do contrato que o módulo cobre tem ao menos um teste, com o número no nome (ex.: `C3_6_Retroativo_acima_de_24h_so_responsavel`). Permissão: um teste negando para cada papel sem acesso.
+
+Se o processo de teste for morto, sobram os bancos `zelar_test_*`, o modelo entre eles, e as pastas temporárias `zelar_test_*`. Para limpar, sem teste rodando: `docker exec zelar-postgres-1 psql -U zelar -d postgres -Atc "SELECT format('DROP DATABASE %I WITH (FORCE);', datname) FROM pg_database WHERE datname LIKE 'zelar_test%'" | docker exec -i zelar-postgres-1 psql -U zelar -d postgres; rm -rf /tmp/zelar_test_*`
 
 ## 8. Onde o front diverge do contrato
 
