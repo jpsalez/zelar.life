@@ -24,7 +24,7 @@ public sealed partial class PatientTests : IDisposable
     public PatientTests(ApiFactory factory)
     {
         _filesPath = factory.FilesPath;
-        _api = factory.WithWebHostBuilder(builder => builder
+        _api = factory.CreateIsolated(builder => builder
             .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_clock)));
     }
 

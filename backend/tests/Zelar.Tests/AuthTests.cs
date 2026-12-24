@@ -27,7 +27,7 @@ public sealed class AuthTests : IDisposable
 
     public AuthTests(ApiFactory factory)
     {
-        _api = factory.WithWebHostBuilder(builder => builder
+        _api = factory.CreateIsolated(builder => builder
             // A disputa pelo mesmo e-mail faz o EF registrar o erro que a API já trata.
             .UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Critical")
             .ConfigureTestServices(services =>
