@@ -7,6 +7,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Modules/Assistant/Instructions.md" LogicalName="Instructions.md" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Anthropic" Version="13.25.0" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" PrivateAssets="all" />
         <!-- Alinha a versão que o Design (privado) usa com a que os testes recebem. -->
         <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />

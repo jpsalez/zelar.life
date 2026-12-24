@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Jobs;
+using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
@@ -38,6 +39,7 @@ builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddSingleton<IPushSender, FakePushSender>();
 builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
 builder.Services.AddSingleton<DeliveryBell>();
+builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();
 
@@ -71,5 +73,6 @@ api.MapHandoffs();
 api.MapInbox();
 api.MapDevices();
 api.MapEmergencies();
+api.MapAssistant();
 
 app.Run();

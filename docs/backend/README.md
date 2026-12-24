@@ -72,7 +72,7 @@ Detalhe: `06-avisos.md` (4.1, 4.2, 4.4), `07-emergencia.md` (4.3, 4.5)
 ### Fase 5: assistente (contrato 8)
 Detalhe: `09-assistente.md`
 
-- [ ] 5.1 Conversa por pessoa e paciente, com o laço de ferramentas, falhas e recusas tratadas.
+- [x] 5.1 Conversa por pessoa e paciente, com o laço de ferramentas, falhas e recusas tratadas.
 - [ ] 5.2 Ferramentas de consulta, com fonte, e resumo da passagem por IA.
 - [ ] 5.3 Ferramentas que gravam com desfazer (registro e relato, com o aviso "Novo relato").
 - [ ] 5.4 Ferramentas que propõem e esperam confirmação (plano, escala, acessos).

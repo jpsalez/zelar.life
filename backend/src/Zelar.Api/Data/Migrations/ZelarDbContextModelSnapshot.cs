@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224125237_Push";
+    public override string LastMigrationId => "20261224134721_Assistant";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,6 +68,123 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PatientId", "At");
 
                 b.ToTable("AuditEntries");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.AssistantMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("CacheReadTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<long>("CacheWriteTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Content")
+                    .HasColumnType("json");
+
+                b.Property<Guid>("ConversationId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("From")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Model")
+                    .HasColumnType("text");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Reply")
+                    .HasColumnType("json");
+
+                b.Property<Guid?>("ReplyToId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Segment")
+                    .HasColumnType("integer");
+
+                b.Property<long>("Seq")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReplyToId")
+                    .IsUnique();
+
+                b.HasIndex("ConversationId", "CreatedAt");
+
+                b.HasIndex("ConversationId", "Seq")
+                    .IsUnique();
+
+                b.ToTable("AssistantMessages");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.AssistantTurn", b =>
+            {
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ConversationId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("MessageId");
+
+                b.HasIndex("ConversationId")
+                    .IsUnique()
+                    .HasFilter("\"Status\" = 'Processing'");
+
+                b.ToTable("AssistantTurns");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.Conversation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Segment")
+                    .HasColumnType("integer");
+
+                b.Property<string>("SegmentKey")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("PatientId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("Conversations");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Auth.PasswordReset", b =>
@@ -1460,6 +1577,39 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
                     .WithMany()
                     .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.AssistantMessage", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Assistant.Conversation", null)
+                    .WithMany()
+                    .HasForeignKey("ConversationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.AssistantTurn", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Assistant.Conversation", null)
+                    .WithMany()
+                    .HasForeignKey("ConversationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.Conversation", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

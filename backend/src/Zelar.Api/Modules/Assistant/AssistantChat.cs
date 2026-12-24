@@ -1,0 +1,57 @@
+namespace Zelar.Api.Modules.Assistant;
+
+/// <summary>Uma mensagem da pessoa, do começo ao fim.</summary>
+public class AssistantChat(TurnStore store, ToolLoop loop, TimeProvider clock)
+{
+    private const string SavedButUnfinished = "Gravei, mas não consegui terminar a resposta.";
+
+    // Menor que o prazo de turno preso, para um turno vivo nunca ser dado como preso.
+    private static readonly TimeSpan Deadline = TurnStore.StuckAfter - TimeSpan.FromSeconds(10);
+
+    public async Task<Message> SendAsync(
+        Guid patientId, Guid userId, MessageDraft draft, CancellationToken cancellationToken)
+    {
+        var (turn, reply) = await store.OpenAsync(patientId, userId, draft, cancellationToken);
+        if (turn is null)
+        {
+            return reply!;
+        }
+
+        // Aberto o turno, ele vai até o fim mesmo que o aparelho desista: o reenvio encontra a resposta.
+        try
+        {
+            using var deadline = new CancellationTokenSource(Deadline, clock);
+            var end = await loop.RunAsync(turn, deadline.Token);
+            if (end == TurnEnd.ContextFull && turn.Saved.Count == 0)
+            {
+                turn = await store.RestartSegmentAsync(turn, draft, deadline.Token);
+                end = await loop.RunAsync(turn, deadline.Token);
+            }
+
+            if (end != TurnEnd.Answered)
+            {
+                if (turn.Saved.Count == 0)
+                {
+                    throw AssistantErrors.Unavailable();
+                }
+
+                KeepUpToLastResult(turn);
+                turn.Answer(SavedButUnfinished);
+            }
+
+            return await store.CloseAsync(turn, CancellationToken.None);
+        }
+        catch
+        {
+            await store.FailAsync(turn);
+            throw;
+        }
+    }
+
+    /// <summary>Um pedido de ferramenta sem resultado invalidaria o histórico.</summary>
+    private static void KeepUpToLastResult(Turn turn)
+    {
+        var last = turn.Added.FindLastIndex(message => message.From == MessageFrom.Tool);
+        turn.Added.RemoveRange(last + 1, turn.Added.Count - last - 1);
+    }
+}

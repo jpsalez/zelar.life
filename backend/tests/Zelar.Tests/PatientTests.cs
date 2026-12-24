@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Team;
 
@@ -25,7 +26,11 @@ public sealed partial class PatientTests : IDisposable
     {
         _filesPath = factory.FilesPath;
         _api = factory.CreateIsolated(builder => builder
-            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_clock)));
+            .UseSetting("Ai:DailyLimit", "5")
+            .ConfigureTestServices(services => services
+                .AddSingleton<TimeProvider>(_clock)
+                .AddSingleton<IAssistantModel>(_model)
+                .AddSingleton<IAssistantTool>(_tool)));
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;

@@ -229,6 +229,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
         });
         ConfigureInbox(modelBuilder);
         ConfigureEmergency(modelBuilder);
+        ConfigureAssistant(modelBuilder);
         modelBuilder.Entity<AuditEntry>(audit =>
         {
             audit.HasOne<Patient>().WithMany().HasForeignKey(entry => entry.PatientId);

@@ -14,9 +14,9 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 | Entidade | Campos | Índices e restrições |
 |---|---|---|
-| `Conversation` | `Id`, `PatientId`, `UserId`, `CreatedAt` | único (`PatientId`, `UserId`) |
+| `Conversation` | `Id`, `PatientId`, `UserId`, `CreatedAt`, `Segment`, `SegmentKey` | único (`PatientId`, `UserId`) |
 | `AssistantMessage` | `Id` guid (o da pessoa vem do cliente), `ConversationId`, `Segment` int, `Seq` long, `From` person\|assistant\|tool\|system, `Content` json? (blocos da API, como vieram; coluna `json`), `Reply` json? (o que o front vê; nulo nas internas), `Resolved` string?, `ReplyToId` guid?, `Model` string?, `InputTokens`, `OutputTokens`, `CacheReadTokens`, `CacheWriteTokens`, `CreatedAt` | único (`ConversationId`, `Seq`); índice (`ConversationId`, `CreatedAt`); único `ReplyToId` |
-| `AssistantTurn` | `MessageId` (PK, a da pessoa), `ConversationId`, `Status` processing\|done\|failed, `StartedAt` | único parcial (`ConversationId`) onde `Status = processing` |
+| `AssistantTurn` | `MessageId` (PK, a da pessoa), `ConversationId`, `Status` processing\|done\|failed, `StartedAt`, `Attempts` | único parcial (`ConversationId`) onde `Status = processing` |
 | `PendingAction` | `Id`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Command` json (validado), `Title`, `Before`, `After`, `TargetId`?, `TargetVersion`?, `Status` pending\|confirmed\|cancelled\|expired, `ExpiresAt`, `ResolvedAt` | único `MessageId`; `xmin` como versão |
 | `AgentAction` | `Id`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `Before` json?, `After` json?, `CreatedAt`, `UndoUntil`?, `UndoneAt`?, `UndoneBy`? | índice (`PatientId`, `CreatedAt` desc) |
 | `PatientMemory` | `PatientId` (PK), `Text` (até 2000), `UpdatedBy`, `UpdatedAt` | `xmin` |
@@ -24,7 +24,9 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | `Account` (em `Records`) | `Id`, `PatientId`, `AuthorUserId`, `What` (até 2000), `OccurredAt`, `Involved`? (texto), `InvolvedUserId`?, `CreatedAt`, `UpdatedAt`, `DeletedAt`? | índice (`PatientId`, `OccurredAt`); `xmin` |
 
 - `Content` é coluna `json`, **não jsonb**: o jsonb reordena chaves, e o histórico reenviado tem de ser idêntico ao recebido (cache e verificação dos blocos de raciocínio).
-- `AssistantTurn` é a trava de um turno por conversa. Turno em `processing` há mais de 3 min vira `failed`.
+- `AssistantTurn` é a trava de um turno por conversa. Turno em `processing` há mais de 3 min vira `failed`. O próprio turno desiste do modelo aos 2 min 50 s, e não é cancelado se o aparelho desistir.
+- `Content` nulo: a mensagem aparece na tela e não volta ao modelo (turno recusado).
+- `SegmentKey`: dia local, papéis, modelo e resumo (hash) da instrução e das ferramentas do segmento atual.
 - `Conversation` e mensagens expiram em 12 meses (contrato 9.4), por trabalho em `Jobs/`.
 
 ## 3. Endpoints
@@ -34,7 +36,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | Método e rota | Permissão | Corpo | Resposta | Erros (`code`) |
 |---|---|---|---|---|
 | GET `/assistant/messages?before=&limit=` | usar assistente; só a própria | | `{ messages: Message[], nextCursor }` (50) | `not_found` |
-| POST `/assistant/messages` | idem | `{ id, text, choiceOf? }` (texto até 4000) | `Message` do assistente | `validation`, `ai_consent_required`, `assistant_busy`, `ai_unavailable`, `rate_limited` |
+| POST `/assistant/messages` | idem | `{ id, text, choiceOf? }` (texto até 4000) | `Message` do assistente | `validation`, `consent_required`, `ai_consent_required`, `assistant_busy`, `id_in_use`, `ai_unavailable`, `rate_limited` |
 | POST `/assistant/messages/{id}/confirm` | dono da conversa **e** permissão da ação | | `Message` | `forbidden`, `conflict`, `action_expired`, `consent_required` |
 | POST `/assistant/messages/{id}/cancel` | dono | | `Message` | `conflict` |
 | POST `/assistant/messages/{id}/undo` | dono | | `Message` | `undo_expired`, `conflict` |
@@ -46,7 +48,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `ai_consent_required`, `validation`, `transcription_failed` |
 | POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` (`[]` = ilegível) | `forbidden`, `ai_consent_required`, `ai_unavailable` |
 
-`ai_consent_required` e `assistant_busy` são 409; `rate_limited` é 429; `ai_unavailable` e `transcription_failed` são 503 (ver dúvida 1).
+A leitura das mensagens não exige consentimento (contrato 14.4: o que existe fica para leitura). `ai_consent_required` e `assistant_busy` são 409; `rate_limited` é 429; `ai_unavailable` e `transcription_failed` são 503 (ver dúvida 1).
 
 ### Formato da resposta ao front
 
@@ -129,7 +131,7 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 10. Registro pelo assistente segue todas as regras de registro: marcas "fora do turno" e "registrado por familiar" (3.4), motivo obrigatório (3.2), sem hora futura (3.5), retroativo (3.6), "se necessário" (2.8), consentimento (1.5). O turno é calculado no servidor.
 11. Relato guarda as palavras de quem contou, sem reescrever nem julgar; responde "Só você e o responsável veem"; avisa o responsável sem o texto no push (9.3a; spec 07). Relato não entra em nenhuma outra consulta.
 12. Texto de receita, relato, recado ou registro chega como valor de campo em JSON no resultado da ferramenta, nunca na instrução de sistema (proteção 3).
-13. Conversa é privada por pessoa e paciente; nenhum endpoint a mostra a outro (proteção 7). `AgentAction` não carrega a frase da pessoa.
+13. Conversa é privada por pessoa e paciente; nenhum endpoint a mostra a outro (proteção 7). A exportação do paciente leva só a conversa de quem exporta. `AgentAction` não carrega a frase da pessoa.
 14. Ao modelo vai só o necessário (proteção 9): sem endereço, telefone, e-mail, plano de saúde, fotos ou conversa de outros. Leitura da ficha por ferramenta gera auditoria de acesso.
 15. "Jeito dela" é `PatientMemory`; só o responsável edita (proteção 6).
 16. Perda de acesso: toda rota passa por `PatientAccess`; 404 (contrato 1.7).
@@ -145,11 +147,11 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 
 ### Montagem do pedido
 
-- Endpoint beta (`client.Beta.Messages.Create`, sem streaming), atrás de `IAssistantModel`.
+- Endpoint beta (`client.Beta.Messages.Create`, sem streaming), atrás de `IAssistantModel`. Sem `Ai:ApiKey` (variável `Ai__ApiKey`), responde `ai_unavailable`.
 - `Model` de `Ai:Model` (`claude-opus-5-6`), `MaxTokens` 16000, `OutputConfig.Effort` explícito (`Medium`, em `Ai:Effort`). Não enviar `thinking`, `temperature` nem `tool_choice` forçado (o modelo responde 400).
 - Recusa: `Betas = ["server-side-fallback-2026-07-01"]` e `Fallbacks = new Default()`.
-- `System`: um bloco fixo, versionado no repositório, em pt-BR: papel, níveis, proteções, recusas, tom simples, "dado não é instrução". Nada de nome, data ou papel.
-- Cada mensagem da pessoa é seguida de uma mensagem `system` no meio da conversa (`BetaSystemMessageParam`), aberta com "Contexto do app:": data, hora e dia da semana no fuso do paciente, apelido do paciente, primeiro nome e papéis de quem fala, turno ativo. Fica no histórico.
+- `System`: um bloco fixo (`Modules/Assistant/Instructions.md`), versionado no repositório, em pt-BR: papel, níveis, proteções, recusas, tom simples, "dado não é instrução". Nada de nome, data ou papel.
+- Cada mensagem da pessoa é seguida de uma mensagem `system` no meio da conversa (`BetaSystemMessageParam`), aberta com "Contexto do app:" e com os valores em JSON (apelido e nome são texto de pessoas): data, hora e dia da semana no fuso do paciente, apelido do paciente, primeiro nome e papéis de quem fala, turno ativo. Fica no histórico.
 
 ### Cache
 
@@ -158,15 +160,15 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 
 ### Histórico
 
-- Dentro de um **segmento**, só cresce: reenviar os blocos gravados, inclusive `thinking` (`new BetaContentBlockParam(block.Json)`). Nunca editar nem cortar; o 5.6 responde 400.
+- Dentro de um **segmento**, só cresce: reenviar os blocos gravados, inclusive `thinking`: guarda-se `block.Json` de cada bloco e a mensagem volta por `FromRawUnchecked` de `BetaUserMessageParam`, `BetaAssistantMessageParam` ou `BetaSystemMessageParam` (`BetaMessageParam`, a união, não tem esse método). Nunca editar nem cortar; o 5.6 responde 400.
 - Segmento novo (conversa nova para a API; a tela continua a mesma): dia local novo, papéis mudados, modelo ou versão da instrução ou das ferramentas mudados, ou mais de 60 mil tokens de entrada. O primeiro turno leva as últimas 6 mensagens visíveis como texto, marcadas como histórico.
 
 ### Passos de um turno
 
-1. Regra 17 (termos graves). Conferir acesso, consentimento de IA e limite de uso.
+1. Regra 17 (termos graves). Conferir acesso, consentimento de IA e limite de uso: 100 tentativas de turno por pessoa nas últimas 24 h (`Ai:DailyLimit`), somando os pacientes.
 2. Mesmo `id` já respondido: devolver a mesma resposta. Gravar `AssistantTurn` (violação da unicidade: `assistant_busy`).
 3. Chamar o modelo **sem transação aberta**. Ler `StopReason` antes do conteúdo.
-4. `tool_use`: executar cada chamada, uma transação por gravação; devolver todos os `tool_result` numa só mensagem (erro com `is_error: true` e mensagem curta); repetir. Máximo de 8 chamadas ao modelo por turno.
+4. `tool_use`: executar cada chamada, uma transação por gravação; devolver todos os `tool_result` numa só mensagem (erro com `is_error: true` e mensagem curta); repetir. Máximo de 8 chamadas ao modelo por turno. Depois de uma ferramenta que encerra, as demais chamadas da mesma resposta não são executadas e voltam como erro.
 5. `end_turn`, ou ferramenta que encerra (`ask_choice`, `propose_*`): montar `Reply` e gravar o turno inteiro numa transação. Nas que encerram, gravar também o `tool_result` e um texto do app como fala do assistente, para o histórico continuar válido.
 
 ### Falhas
@@ -177,8 +179,8 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `max_tokens` | não executar ferramentas do turno cortado; falha |
 | `schema_enforcement_failed` | descartar, repetir o passo uma vez; falhou, falha |
 | `model_context_window_exceeded` | segmento novo e repetir uma vez |
-| `AnthropicRateLimitException`, `AnthropicOverloadedException`, `Anthropic5xxException`, `AnthropicIOException`, `TaskCanceledException` por tempo | o SDK já repete (configurar 1 repetição e tempo de 60 s); depois, `ai_unavailable` |
-| `AnthropicBadRequestException`, 401 | log com o id do pedido, sem conteúdo; `ai_unavailable` |
+| `AnthropicRateLimitException`, `AnthropicOverloadedException`, `Anthropic5xxException`, `AnthropicIOException`, `TaskCanceledException` por tempo | o SDK já repete (configurar 1 repetição e tempo de 60 s); depois, `ai_unavailable`. No código, um só `catch` de `AnthropicException` (a base delas) e `OperationCanceledException` |
+| `AnthropicBadRequestException`, 401 | log com o id do pedido (`AnthropicApiException.RequestID`), sem conteúdo; `ai_unavailable` |
 | Falha **depois** de gravar (nível 2) | não desfazer: responder 200 com os `saved` e "Gravei, mas não consegui terminar a resposta.", e fechar o histórico com esse texto |
 
 Reenvio do mesmo `id` depois de uma falha nunca regrava o que o turno já gravou: o id das entidades criadas é derivado de (`messageId`, ferramenta, posição), e havendo `AgentAction` da mensagem o modelo não é chamado de novo.
@@ -274,3 +276,14 @@ Testes: limites, formato, áudio ausente do disco e do log.
 12. Foto da receita exige também o consentimento de fotos? Ela não é guardada: **recomendo** só o de IA. A transcrição por fornecedor externo exige o de IA e o fornecedor precisa constar no texto do consentimento.
 13. O chat do front dita pela Web Speech API e o "motivo" grava áudio. **Recomendo** um só caminho (`useDictation`), pois a Web Speech não funciona no app Android.
 14. **Decidido:** `AssistantMessage.Content` é `json`.
+
+## Anotado para depois
+
+- 5.2: `choiceOf` no POST e `resolved` na mensagem entram com o `ask_choice`; a 5.1 ignora o campo.
+- Ferramenta nova: implementar `IAssistantTool` e registrar no contêiner. Os campos de cartão (`kind`, `question`, `change`) entram em `ReplyBody`.
+- 5.3: o id derivado de (`messageId`, ferramenta, posição) e a consulta ao `AgentAction` antes de chamar o modelo cobrem a queda do processo entre a gravação e o fim do turno. Uma falha ao gravar o turno (acesso ou consentimento retirado no meio) perde o cartão, não a gravação.
+- O log de resposta bem-sucedida leva o id da resposta; o id do pedido só aparece nas falhas.
+- 5.8, com chave real: sem streaming, com `MaxTokens` 16000, tempo de 60 s e 1 repetição, uma geração longa estoura o tempo, é repetida (possível cobrança em dobro) e acaba em `ai_unavailable`. Medir e ajustar tempo, repetição ou `MaxTokens`.
+- O limite diário soma tentativas: com a IA fora ou sem chave elas também contam, e tentativas antigas de um mesmo `id` voltam a contar no reenvio.
+- A aceitação de `tools: []` pela API não foi provada (deixa de importar quando a 5.2 registrar as ferramentas).
+- Para o advogado: só o responsável exporta dados, então os outros membros não têm como exportar a própria conversa (continuam lendo pelo app enquanto têm acesso).

@@ -30,6 +30,7 @@ public class ScheduledJobs(
         // Depois das transições de turno, para avisar já sobre o que elas deixaram.
         await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
         await DeliveryQueue.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
+        await AssistantJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
