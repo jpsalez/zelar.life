@@ -69,7 +69,7 @@ public static class HandoffSummary
         return $"{status}. Motivo: {record.Reason}";
     }
 
-    private static string Describe(IncidentData incident)
+    public static string Describe(IncidentData incident)
     {
         var category = incident.Category switch
         {
@@ -87,7 +87,7 @@ public static class HandoffSummary
         return $"{category} ({severity}). {incident.Description}{action}";
     }
 
-    private static string Describe(CareRecord record, MealData meal)
+    public static string Describe(CareRecord record, MealData meal)
     {
         if (record.Status is RecordStatus.NotDone or RecordStatus.NotObserved)
         {

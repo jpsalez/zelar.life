@@ -35,6 +35,7 @@ public static class SubjectTypes
     public const string ShiftVacancy = "shift_vacancy";
     public const string DailySummary = "daily_summary";
     public const string Emergency = "emergency";
+    public const string Account = "account";
 }
 
 /// <summary>O que cada tipo de aviso é: pede ação de quem, é alerta, aonde leva.</summary>

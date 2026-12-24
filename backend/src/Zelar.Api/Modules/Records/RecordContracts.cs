@@ -19,7 +19,7 @@ public record RecordChange(
 public record UndoRequest(DateTimeOffset CreatedAt);
 
 /// <summary>De onde veio o lançamento: a fila do aparelho tem regras próprias (contrato 10).</summary>
-public record RecordOrigin(DateTimeOffset? DeviceTime, bool FromOutbox);
+public record RecordOrigin(DateTimeOffset? DeviceTime, bool FromOutbox, AuditVia Via = AuditVia.Form);
 
 /// <summary>O que a resposta de um registro junta de fora dele; as fotos, só as que quem pede pode ver.</summary>
 public record RecordContext(IReadOnlyDictionary<Guid, string> Names, ILookup<Guid, Guid> PhotoIds);

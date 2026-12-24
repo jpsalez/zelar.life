@@ -65,6 +65,7 @@ api.MapInvitations();
 api.MapPlan();
 api.MapContacts();
 api.MapRecords();
+api.MapAccounts();
 api.MapPhotos();
 api.MapSync();
 api.MapShifts();

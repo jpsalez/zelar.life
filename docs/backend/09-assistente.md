@@ -18,10 +18,9 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | `AssistantMessage` | `Id` guid (o da pessoa vem do cliente), `ConversationId`, `Segment` int, `Seq` long, `From` person\|assistant\|tool\|system, `Content` json? (blocos da API, como vieram; coluna `json`), `Reply` json? (o que o front vê; nulo nas internas), `Resolved` string?, `ReplyToId` guid?, `Model` string?, `InputTokens`, `OutputTokens`, `CacheReadTokens`, `CacheWriteTokens`, `CreatedAt` | único (`ConversationId`, `Seq`); índice (`ConversationId`, `CreatedAt`); único `ReplyToId` |
 | `AssistantTurn` | `MessageId` (PK, a da pessoa), `ConversationId`, `Status` processing\|done\|failed, `StartedAt`, `Attempts` | único parcial (`ConversationId`) onde `Status = processing` |
 | `PendingAction` | `Id`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Command` json (validado), `Title`, `Before`, `After`, `TargetId`?, `TargetVersion`?, `Status` pending\|confirmed\|cancelled\|expired, `ExpiresAt`, `ResolvedAt` | único `MessageId`; `xmin` como versão |
-| `AgentAction` | `Id`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `Before` json?, `After` json?, `CreatedAt`, `UndoUntil`?, `UndoneAt`?, `UndoneBy`? | índice (`PatientId`, `CreatedAt` desc) |
+| `AgentAction` | `Id` (derivado de `MessageId`, ferramenta e posição), `Seq`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `After` json?, `CreatedAt`, `UndoUntil`, `UndoneAt`?, `UndoneBy`? | índices (`PatientId`, `Seq`), `EntityId`, `MessageId` |
 | `PatientMemory` | `PatientId` (PK), `Text` (até 2000), `UpdatedBy`, `UpdatedAt` | `xmin` |
-
-| `Account` (em `Records`) | `Id`, `PatientId`, `AuthorUserId`, `What` (até 2000), `OccurredAt`, `Involved`? (texto), `InvolvedUserId`?, `CreatedAt`, `UpdatedAt`, `DeletedAt`? | índice (`PatientId`, `OccurredAt`); `xmin` |
+| `Account` (em `Records`) | `Id`, `PatientId`, `AuthorUserId`, `What` (até 2000), `OccurredAt`, `Involved`? (até 200), `CreatedAt`, `UpdatedAt`, `DeletedAt`?, `Previous`? (o texto antes da última correção, para desfazê-la) | índice (`PatientId`, `OccurredAt`); `xmin` |
 
 - `Content` é coluna `json`, **não jsonb**: o jsonb reordena chaves, e o histórico reenviado tem de ser idêntico ao recebido (cache e verificação dos blocos de raciocínio).
 - `AssistantTurn` é a trava de um turno por conversa. Turno em `processing` há mais de 3 min vira `failed`. O próprio turno desiste do modelo aos 2 min 50 s, e não é cancelado se o aparelho desistir.
@@ -40,7 +39,7 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | POST `/assistant/messages/{id}/confirm` | dono da conversa **e** permissão da ação | | `Message` | `forbidden`, `conflict`, `action_expired`, `consent_required` |
 | POST `/assistant/messages/{id}/cancel` | dono | | `Message` | `conflict` |
 | POST `/assistant/messages/{id}/undo` | dono | | `Message` | `undo_expired`, `conflict` |
-| GET `/assistant/actions?before=` | responsável | | `AgentAction[]` (sem texto de conversa) | `forbidden` |
+| GET `/assistant/actions?before=` | responsável | | `AgentAction[]`, 50 por vez, da mais nova; `before` = o `seq` da última (sem texto de conversa nem de relato) | `forbidden` |
 | POST `/handoffs/draft/ai-summary` | em turno | | `{ summary }` (vazio se o turno não tem registros; o modelo não é chamado; 5 a cada 10 minutos por pessoa) | `shift_not_active`, `ai_consent_required`, `ai_unavailable`, `rate_limited` |
 | GET `/memory` | ver ficha | | `{ text, version }` (versão 0: nada guardado) | |
 | PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `validation`, `consent_required` (só para gravar texto; apagar não exige), `conflict` |
@@ -286,7 +285,17 @@ Testes: limites, formato, áudio ausente do disco e do log.
 
 ## Anotado para depois
 
-- 5.3: `get_my_accounts` entra junto com `Account`.
+- 5.3, como ficou:
+  - `record_care`: remédio exige `taskId` (avulso não guardaria o nome nem seria conferido); o item precisa estar ativo na hora da dose; `statedDose` bate com a quantidade (`1 comprimido`) ou com o total dela na força (2 de 50 mg = `100 mg`), e na dúvida volta como erro. A dose não dada inteira vai como `partial`, com o quanto no motivo. O `data` tem só os campos, todos texto; a dose é o `statedDose`.
+  - Desfazer vale para a resposta inteira, tudo ou nada. Registro corrigido por outra pessoa: `conflict`. Relato: desfazer a criação apaga; a correção volta um passo; o apagamento restaura. Em todos, até 24 h da criação do relato.
+  - Relato apagado sai do aviso, de `/accounts` e da exportação; a linha fica (exclusão lógica). A exportação do paciente, feita pelo responsável, leva os não apagados com o texto, porque ele já os vê (9.3a). Entrar no relatório da família continua sendo escolha de quem gera.
+  - Nada é inventado no `record_care`: refeição sem o quanto aceitou, banho sem o tipo, medição sem valor, sono sem horas ou vezes que acordou voltam como erro. Em `notDone` e `notObserved` vale o valor neutro das telas, que o cartão não mostra.
+  - Números em pt-BR (`7.000` é sete mil; vírgula decimal). O total força × quantidade só vale para comprimido, cápsula, sachê e adesivo.
+  - O dia do `taskId` é o dia local de `at`; de outro dia, só a dose dada até 2 h da hora dela (meia-noite).
+  - Passadas 24 h da criação do relato, um trabalho em `Jobs/` apaga o `Previous` e, nos apagados, o texto e os envolvidos.
+  - O desfazer confere o `UndoUntil` (24 h da ação) além da regra do módulo: o responsável, depois disso, corrige pelas telas. Desfazer o apagamento de um relato cuja criação já foi desfeita dá `conflict`.
+  - Recusa do modelo depois de uma gravação é tratada como falha depois de gravar. O que provocou a recusa continua no histórico do segmento, e as mensagens seguintes daquele dia podem ser recusadas de novo (o segmento troca no dia seguinte).
+  - `AgentAction` não tem `Before` ainda (nada do nível 2 o usa; a 5.4 acrescenta), e `Account` não tem `InvolvedUserId`: citado que é responsável já vê tudo.
 - `Ai:Model` precisa ser posterior ao 5.5: o `claude-opus-5-6` aceita 256 ferramentas `strict` por pedido, e o 5.5 e anteriores só 20; com mais que isso todo turno viraria `ai_unavailable`.
 - Há um limite interno, não publicado, de complexidade de esquema que só a chave real testa. O candidato a estourar é o `data` do `record_care`: se estourar, só ele fica sem `strict`, porque o servidor já valida.
 - Os tetos das consultas são por contagem, não por caracteres: 150 registros dão uns 45 KB com textos curtos, mais com longos.

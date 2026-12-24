@@ -212,7 +212,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - **Sender real, tempo limite:** o envio é sequencial, em lotes de 20. Dar timeout curto ao provedor: com o padrão de 100 s a emergência espera o lote inteiro e a reserva de 2 min vence, o que duplica envios com duas instâncias.
 - Reatribuir ou excluir um plantão não avisa o cuidador que o perdeu (a tabela não pede): perguntar ao usuário.
 - A listagem da caixa não tem paginação, e informativo não lido acumula.
-- **5.3 e 5.5:** aviso de relato; `CareSignal` e o aviso `care_signal` (as ações já existem).
+- **5.5:** `CareSignal` e o aviso `care_signal` (as ações já existem).
 
 ## 7. Dúvidas
 

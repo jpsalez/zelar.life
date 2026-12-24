@@ -74,3 +74,29 @@ public class PatientMemory
     public required DateTimeOffset UpdatedAt { get; set; }
     public uint Version { get; set; }
 }
+
+/// <summary>
+/// O que o assistente fez a pedido de alguém (contrato 8, proteção 4). Não leva a frase da pessoa nem texto de relato.
+/// </summary>
+public class AgentAction
+{
+    /// <summary>Derivado da mensagem, da ferramenta e da posição: o reenvio encontra o que já foi feito.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>A ordem em que foram feitas.</summary>
+    public long Seq { get; init; }
+    public required Guid PatientId { get; init; }
+    public required Guid UserId { get; init; }
+
+    /// <summary>A mensagem da pessoa.</summary>
+    public required Guid MessageId { get; init; }
+    public required string Tool { get; init; }
+    public required int Level { get; init; }
+    public required string EntityType { get; init; }
+    public required Guid EntityId { get; init; }
+    public string? After { get; init; }
+    public required DateTimeOffset CreatedAt { get; init; }
+    public required DateTimeOffset UndoUntil { get; init; }
+    public DateTimeOffset? UndoneAt { get; set; }
+    public Guid? UndoneBy { get; set; }
+}

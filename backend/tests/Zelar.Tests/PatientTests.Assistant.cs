@@ -54,8 +54,9 @@ public sealed partial class PatientTests
         var tools = request["tools"]!.AsArray();
         Assert.Equal(
             [
-                "ask_choice", "get_day_tasks", "get_latest_handoff", "get_note", "get_patient_summary",
-                "get_pending_items", "get_plan", "get_records", "get_schedule",
+                "ask_choice", "delete_account", "get_day_tasks", "get_latest_handoff", "get_my_accounts",
+                "get_note", "get_patient_summary", "get_pending_items", "get_plan", "get_records", "get_schedule",
+                "record_care", "save_account", "update_account",
             ],
             tools.Select(tool => Text(tool!, "name")));
         Assert.All(tools, tool =>

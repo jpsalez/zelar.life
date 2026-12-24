@@ -1,0 +1,128 @@
+using Microsoft.EntityFrameworkCore;
+using Zelar.Api.Data;
+using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Assistant;
+using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Shifts;
+
+namespace Zelar.Tests;
+
+/// <summary>Uma linha em cada tabela com dado do paciente, e a contagem delas.</summary>
+public sealed partial class PatientTests
+{
+    private async Task AddPlanRowsAsync(HttpClient client, Guid patientId)
+    {
+        await AddItemAsync(client, patientId, "medications", NewMedication());
+        await ReadAsync(await client.PostAsJsonAsync(Route(patientId, "contacts"), NewContact(), Cancellation));
+        await AddCareNoteAsync(patientId);
+        await UsingDatabaseAsync(async database =>
+        {
+            var patient = await database.Patients.SingleAsync(entity => entity.Id == patientId, Cancellation);
+            var shift = ScheduledShift(patientId, patient.CreatedByUserId, _clock.Now);
+            database.Add(shift);
+            await AddHandoffRowsAsync(database, shift);
+            database.Add(PendingRequest(patientId, patient.CreatedByUserId));
+            database.Add(DailySeries(patientId, patient.CreatedByUserId));
+            AddAssistantWrites(database, patientId, patient.CreatedByUserId);
+            await database.SaveChangesAsync(Cancellation);
+        });
+    }
+
+    private void AddAssistantWrites(ZelarDbContext database, Guid patientId, Guid userId)
+    {
+        var account = new Account
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = patientId,
+            AuthorUserId = userId,
+            What = "Discussão",
+            OccurredAt = _clock.Now,
+            CreatedAt = _clock.Now,
+            UpdatedAt = _clock.Now,
+        };
+        database.Add(account);
+        database.Add(new AgentAction
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = patientId,
+            UserId = userId,
+            MessageId = Guid.CreateVersion7(),
+            Tool = "save_account",
+            Level = 2,
+            EntityType = nameof(Account),
+            EntityId = account.Id,
+            CreatedAt = _clock.Now,
+            UndoUntil = _clock.Now,
+        });
+    }
+
+    private async Task AddHandoffRowsAsync(ZelarDbContext database, Shift shift)
+    {
+        var handoff = new Handoff
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = shift.PatientId,
+            ShiftId = shift.Id,
+            FromUserId = shift.UserId,
+            ShiftStart = _clock.Now,
+        };
+        database.Add(handoff);
+        database.Add(new HandoffAck
+        {
+            HandoffId = handoff.Id,
+            UserId = shift.UserId,
+            ReadAt = _clock.Now,
+            ReceivedAt = _clock.Now,
+        });
+        var version = await database.PlanItemVersions.FirstAsync(
+            version => database.PlanItems.Any(
+                item => item.Id == version.PlanItemId && item.PatientId == shift.PatientId),
+            Cancellation);
+        database.Add(new PlanChangeSeen
+        {
+            PlanItemVersionId = version.Id,
+            UserId = shift.UserId,
+            SeenAt = _clock.Now,
+        });
+    }
+
+    private async Task<int[]> CountRowsAsync(Guid patientId)
+    {
+        int[] counts = [];
+        await UsingDatabaseAsync(async database => counts =
+        [
+            await database.Patients.CountAsync(patient => patient.Id == patientId, Cancellation),
+            await database.Memberships.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Consents.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.CoverageWindows.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Invitations.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.AuditEntries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.PlanItems.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            // Sem PatientId: conta também versões órfãs, que um expurgo incompleto deixaria.
+            await database.PlanItemVersions.CountAsync(
+                version => !database.PlanItems.Any(
+                    item => item.Id == version.PlanItemId && item.PatientId != patientId),
+                Cancellation),
+            await database.CareNotes.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Contacts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.CareRecords.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Shifts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.ShiftSeries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.ShiftRequests.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Handoffs.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            // Sem PatientId: contam também as linhas órfãs.
+            await database.HandoffAcks.CountAsync(
+                ack => !database.Handoffs.Any(
+                    handoff => handoff.Id == ack.HandoffId && handoff.PatientId != patientId),
+                Cancellation),
+            await database.PlanChangesSeen.CountAsync(
+                seen => !database.PlanItemVersions.Any(version => version.Id == seen.PlanItemVersionId
+                    && database.PlanItems.Any(item => item.Id == version.PlanItemId && item.PatientId != patientId)),
+                Cancellation),
+            await database.Accounts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.AgentActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+        ]);
+        return counts;
+    }
+}

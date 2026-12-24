@@ -45,7 +45,8 @@ public class ToolLoop(
 
                     retried = false;
                     break;
-                case "refusal":
+                // Depois de gravar, a recusa vale como falha: fora do histórico, a gravação seria refeita.
+                case "refusal" when turn.Saved.Count == 0:
                     turn.Refuse(Refusal);
                     return TurnEnd.Answered;
                 // A resposta é descartada inteira; repetir costuma dar certo.

@@ -12,6 +12,7 @@ public partial class ZelarDbContext
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
 
     public DbSet<PatientMemory> PatientMemories => Set<PatientMemory>();
+    public DbSet<AgentAction> AgentActions => Set<AgentAction>();
 
     private static void ConfigureAssistant(ModelBuilder modelBuilder)
     {
@@ -32,6 +33,17 @@ public partial class ZelarDbContext
             message.HasIndex(entity => new { entity.ConversationId, entity.Seq }).IsUnique();
             message.HasIndex(entity => new { entity.ConversationId, entity.CreatedAt });
             message.HasIndex(entity => entity.ReplyToId).IsUnique();
+        });
+        modelBuilder.Entity<AgentAction>(action =>
+        {
+            action.Property(entity => entity.Id).ValueGeneratedNever();
+            action.Property(entity => entity.Seq).UseIdentityAlwaysColumn();
+            action.Property(entity => entity.After).HasColumnType("jsonb");
+            action.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            action.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+            action.HasIndex(entity => new { entity.PatientId, entity.Seq });
+            action.HasIndex(entity => entity.EntityId);
+            action.HasIndex(entity => entity.MessageId);
         });
         modelBuilder.Entity<PatientMemory>(memory =>
         {

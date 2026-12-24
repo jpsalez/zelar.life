@@ -32,6 +32,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
     public DbSet<CareRecord> CareRecords => Set<CareRecord>();
     public DbSet<RecordEdit> RecordEdits => Set<RecordEdit>();
     public DbSet<Photo> Photos => Set<Photo>();
+    public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<ShiftSeries> ShiftSeries => Set<ShiftSeries>();
     public DbSet<ShiftRequest> ShiftRequests => Set<ShiftRequest>();
@@ -165,6 +166,17 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
             photo.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             photo.HasOne<CareRecord>().WithMany().HasForeignKey(entity => entity.RecordId);
             photo.HasIndex(entity => entity.RecordId);
+        });
+        modelBuilder.Entity<Account>(account =>
+        {
+            account.Property(entity => entity.Id).ValueGeneratedNever();
+            account.Property(entity => entity.What).HasMaxLength(2000);
+            account.Property(entity => entity.Involved).HasMaxLength(200);
+            account.Property(entity => entity.Previous).HasColumnType("jsonb");
+            account.Property(entity => entity.Version).IsRowVersion();
+            account.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            account.HasOne<User>().WithMany().HasForeignKey(entity => entity.AuthorUserId);
+            account.HasIndex(entity => new { entity.PatientId, entity.OccurredAt });
         });
         modelBuilder.Entity<Shift>(shift =>
         {

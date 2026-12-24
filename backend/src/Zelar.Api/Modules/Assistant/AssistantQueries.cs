@@ -5,7 +5,7 @@ namespace Zelar.Api.Modules.Assistant;
 
 public static class AssistantQueries
 {
-    private const int PageSize = 50;
+    public const int PageSize = 50;
 
     /// <summary>As mais recentes antes do cursor, em ordem de conversa.</summary>
     public static async Task<MessagePage> PageAsync(
@@ -30,6 +30,20 @@ public static class AssistantQueries
             .OrderBy(message => message.Seq)
             .ToListAsync(cancellationToken);
         return [.. messages.Select(Message.Of)];
+    }
+
+    /// <summary>Da mais nova para a mais antiga; sem limite, todas.</summary>
+    public static async Task<AgentActionResponse[]> ActionsAsync(
+        ZelarDbContext database, Guid patientId, long? before, int? limit, CancellationToken cancellationToken)
+    {
+        var query =
+            from action in database.AgentActions.AsNoTracking()
+            where action.PatientId == patientId && (before == null || action.Seq < before)
+            join user in database.Users on action.UserId equals user.Id
+            orderby action.Seq descending
+            select new { action, user.Name };
+        var rows = await (limit is { } count ? query.Take(count) : query).ToListAsync(cancellationToken);
+        return [.. rows.Select(row => AgentActionResponse.From(row.action, row.Name))];
     }
 
     private static IQueryable<AssistantMessage> VisibleTo(ZelarDbContext database, Guid patientId, Guid userId) =>

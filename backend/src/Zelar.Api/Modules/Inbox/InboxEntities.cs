@@ -30,6 +30,7 @@ public enum InboxKind
     ShiftVacant,
     DailySummary,
     Emergency,
+    PrivateNote,
 }
 
 /// <summary>Uma linha por destinatário.</summary>

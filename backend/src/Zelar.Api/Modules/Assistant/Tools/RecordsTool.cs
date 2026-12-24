@@ -10,9 +10,6 @@ public class RecordsTool(ZelarDbContext database, TimeProvider clock) : QueryToo
     // Um mês cheio passa disso: ficam os mais recentes, e o modelo pede um período menor.
     private const int MaxRecords = 150;
 
-    private static readonly Dictionary<string, RecordType> Types = Enum.GetValues<RecordType>()
-        .ToDictionary(type => JsonNamingPolicy.CamelCase.ConvertName(type.ToString()));
-
     public override string Name => "get_records";
 
     public override string Description =>
@@ -30,7 +27,7 @@ public class RecordsTool(ZelarDbContext database, TimeProvider clock) : QueryToo
                 items = new
                 {
                     type = "string",
-                    @enum = Types.Keys,
+                    @enum = ToolInput.RecordTypes.Keys,
                 },
             }),
         };
@@ -43,7 +40,7 @@ public class RecordsTool(ZelarDbContext database, TimeProvider clock) : QueryToo
         var zone = query.Patient.TimeZone;
         var types = query.Call.Texts("types")
             // Pelo nome exato: o Enum.TryParse aceitaria números e listas, que não casam com registro algum.
-            .Select(name => Types.TryGetValue(name, out var type) ? type : throw RecordRules.Invalid())
+            .Select(name => ToolInput.RecordTypes.TryGetValue(name, out var type) ? type : throw RecordRules.Invalid())
             .ToArray();
         var (records, total) = await RecordQueries.LatestAsync(
             Database, query.Patient.Id, PatientTime.ToInstant(from, TimeOnly.MinValue, zone),

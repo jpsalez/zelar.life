@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
 
@@ -79,3 +80,17 @@ public record Message : ReplyBody
 }
 
 public record MessagePage(Message[] Messages, string? NextCursor);
+
+/// <summary>O que o responsável vê do que o assistente fez, sem texto de conversa.</summary>
+public record AgentActionResponse(
+    Guid Id, long Seq, Guid UserId, string UserName, string Tool, int Level, string EntityType, Guid EntityId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? After,
+    DateTimeOffset CreatedAt, DateTimeOffset UndoUntil,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? UndoneAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? UndoneBy)
+{
+    public static AgentActionResponse From(AgentAction action, string userName) => new(
+        action.Id, action.Seq, action.UserId, userName, action.Tool, action.Level, action.EntityType,
+        action.EntityId, action.After is null ? null : JsonNode.Parse(action.After), action.CreatedAt,
+        action.UndoUntil, action.UndoneAt, action.UndoneBy);
+}

@@ -1,12 +1,8 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
-using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
-using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Tests;
@@ -205,22 +201,6 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Pergunta_com_opcoes_vai_no_historico_de_um_segmento_novo()
-    {
-        var team = await TeamAsync();
-        _model.Call("ask_choice", new { question = "Qual remédio?", options = new[] { "Losartana", "AAS" } });
-        var asked = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Dei o remédio"));
-        _clock.Now = _clock.Now.AddHours(1);
-        await SignInAsync(team.Owner, _accounts.Single(account => account.Client == team.Owner).Email);
-
-        await ReadAsync(await AnswerChoiceAsync(team.Owner, team.PatientId, "AAS", Id(asked)));
-
-        var history = Text(_model.Requests[^1]["messages"]![0]!["content"]![0]!, "text");
-        Assert.Contains("Qual remédio?", history);
-        Assert.Contains("""["Losartana","AAS"]""", history);
-    }
-
-    [Fact]
     public async Task Plano_sai_com_as_datas_no_fuso_do_paciente_e_sem_ruido()
     {
         var team = await TeamAsync();
@@ -239,74 +219,6 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Tetos_guardam_os_mais_recentes_e_contam_o_que_ficou_de_fora()
-    {
-        var team = await TeamAsync();
-        await UsingDatabaseAsync(async database =>
-        {
-            database.AddRange(Enumerable.Range(0, 151).Select(number => MoodRecord(team, number)));
-            database.AddRange(Enumerable.Range(0, 31).Select(number => PendingNotice(team, number)));
-            await database.SaveChangesAsync(Cancellation);
-        });
-
-        var records = await RunToolAsync(team.Owner, team.PatientId, "get_records", AllRecords);
-        var day = await RunToolAsync(team.Owner, team.PatientId, "get_day_tasks", Today);
-        var pending = await RunToolAsync(team.Owner, team.PatientId, "get_pending_items", "{}");
-
-        AssertCapped(records, "records", "note", kept: 150, omitted: 1, first: "1", last: "150");
-        AssertCapped(day, "extraRecords", "note", kept: 50, omitted: 101, first: "101", last: "150");
-        AssertCapped(pending, "items", "title", kept: 30, omitted: 1, first: "30", last: "1");
-    }
-
-    private static void AssertCapped(
-        ToolRun run, string list, string field, int kept, int omitted, string first, string last)
-    {
-        var items = run.Json[list]!.AsArray();
-        Assert.Equal((kept, omitted), (items.Count, run.Json["omitted"]!.GetValue<int>()));
-        Assert.Equal((first, last), (Text(items[0]!, field), Text(items[^1]!, field)));
-    }
-
-    /// <summary>Um avulso por minuto, até a hora do relógio; a nota diz a ordem.</summary>
-    private CareRecord MoodRecord(Team team, int number)
-    {
-        var at = _clock.Now.AddMinutes(number - 150);
-        return new()
-        {
-            Id = Guid.CreateVersion7(),
-            PatientId = team.PatientId,
-            AuthorUserId = team.OwnerId,
-            Type = RecordType.Mood,
-            Title = "",
-            Status = RecordStatus.Done,
-            Note = $"{number}",
-            Data = """{"type": "mood", "mood": "normal"}""",
-            At = at,
-            CreatedAt = at,
-            ReceivedAt = at,
-            UpdatedAt = at,
-            Via = AuditVia.Form,
-        };
-    }
-
-    /// <summary>Um item que não se agrupa; o título diz a ordem, e o maior é o mais novo.</summary>
-    private InboxItem PendingNotice(Team team, int number) => new()
-    {
-        RecipientUserId = team.OwnerId,
-        PatientId = team.PatientId,
-        Kind = InboxKind.DailySummary,
-        SubjectType = SubjectTypes.DailySummary,
-        SubjectId = $"{number}",
-        Title = $"{number}",
-        Detail = "",
-        Link = "/tarefas",
-        HappenedAt = _clock.Now.AddMinutes(number - 30),
-        CreatedAt = _clock.Now,
-        Pending = true,
-        Alert = false,
-        DedupKey = $"teste:{number}",
-    };
-
-    [Fact]
     public async Task C8_14_Leitura_da_ficha_pela_ferramenta_fica_na_auditoria()
     {
         var team = await TeamAsync();
@@ -323,39 +235,6 @@ public sealed partial class PatientTests
         });
     }
 
-    [Fact]
-    public async Task Pergunta_com_opcoes_fica_marcada_com_a_primeira_escolha()
-    {
-        var team = await TeamAsync();
-        _model.Call("ask_choice", new { question = "Qual remédio?", options = new[] { "Losartana", "AAS" } });
-        var asked = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Dei o remédio"));
-
-        await ReadAsync(await AnswerChoiceAsync(team.Owner, team.PatientId, "AAS", Id(asked)));
-        await ReadAsync(await AnswerChoiceAsync(team.Owner, team.PatientId, "Losartana", Id(asked)));
-
-        Assert.Equal(("choice", "Qual remédio?"), (Text(asked, "kind"), Text(asked, "question")));
-        Assert.Equal("""["Losartana","AAS"]""", asked["options"]!.ToJsonString());
-        Assert.Null(asked["resolved"]);
-        var page = await ConversationAsync(team.Owner, team.PatientId);
-        Assert.Equal("AAS", Text(page["messages"]![1]!, "resolved"));
-    }
-
-    [Fact]
-    public async Task Escolha_de_pergunta_alheia_ou_de_resposta_comum_e_recusada()
-    {
-        var team = await TeamAsync();
-        _model.Call("ask_choice", new { question = "Qual?", options = new[] { "um", "dois" } });
-        var asked = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Dei"));
-        var plain = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Oi"));
-
-        await AssertErrorAsync(
-            await AnswerChoiceAsync(team.Family, team.PatientId, "um", Id(asked)),
-            HttpStatusCode.BadRequest, "validation");
-        await AssertErrorAsync(
-            await AnswerChoiceAsync(team.Owner, team.PatientId, "um", Id(plain)),
-            HttpStatusCode.BadRequest, "validation");
-    }
-
     private async Task<ToolRun> RunToolAsync(HttpClient client, Guid patientId, string tool, string input)
     {
         _model.Call(tool, JsonNode.Parse(input)!);
@@ -365,11 +244,6 @@ public sealed partial class PatientTests
             .Last(message => Text(message!, "role") == "user")!["content"]![0]!;
         return new(reply, Text(result, "content"), result["is_error"]!.GetValue<bool>());
     }
-
-    private static Task<HttpResponseMessage> AnswerChoiceAsync(
-        HttpClient client, Guid patientId, string text, Guid choiceOf) =>
-        client.PostAsJsonAsync(
-            Messages(patientId), new { id = Guid.CreateVersion7(), text, choiceOf }, Cancellation);
 
     /// <summary>Um remédio, um registro, uma condição e um turno no dia 3, com os textos dados.</summary>
     private async Task FillAsync(

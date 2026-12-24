@@ -20,6 +20,7 @@ public static class PushText
         InboxKind.PlanChanged => "Plano alterado",
         InboxKind.MedicationChanged => "Mudança de remédio",
         InboxKind.Incident => "Nova ocorrência",
+        InboxKind.PrivateNote => "Novo relato",
         InboxKind.FamilyJoined or InboxKind.FamilyChanged => "Mudança na equipe",
         InboxKind.MedicationMissed => "Aviso sobre um remédio",
         InboxKind.RecordToCheck => "Registro para conferir",

@@ -58,7 +58,7 @@ public static class RecordWriter
         var others = await OtherRecordsAsync(
             database, userId, patient.Id, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
         var record = await NewRecordAsync(
-            database, userId, patient.Id, draft, entry, dose, roles, now, cancellationToken);
+            database, userId, patient.Id, draft, entry, dose, roles, origin.Via, now, cancellationToken);
         await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
         database.Add(record);
         if (dose is { Time: not null })
@@ -205,10 +205,21 @@ public static class RecordWriter
         }
 
         await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
+        await RemoveAsync(database, record, userId, AuditVia.Form, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>A exclusão lógica em si, já conferida. Grava, dentro da transação de quem chama.</summary>
+    public static async Task RemoveAsync(
+        ZelarDbContext database, CareRecord record, Guid userId, AuditVia via, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
         record.DeletedAt = now;
         record.UpdatedAt = now;
         record.DeletedByUserId = userId;
-        database.AddAudit(patientId, userId, "delete", nameof(CareRecord), record.Id, now, Snapshot(record));
+        database.AddAudit(
+            record.PatientId, userId, "delete", nameof(CareRecord), record.Id, now, Snapshot(record), via: via);
         await Notifier.ResolveAsync(
             database, SubjectTypes.Record, [record.Id.ToString()], now, cancellationToken);
         // Gravado antes de promover: os dois não podem ocupar o índice da dose ao mesmo tempo.
@@ -217,9 +228,6 @@ public static class RecordWriter
         {
             await PromoteAsync(database, record, itemId, now, cancellationToken);
         }
-
-        await transaction.CommitAsync(cancellationToken);
-        return true;
     }
 
     private static async Task<Role[]> LockForChangeAsync(
@@ -288,7 +296,7 @@ public static class RecordWriter
 
     private static async Task<CareRecord> NewRecordAsync(
         ZelarDbContext database, Guid userId, Guid patientId, RecordDraft draft, Entry entry, Dose? dose,
-        Role[] roles, DateTimeOffset now, CancellationToken cancellationToken) => new()
+        Role[] roles, AuditVia via, DateTimeOffset now, CancellationToken cancellationToken) => new()
         {
             Id = draft.Id,
             PatientId = patientId,
@@ -308,7 +316,7 @@ public static class RecordWriter
             ReceivedAt = now,
             UpdatedAt = now,
             PlanVersion = draft.PlanVersion,
-            Via = AuditVia.Form,
+            Via = via,
             OffShift = !await ShiftRules.IsOnShiftAsync(database, userId, patientId, entry.At, cancellationToken),
             ByFamily = roles is [Role.Family],
         };
@@ -405,7 +413,7 @@ public static class RecordWriter
     }
 
     /// <summary>O que uma correção pode mudar, como fica na auditoria e no "antes".</summary>
-    private static JsonObject Snapshot(CareRecord record) => new()
+    public static JsonObject Snapshot(CareRecord record) => new()
     {
         ["status"] = JsonSerializer.SerializeToNode(record.Status, ApiJson.Options),
         ["reason"] = record.Reason,

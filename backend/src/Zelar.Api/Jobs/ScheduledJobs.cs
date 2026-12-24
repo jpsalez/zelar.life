@@ -3,6 +3,7 @@ using Zelar.Api.Data;
 using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Jobs;
@@ -31,6 +32,7 @@ public class ScheduledJobs(
         await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
         await DeliveryQueue.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AssistantJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
+        await AccountRules.PurgeTextAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

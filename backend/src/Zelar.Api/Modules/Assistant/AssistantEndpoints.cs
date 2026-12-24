@@ -18,8 +18,15 @@ public static class AssistantEndpoints
         services.AddScoped<AssistantChat>();
         services.AddScoped<HandoffAiSummary>();
         services.AddSingleton<SummaryLimiter>();
+        services.AddScoped<AgentWrites>();
+        services.AddScoped<UndoSaved>();
         services.AddScoped<IAssistantTool, AskChoiceTool>();
         services.AddScoped<IAssistantTool, DayTasksTool>();
+        services.AddScoped<IAssistantTool, DeleteAccountTool>();
+        services.AddScoped<IAssistantTool, MyAccountsTool>();
+        services.AddScoped<IAssistantTool, RecordCareTool>();
+        services.AddScoped<IAssistantTool, SaveAccountTool>();
+        services.AddScoped<IAssistantTool, UpdateAccountTool>();
         services.AddScoped<IAssistantTool, LatestHandoffTool>();
         services.AddScoped<IAssistantTool, PatientSummaryTool>();
         services.AddScoped<IAssistantTool, PendingItemsTool>();
@@ -33,9 +40,20 @@ public static class AssistantEndpoints
         var assistant = api.MapGroup("/patients/{patientId:guid}/assistant").Requires(Permission.UseAssistant);
         assistant.MapGet("/messages", GetMessagesAsync);
         assistant.MapPost("/messages", SendAsync);
+        assistant.MapPost("/messages/{messageId:guid}/undo", UndoAsync);
+        assistant.MapGet("/actions", GetActionsAsync).Requires(Permission.ManageData);
         var patient = api.MapGroup("/patients/{patientId:guid}");
         patient.MapPost("/handoffs/draft/ai-summary", SummarizeHandoffAsync).Requires(Permission.View);
     }
+
+    private static Task<Message> UndoAsync(
+        Guid patientId, Guid messageId, ClaimsPrincipal principal, UndoSaved undo,
+        CancellationToken cancellationToken) =>
+        undo.UndoAsync(patientId, principal.UserId(), messageId, cancellationToken);
+
+    private static Task<AgentActionResponse[]> GetActionsAsync(
+        Guid patientId, long? before, ZelarDbContext database, CancellationToken cancellationToken) =>
+        AssistantQueries.ActionsAsync(database, patientId, before, AssistantQueries.PageSize, cancellationToken);
 
     private static async Task<AiSummary> SummarizeHandoffAsync(
         Guid patientId, ClaimsPrincipal principal, HandoffAiSummary summary,
