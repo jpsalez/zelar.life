@@ -60,7 +60,7 @@ public sealed partial class PatientTests
         var end = NewEnd();
         end["endedAt"] = _clock.Now.AddHours(-3);
 
-        var ended = await ReadAsync(await EndShiftAsync(member, patientId, shift, end));
+        var ended = (await ReadAsync(await EndShiftAsync(member, patientId, shift, end)))["shift"]!;
 
         Assert.Equal(_clock.Now.AddHours(-3), ended["endedAt"]!.GetValue<DateTimeOffset>());
         Assert.True(ended["autoClosed"]!.GetValue<bool>());
@@ -161,7 +161,7 @@ public sealed partial class PatientTests
         await AddMemberAsync(memberId, patientId, Role.Responsible);
         _clock.Now = limit.AddMinutes(10);
 
-        var ended = await ReadAsync(await EndShiftAsync(member, patientId, shift, NewEnd()));
+        var ended = (await ReadAsync(await EndShiftAsync(member, patientId, shift, NewEnd())))["shift"]!;
 
         Assert.Equal(limit, ended["endedAt"]!.GetValue<DateTimeOffset>());
     }
@@ -210,9 +210,10 @@ public sealed partial class PatientTests
         start["createdAt"] = _clock.Now.AddHours(3);
         var shift = await ReadAsync(await StartShiftAsync(owner, patientId, start));
 
-        var ended = await ReadAsync(await EndShiftAsync(owner, patientId, shift, NewEnd()));
+        var ended = (await ReadAsync(await EndShiftAsync(owner, patientId, shift, NewEnd())))["shift"]!;
 
-        Assert.Equal(_clock.Now.AddHours(3), ended["endedAt"]!.GetValue<DateTimeOffset>());
+        Assert.Equal(_clock.Now, shift["startedAt"]!.GetValue<DateTimeOffset>());
+        Assert.Equal(_clock.Now, ended["endedAt"]!.GetValue<DateTimeOffset>());
     }
 
     [Theory]

@@ -37,21 +37,32 @@ public static class RecordWriter
             return (await RecordQueries.ResponseAsync(database, userId, existing, cancellationToken), false);
         }
 
-        await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
+        var record = await AddAsync(database, userId, patient, roles, draft, origin, now, cancellationToken);
+        await database.SaveNewAsync("PK_CareRecords", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
+    }
+
+    /// <summary>
+    /// Confere, marca, avisa e acrescenta um registro novo. Chamado com o paciente travado; quem chama grava.
+    /// </summary>
+    public static async Task<CareRecord> AddAsync(
+        ZelarDbContext database, Guid userId, Patient patient, Role[] roles, RecordDraft draft, RecordOrigin origin,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await PatientAccess.RequireConsentAsync(database, patient.Id, cancellationToken);
         var entry = Read(draft);
         RecordRules.CheckRetroactive(entry.At, entry.CreatedAt, roles);
         var dose = await DoseOfAsync(database, patient, draft.TaskId, entry, cancellationToken);
         // A fila nunca descarta um registro (contrato 10.4).
         var others = await OtherRecordsAsync(
-            database, userId, patientId, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
+            database, userId, patient.Id, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
         var record = await NewRecordAsync(
-            database, userId, patientId, draft, entry, dose, roles, now, cancellationToken);
+            database, userId, patient.Id, draft, entry, dose, roles, now, cancellationToken);
         await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
         database.Add(record);
         await NotifyAsync(database, record, NoticesOf(record), cancellationToken);
-        await database.SaveNewAsync("PK_CareRecords", cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
+        return record;
     }
 
     /// <returns><c>Applied</c> é falso no reenvio, pela fila, de uma correção já feita.</returns>

@@ -11,6 +11,27 @@ public static class PlanText
     public static string Title(PlanData data) =>
         data is MedicationData medication ? $"{medication.Name} {medication.Strength}".Trim() : data.Name;
 
+    /// <summary>Como "Mudou Losartana 50 mg".</summary>
+    public static string Heading(PlanItemKind kind, PlanItemVersion version)
+    {
+        var verb = version.Action switch
+        {
+            PlanAction.Created => "Adicionou",
+            PlanAction.Changed => "Mudou",
+            PlanAction.Suspended => "Suspendeu",
+            PlanAction.Reactivated => "Reativou",
+            PlanAction.Deleted => "Excluiu",
+            _ => throw new ArgumentOutOfRangeException(nameof(version)),
+        };
+        return $"{verb} {Title(PlanQueries.Read(kind, version.Data))}";
+    }
+
+    /// <summary>O título da mudança e, se o item continua valendo, como ficou.</summary>
+    public static string Change(PlanItemKind kind, PlanItemVersion version) =>
+        version.Action is PlanAction.Suspended or PlanAction.Deleted
+            ? Heading(kind, version)
+            : $"{Heading(kind, version)}: {Describe(PlanQueries.Read(kind, version.Data))}";
+
     public static string Describe(PlanData data) => data switch
     {
         MedicationData medication => Describe(medication),

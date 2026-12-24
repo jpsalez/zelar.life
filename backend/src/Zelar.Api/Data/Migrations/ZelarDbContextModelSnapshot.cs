@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224061904_ScheduleTables";
+    public override string LastMigrationId => "20261224070443_HandoffTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -177,6 +177,101 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Handoff.Handoff", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("ClosedBySystem")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid?>("ClosedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("FromUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text");
+
+                b.Property<string>("OriginalSummary")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Pending")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ShiftEnd")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("ShiftId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ShiftStart")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("SummaryEditedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ToUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Upcoming")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ShiftId")
+                    .IsUnique();
+
+                b.HasIndex("PatientId", "SentAt")
+                    .IsDescending(false, true);
+
+                b.ToTable("Handoffs");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Handoff.HandoffAck", b =>
+            {
+                b.Property<Guid>("HandoffId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ReadAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("HandoffId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("HandoffAcks");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Patients.Consent", b =>
@@ -418,6 +513,24 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PatientId");
 
                 b.ToTable("Contacts");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanChangeSeen", b =>
+            {
+                b.Property<Guid>("PlanItemVersionId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("SeenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("PlanItemVersionId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PlanChangesSeen");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
@@ -1038,6 +1151,36 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Handoff.Handoff", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Shifts.Shift", null)
+                    .WithMany()
+                    .HasForeignKey("ShiftId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Handoff.HandoffAck", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Handoff.Handoff", null)
+                    .WithMany()
+                    .HasForeignKey("HandoffId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Patients.Consent", b =>
             {
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
@@ -1070,6 +1213,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
                     .WithMany()
                     .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanChangeSeen", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Plan.PlanItemVersion", null)
+                    .WithMany()
+                    .HasForeignKey("PlanItemVersionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

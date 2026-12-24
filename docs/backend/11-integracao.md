@@ -222,6 +222,12 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - No cadastro, omitir `inviteCode` quando não houver convite; vazio dá `invitation_invalid`.
 - O servidor da publicação não pode registrar o caminho de `/invitations/{code}` no log.
 
+## Ajustes do front vindos da 3.3 (para a 7.1 e a 7.2)
+
+- O fim de turno responde `{ shift, handoff }`, e `handoff` pode ser nulo.
+- Enviar `summary` só se a pessoa editou: string vazia apaga o resumo e marca como editado.
+- No fim tardio (depois do encerramento automático), o id da passagem no servidor difere do id gerado no aparelho e, pela fila, só chega em `/sync/changes`.
+
 ## Ajustes do app vindos da 2.4 (para a 7.4)
 
 - Reenviar os itens recusados com `internal_error`.

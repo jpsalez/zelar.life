@@ -21,7 +21,7 @@ public sealed partial class PatientTests
         var response = await StartShiftAsync(member, patientId, NewStart());
         var shift = await ReadAsync(response);
         var active = await GetAsync(member, ActiveShift);
-        var ended = await ReadAsync(await EndShiftAsync(member, patientId, shift, NewEnd()));
+        var ended = (await ReadAsync(await EndShiftAsync(member, patientId, shift, NewEnd())))["shift"]!;
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("in_progress", Text(shift, "status"));

@@ -68,7 +68,7 @@ public static class ShiftWriter
     {
         var createdAt = request.CreatedAt.ToUniversalTime();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var (_, roles, removedAt) = await PatientAccess.LockToRecordAsync(
+        var (patient, roles, removedAt) = await PatientAccess.LockToRecordAsync(
             database, userId, patientId, origin.FromOutbox ? createdAt : null, cancellationToken);
         var shift = await FindAsync(database, patientId, shiftId, cancellationToken) ?? throw ApiError.NotFound();
         if (shift.UserId != userId && (removedAt is not null || !roles.Contains(Role.Responsible)))
@@ -76,18 +76,34 @@ public static class ShiftWriter
             throw new ApiError(403, "forbidden", "Só o responsável encerra o turno de outra pessoa.");
         }
 
-        if (shift.EndCreatedAt == createdAt)
+        if (shift.EndCreatedAt == createdAt
+            || (shift.EndCreatedAt is not null && await IsSentAsync(database, shift, request, cancellationToken)))
         {
             return (shift, false);
         }
 
         var before = new { shift.EndedAt };
-        Close(shift, request.EndedAt.ToUniversalTime(), createdAt, origin, now);
+        var endedAt = request.EndedAt.ToUniversalTime();
+        Close(shift, endedAt, createdAt, origin, now);
         database.AddAudit(patientId, userId, "end", nameof(Shift), shift.Id, now, before, new { shift.EndedAt });
-        await HandoffRules.CloseAsync(database, shift, cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
+        // Com o relógio do aparelho adiantado, o "não feito" não pode ficar no futuro nem parecer retroativo.
+        var usedEnd = RecordRules.NotAhead(endedAt, now);
+        var launchedAt = RecordRules.IsClockOff(null, createdAt, now) ? usedEnd : createdAt;
+        var closing = new HandoffClosing(
+            userId, roles, usedEnd, endedAt, launchedAt, request.Handoff, origin);
+        await HandoffRules.CloseAsync(database, patient, shift, closing, now, cancellationToken);
+        await database.SaveNewAsync("PK_Handoffs", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (shift, true);
+    }
+
+    /// <summary>O reenvio de um encerramento, reconhecido pelo id da passagem (contrato 10.1).</summary>
+    private static Task<bool> IsSentAsync(
+        ZelarDbContext database, Shift shift, EndShiftRequest request, CancellationToken cancellationToken)
+    {
+        var handoffId = request.Handoff?.Id;
+        return database.Handoffs.AnyAsync(
+            handoff => handoff.ShiftId == shift.Id && handoff.Id == handoffId, cancellationToken);
     }
 
     /// <summary>Começa o turno da escala que o horário atende ou, sem nenhum, um fora dela.</summary>
@@ -99,6 +115,7 @@ public static class ShiftWriter
         var (startedAt, createdAt) = (request.StartedAt.ToUniversalTime(), request.CreatedAt.ToUniversalTime());
         RecordRules.CheckTimes(startedAt, createdAt);
         RecordRules.CheckRetroactive(startedAt, createdAt, roles);
+        startedAt = RecordRules.NotAhead(startedAt, now);
 
         var shift = await ScheduledAsync(database, userId, patient.Id, startedAt, cancellationToken);
         if (shift is null)
@@ -134,6 +151,7 @@ public static class ShiftWriter
 
         RecordRules.CheckTimes(endedAt, createdAt);
         shift.CheckTime |= RecordRules.IsClockOff(origin.DeviceTime, createdAt, now);
+        endedAt = RecordRules.NotAhead(endedAt, now);
         // Com o relógio do aparelho errado, o fim é aceito e marcado (contrato 10.3).
         if (endedAt < startedAt && !shift.CheckTime)
         {

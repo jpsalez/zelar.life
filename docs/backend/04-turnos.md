@@ -81,7 +81,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 4. Já em turno (em qualquer paciente): `shift_already_active` (C5.3), sem revelar dados de outro paciente além do nome que a própria pessoa já vê. A violação do índice único vira esse erro.
 5. Idempotência pelo `id` do corpo: igual a `Shift.Id` (fora da escala) ou `StartRequestId`.
 6. `startedAt > createdAt` é `future_time`. `CheckTime` como em `03-registros.md`, regra 28. Mais de 24 h entre o início e o lançamento, só o responsável (`retroactive_limit`, C3.6). Quem foi removido e envia um início antigo não esbarra no turno em andamento em outro paciente, porque o dele nasce encerrado (C10.7).
-7. Fim: pelo dono; o responsável encerra o de outra pessoa (spec 06). `endedAt >= startedAt`; com `CheckTime`, o fim anterior ao início é aceito e `EndedAt` = `StartedAt` (C10.3). Repetir o fim com o mesmo `createdAt` devolve 200; outro fim depois do de uma pessoa é `shift_not_active`. A rota e a fila aceitam o `id` do turno ou o do início: quem iniciou sem internet um turno da escala não conhece o id dele. Quem foi removido não encerra o de outra pessoa. `handoff` é tratado pela 3.3.
+7. Fim: pelo dono; o responsável encerra o de outra pessoa (spec 06). `endedAt >= startedAt`; com `CheckTime`, o fim anterior ao início é aceito e `EndedAt` = `StartedAt` (C10.3). Início ou fim mais de 5 min à frente do servidor é aceito, marcado `CheckTime` e gravado como a hora do servidor, para ninguém ficar em turno até a data do aparelho. Repetir o fim com o mesmo `createdAt` devolve 200; outro fim depois do de uma pessoa é `shift_not_active`. A rota e a fila aceitam o `id` do turno ou o do início: quem iniciou sem internet um turno da escala não conhece o id dele. Quem foi removido não encerra o de outra pessoa. `handoff` é tratado pela 3.3.
 8. Encerramento automático (C5.3), no job: com `PlannedEnd`, quando `agora >= PlannedEnd + 2 h`; sem ele, `StartedAt + 12 h`. Grava `AutoClosed`, `EndedAt` = instante do limite, ator `system`. O mesmo teto vale para o encerramento por perda de acesso (`EndedAt` = o menor entre a remoção e o limite, nunca antes do início), e chama a passagem por regra (3.3). Idempotente: só atinge `EndedAt IS NULL`.
 9. Fim real que chega depois do automático (offline): vale a hora real em `EndedAt` até o limite da regra 8; acima dele, fica o limite (uma tela velha não cria um turno de dias). `AutoClosed` continua verdadeiro (spec 15, pergunta 1; C10).
 10. `IsOnShift(user, patient, at)`: existe turno com `StartedAt <= at` e (`EndedAt` nulo ou `at <= EndedAt`).
@@ -179,7 +179,6 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 
 ## Anotado para depois
 
-- **3.3:** `HandoffRules.CloseAsync` é a chamada vazia do fim de turno, manual ou automático; o `handoff` do corpo é ignorado até lá.
 - **Confiança no aparelho:** recuar também o `createdAt` contorna o limite de 24 h do início, como nos registros.
 - **3.4:** `POST P/shifts/check` ainda não existe, inclusive o aviso `overlap`.
 - **4.2:** as consultas dos avisos por horário (confirmação, não iniciado, turno vago) nascem com o agendador.

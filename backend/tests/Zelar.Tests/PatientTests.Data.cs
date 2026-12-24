@@ -7,7 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Jobs;
+using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Tests;
@@ -200,8 +203,8 @@ public sealed partial class PatientTests
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
             [
-                "audit", "consents", "exportedAt", "invitations", "members", "photos", "plan", "profile", "records",
-                "shiftRequests", "shifts", "shiftSeries",
+                "audit", "consents", "exportedAt", "handoffs", "invitations", "members", "photos", "plan",
+                "planChangesSeen", "profile", "records", "shiftRequests", "shifts", "shiftSeries",
             ],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());
@@ -274,10 +277,42 @@ public sealed partial class PatientTests
         await UsingDatabaseAsync(async database =>
         {
             var patient = await database.Patients.SingleAsync(entity => entity.Id == patientId, Cancellation);
-            database.Add(ScheduledShift(patientId, patient.CreatedByUserId, _clock.Now));
+            var shift = ScheduledShift(patientId, patient.CreatedByUserId, _clock.Now);
+            database.Add(shift);
+            await AddHandoffRowsAsync(database, shift);
             database.Add(PendingRequest(patientId, patient.CreatedByUserId));
             database.Add(DailySeries(patientId, patient.CreatedByUserId));
             await database.SaveChangesAsync(Cancellation);
+        });
+    }
+
+    private async Task AddHandoffRowsAsync(ZelarDbContext database, Shift shift)
+    {
+        var handoff = new Handoff
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = shift.PatientId,
+            ShiftId = shift.Id,
+            FromUserId = shift.UserId,
+            ShiftStart = _clock.Now,
+        };
+        database.Add(handoff);
+        database.Add(new HandoffAck
+        {
+            HandoffId = handoff.Id,
+            UserId = shift.UserId,
+            ReadAt = _clock.Now,
+            ReceivedAt = _clock.Now,
+        });
+        var version = await database.PlanItemVersions.FirstAsync(
+            version => database.PlanItems.Any(
+                item => item.Id == version.PlanItemId && item.PatientId == shift.PatientId),
+            Cancellation);
+        database.Add(new PlanChangeSeen
+        {
+            PlanItemVersionId = version.Id,
+            UserId = shift.UserId,
+            SeenAt = _clock.Now,
         });
     }
 
@@ -304,6 +339,16 @@ public sealed partial class PatientTests
             await database.Shifts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.ShiftSeries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.ShiftRequests.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Handoffs.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            // Sem PatientId: contam também as linhas órfãs.
+            await database.HandoffAcks.CountAsync(
+                ack => !database.Handoffs.Any(
+                    handoff => handoff.Id == ack.HandoffId && handoff.PatientId != patientId),
+                Cancellation),
+            await database.PlanChangesSeen.CountAsync(
+                seen => !database.PlanItemVersions.Any(version => version.Id == seen.PlanItemVersionId
+                    && database.PlanItems.Any(item => item.Id == version.PlanItemId && item.PatientId != patientId)),
+                Cancellation),
         ]);
         return counts;
     }

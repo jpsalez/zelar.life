@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
+using Zelar.Api.Modules.Plan;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -47,6 +48,26 @@ public record RecordData
         var type = json["type"]?.GetValue<string>() ?? throw RecordRules.Invalid();
         return (Enum.Parse<RecordType>(type, ignoreCase: true), json.ToJsonString(Options));
     }
+
+    /// <summary>O que acompanha um "não feito" sem tela: os mesmos valores iniciais do front.</summary>
+    public static RecordData Skipped(PlanData plan) => plan switch
+    {
+        MedicationData medication => new MedicationRecordData(medication.Strength),
+        RoutineItemData routine => routine.Type switch
+        {
+            RoutineType.Meal => new MealData("", MealAcceptance.All, 0),
+            RoutineType.Bath => new BathData(BathKind.Shower),
+            RoutineType.Hygiene => new HygieneData(),
+            RoutineType.Vitals => new VitalsData(),
+            RoutineType.Exercise => new ExerciseData(),
+            RoutineType.Hydration => new HydrationData(),
+            RoutineType.Repositioning => new RepositioningData(),
+            RoutineType.Diaper => new DiaperData(),
+            RoutineType.Walk => new WalkData(),
+            _ => new OtherData(),
+        },
+        _ => throw new ArgumentOutOfRangeException(nameof(plan)),
+    };
 }
 
 public record MedicationRecordData(string Dose) : RecordData;

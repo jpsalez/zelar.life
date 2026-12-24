@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
@@ -60,5 +61,6 @@ api.MapPhotos();
 api.MapSync();
 api.MapShifts();
 api.MapSchedule();
+api.MapHandoffs();
 
 app.Run();

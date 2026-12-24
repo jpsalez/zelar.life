@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Records;
@@ -36,11 +38,12 @@ public class Outbox(
         database.ChangeTracker.Clear();
         try
         {
-            // As tarefas donas de "handoff" e "supply" entram aqui.
+            // A tarefa dona de "supply" entra aqui.
             return item.Kind switch
             {
                 "record" => await ApplyRecordAsync(item, cancellationToken),
                 "shift" => await ApplyShiftAsync(item, cancellationToken),
+                "handoff" => await ApplyHandoffAsync(item, cancellationToken),
                 _ => Rejected(item, "unsupported_kind", "Este tipo de envio não é aceito."),
             };
         }
@@ -93,6 +96,27 @@ public class Outbox(
             _ => throw RecordRules.Invalid(),
         };
         return Applied(item, changed, shift.CheckTime ? [RecordFlag.CheckTime] : []);
+    }
+
+    /// <summary>"Li e assumo" é <c>update</c> da passagem; "Vi a mudança", <c>create</c>.</summary>
+    private async Task<OutboxResult> ApplyHandoffAsync(OutboxItem item, CancellationToken cancellationToken)
+    {
+        switch (item.Operation)
+        {
+            case "update":
+                var read = Read<QueuedHandoffRead>(item);
+                var isRead = await HandoffReads.ConfirmAsync(
+                    database, userId, item.PatientId, read.Id, read.ReadAt, fromOutbox: true, now, cancellationToken);
+                return Applied(item, isRead, []);
+            case "create":
+                var seen = Read<QueuedPlanChangeSeen>(item);
+                var isSeen = await PlanChanges.ConfirmAsync(
+                    database, userId, item.PatientId, seen.VersionId, seen.SeenAt, fromOutbox: true,
+                    cancellationToken);
+                return Applied(item, isSeen, []);
+            default:
+                throw RecordRules.Invalid();
+        }
     }
 
     private T Read<T>(OutboxItem item)

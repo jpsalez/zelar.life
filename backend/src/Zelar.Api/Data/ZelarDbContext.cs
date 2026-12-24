@@ -1,7 +1,10 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
@@ -31,6 +34,10 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<ShiftSeries> ShiftSeries => Set<ShiftSeries>();
     public DbSet<ShiftRequest> ShiftRequests => Set<ShiftRequest>();
+
+    public DbSet<PlanChangeSeen> PlanChangesSeen => Set<PlanChangeSeen>();
+    public DbSet<Handoff> Handoffs => Set<Handoff>();
+    public DbSet<HandoffAck> HandoffAcks => Set<HandoffAck>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -196,6 +203,29 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             request.HasIndex(entity => new { entity.PatientId, entity.UserId, entity.Start, entity.End }).IsUnique()
                 .HasFilter("\"Status\" = 'Pending'");
         });
+        modelBuilder.Entity<PlanChangeSeen>(seen =>
+        {
+            seen.HasKey(entity => new { entity.PlanItemVersionId, entity.UserId });
+            seen.HasOne<PlanItemVersion>().WithMany().HasForeignKey(entity => entity.PlanItemVersionId);
+            seen.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+        });
+        modelBuilder.Entity<Handoff>(handoff =>
+        {
+            handoff.Property(entity => entity.Id).ValueGeneratedNever();
+            handoff.Property(entity => entity.Version).IsRowVersion();
+            StoreAsJsonb(handoff.Property(entity => entity.Pending));
+            StoreAsJsonb(handoff.Property(entity => entity.Upcoming));
+            handoff.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            handoff.HasOne<Shift>().WithMany().HasForeignKey(entity => entity.ShiftId);
+            handoff.HasIndex(entity => entity.ShiftId).IsUnique();
+            handoff.HasIndex(entity => new { entity.PatientId, entity.SentAt }).IsDescending(false, true);
+        });
+        modelBuilder.Entity<HandoffAck>(ack =>
+        {
+            ack.HasKey(entity => new { entity.HandoffId, entity.UserId });
+            ack.HasOne<Handoff>().WithMany().HasForeignKey(entity => entity.HandoffId);
+            ack.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+        });
         modelBuilder.Entity<AuditEntry>(audit =>
         {
             audit.HasOne<Patient>().WithMany().HasForeignKey(entry => entry.PatientId);
@@ -205,4 +235,13 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             audit.HasIndex(entry => new { entry.PatientId, entry.At });
         });
     }
+
+    private static void StoreAsJsonb<T>(PropertyBuilder<T[]> property) =>
+        property.HasColumnType("jsonb").HasConversion(
+            items => JsonSerializer.Serialize(items, ApiJson.Options),
+            json => JsonSerializer.Deserialize<T[]>(json, ApiJson.Options)!,
+            new ValueComparer<T[]>(
+                (first, second) => first!.SequenceEqual(second!),
+                items => items.Aggregate(0, (hash, item) => HashCode.Combine(hash, item)),
+                items => items.ToArray()));
 }

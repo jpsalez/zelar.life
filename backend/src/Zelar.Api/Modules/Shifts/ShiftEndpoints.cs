@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Handoff;
 
 namespace Zelar.Api.Modules.Shifts;
 
@@ -31,7 +32,7 @@ public static class ShiftEndpoints
             : Results.Ok(response);
     }
 
-    private static async Task<ShiftResponse> EndAsync(
+    private static async Task<EndShiftResponse> EndAsync(
         Guid patientId, Guid shiftId, EndShiftRequest request,
         [FromHeader(Name = "X-Device-Time")] DateTimeOffset? deviceTime, ClaimsPrincipal principal,
         ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
@@ -40,7 +41,9 @@ public static class ShiftEndpoints
         var (shift, _) = await ShiftWriter.EndAsync(
             database, principal.UserId(), patientId, shiftId, request, new(deviceTime, FromOutbox: false), now,
             cancellationToken);
-        return await ShiftQueries.ResponseAsync(database, shift, now, cancellationToken);
+        return new(
+            await ShiftQueries.ResponseAsync(database, shift, now, cancellationToken),
+            await HandoffQueries.ForShiftAsync(database, principal.UserId(), shift.Id, now, cancellationToken));
     }
 
     /// <summary>Quem perde o acesso tem o turno encerrado, então o que está em andamento é sempre visível.</summary>

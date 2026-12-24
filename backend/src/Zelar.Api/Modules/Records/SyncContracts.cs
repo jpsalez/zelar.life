@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
 
@@ -33,5 +34,5 @@ public record OutboxTarget(Guid Id);
 // Cursor em DateTime UTC: sai com "Z", e o "+00:00" de um DateTimeOffset viraria espaço na consulta.
 public record SyncChanges(
     DateTime Cursor, bool AccessRemoved, CareRecordResponse[] Records, PhotoResponse[] Photos,
-    ShiftResponse[] Shifts,
+    ShiftResponse[] Shifts, HandoffResponse[] Handoffs,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CarePlan? Plan);

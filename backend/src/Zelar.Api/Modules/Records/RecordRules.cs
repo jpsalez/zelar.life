@@ -101,6 +101,12 @@ public static class RecordRules
     public static bool IsClockOff(DateTimeOffset? deviceTime, DateTimeOffset createdAt, DateTimeOffset now) =>
         createdAt - now > ClockTolerance || (deviceTime - now)?.Duration() > ClockTolerance;
 
+    /// <summary>
+    /// Uma hora à frente do servidor vale como agora: ninguém fica em turno até a data do aparelho.
+    /// </summary>
+    public static DateTimeOffset NotAhead(DateTimeOffset at, DateTimeOffset now) =>
+        at - now > ClockTolerance ? now : at;
+
     /// <summary>O responsável mexe sempre; o autor, até 24 horas depois do lançamento.</summary>
     public static void CheckAuthorWindow(
         CareRecord record, Guid userId, Role[] roles, DateTimeOffset createdAt, string code)

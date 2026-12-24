@@ -5,6 +5,9 @@ using Zelar.Api.Modules.Plan;
 
 namespace Zelar.Api.Modules.Records;
 
+/// <summary>Uma dose ou ocorrência com hora, como o plano a prevê.</summary>
+public record PlannedDose(string TaskId, string Title, DateTimeOffset At);
+
 /// <summary>As tarefas do dia não são gravadas: saem das versões do plano e dos registros.</summary>
 public static class DayTasks
 {
@@ -72,6 +75,22 @@ public static class DayTasks
                 time is not null && dose.Length == 0 && now > end.AddMinutes(tolerance),
                 responses.FirstOrDefault(), [.. responses.Skip(1)], null);
         }
+    }
+
+    /// <summary>As doses previstas num intervalo, inclusive nas pontas, em ordem.</summary>
+    public static IEnumerable<PlannedDose> Doses(
+        IReadOnlyCollection<PlanItem> items, DateTimeOffset start, DateTimeOffset end, string timeZone)
+    {
+        var (first, last) = (PatientTime.ToDate(start, timeZone), PatientTime.ToDate(end, timeZone));
+        return
+            from number in Enumerable.Range(first.DayNumber, Math.Max(0, last.DayNumber - first.DayNumber + 1))
+            let date = DateOnly.FromDayNumber(number)
+            from item in items
+            from slot in Planned(item, date, timeZone)
+            where slot.At >= start && slot.At <= end
+            orderby slot.At
+            select new PlannedDose(
+                CareRecordResponse.TaskIdOf(item.Id, date, slot.Time), PlanText.Title(slot.Data), slot.At);
     }
 
     public static RecordType RecordTypeOf(PlanData data) => data is RoutineItemData routine

@@ -1,10 +1,14 @@
 using System.Text.Json.Serialization;
+using Zelar.Api.Modules.Handoff;
 
 namespace Zelar.Api.Modules.Shifts;
 
 public record StartShiftRequest(Guid Id, DateTimeOffset StartedAt, DateTimeOffset CreatedAt);
 
-public record EndShiftRequest(DateTimeOffset EndedAt, DateTimeOffset CreatedAt);
+public record EndShiftRequest(DateTimeOffset EndedAt, DateTimeOffset CreatedAt, HandoffInput? Handoff = null);
+
+/// <summary>A passagem falta nos turnos encerrados antes de ela existir.</summary>
+public record EndShiftResponse(ShiftResponse Shift, HandoffResponse? Handoff);
 
 public enum ShiftStatus
 {

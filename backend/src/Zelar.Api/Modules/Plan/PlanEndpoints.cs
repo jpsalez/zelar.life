@@ -23,6 +23,8 @@ public static class PlanEndpoints
         var plan = api.MapGroup("/patients/{patientId:guid}/plan");
         plan.MapGet("", GetAsync).Requires(Permission.View);
         plan.MapGet("/history", GetHistoryAsync).Requires(Permission.Edit);
+        api.MapPost("/patients/{patientId:guid}/plan-changes/{versionId:guid}/seen", SeeChangeAsync)
+            .Requires(Permission.View);
         MapItems<MedicationData>(plan.MapGroup("/medications"), PlanItemKind.Medication);
         MapItems<RoutineItemData>(plan.MapGroup("/routines"), PlanItemKind.Routine);
     }
@@ -58,13 +60,25 @@ public static class PlanEndpoints
     }
 
     private static async Task<CarePlan> GetAsync(
-        Guid patientId, ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         // A versão do plano e os itens precisam ser do mesmo momento.
         await using var transaction = await database.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
-        return await PlanQueries.CurrentAsync(database, patient, clock.GetUtcNow(), cancellationToken);
+        return await PlanQueries.CurrentAsync(
+            database, patient, principal.UserId(), clock.GetUtcNow(), cancellationToken);
+    }
+
+    private static async Task<IResult> SeeChangeAsync(
+        Guid patientId, Guid versionId, PlanChangeSeenRequest request, ClaimsPrincipal principal,
+        ZelarDbContext database, CancellationToken cancellationToken)
+    {
+        await PlanChanges.ConfirmAsync(
+            database, principal.UserId(), patientId, versionId, request.SeenAt, fromOutbox: false,
+            cancellationToken);
+        return Results.NoContent();
     }
 
     /// <summary>O cursor é o id da última linha recebida.</summary>
@@ -102,22 +116,20 @@ public static class PlanEndpoints
         PlanItemKind kind, PlanItemVersion version, PlanItemVersion? previous, string by)
     {
         const string Suspended = "Suspenso";
-        var data = PlanQueries.Read(kind, version.Data);
-        var after = PlanText.Describe(data);
+        var after = PlanText.Describe(PlanQueries.Read(kind, version.Data));
         var before = previous is null ? null : PlanText.Describe(PlanQueries.Read(kind, previous.Data));
-        (string Verb, string? Before, string? After) entry = version.Action switch
+        (string? Before, string? After) entry = version.Action switch
         {
-            PlanAction.Created => ("Adicionou", null, after),
-            PlanAction.Changed => ("Mudou", before, after),
-            PlanAction.Suspended => ("Suspendeu", before, Suspended),
-            PlanAction.Reactivated => ("Reativou", Suspended, after),
-            PlanAction.Deleted => ("Excluiu", before, null),
+            PlanAction.Created => (null, after),
+            PlanAction.Changed => (before, after),
+            PlanAction.Suspended => (before, Suspended),
+            PlanAction.Reactivated => (Suspended, after),
+            PlanAction.Deleted => (before, null),
             _ => throw new ArgumentOutOfRangeException(nameof(version)),
         };
         return new(
-            version.Id, version.CreatedAt, version.EffectiveFrom, by, $"{entry.Verb} {PlanText.Title(data)}",
-            entry.Before, entry.After,
-            version.Action == PlanAction.Suspended ? version.SuspendedReason : null);
+            version.Id, version.CreatedAt, version.EffectiveFrom, by, PlanText.Heading(kind, version), entry.Before,
+            entry.After, version.Action == PlanAction.Suspended ? version.SuspendedReason : null);
     }
 
     private static async Task<IResult> CreateAsync<TData>(

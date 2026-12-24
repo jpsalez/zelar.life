@@ -16,10 +16,20 @@ public static class ShiftRules
     public static Task<bool> IsOnShiftAsync(
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at,
         CancellationToken cancellationToken) =>
-        database.Shifts.AnyAsync(
-            shift => shift.UserId == userId && shift.PatientId == patientId && shift.StartedAt <= at
-                && (shift.EndedAt == null || at <= shift.EndedAt),
-            cancellationToken);
+        Covering(database, userId, patientId, at).AnyAsync(cancellationToken);
+
+    /// <summary>O turno em que a pessoa estava num instante.</summary>
+    public static Task<Shift?> CoveringAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at,
+        CancellationToken cancellationToken) =>
+        Covering(database, userId, patientId, at).AsNoTracking()
+            .OrderByDescending(shift => shift.StartedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static IQueryable<Shift> Covering(
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at) =>
+        database.Shifts.Where(shift => shift.UserId == userId && shift.PatientId == patientId
+            && shift.StartedAt <= at && (shift.EndedAt == null || at <= shift.EndedAt));
 
     /// <summary>Chamado com o paciente travado, quando a pessoa perde o acesso; quem chama grava.</summary>
     public static async Task CloseOnRemovalAsync(
@@ -121,6 +131,6 @@ public static class ShiftRules
             EntityId = shift.Id,
             At = now,
         });
-        await HandoffRules.CloseAsync(database, shift, cancellationToken);
+        await HandoffRules.CloseBySystemAsync(database, shift, now, cancellationToken);
     }
 }

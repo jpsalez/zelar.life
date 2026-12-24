@@ -25,7 +25,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | `OriginalSummary`, `Summary` | text | |
 | `SummaryEditedByUserId` | uuid? | |
 | `Note` | text? | recado, máx. 2000 |
-| `Pending` | jsonb | `[{ id, title, dueAt?, kind, decision?, reason? }]` |
+| `Pending` | jsonb | `[{ id, title, dueAt, kind, decision?: { pendingId, decision, reason? } }]`, o mesmo formato da resposta |
 | `Upcoming` | jsonb | `[{ time, title }]`, retrato do momento |
 | `SentAt`, `ReceivedAt` | timestamptz | fim do turno; chegada ao servidor |
 | `ClosedByUserId` | uuid? | |
@@ -70,8 +70,8 @@ A rota de encerrar é a mesma da 3.1: `Shifts` chama `HandoffRules.Close` na mes
 
 ### Conteúdo
 5. **Para receber:** a passagem mais recente do paciente, lida ou não, mesmo que seja da própria pessoa; o front decide o modo pelo `readAt`. Sem nenhuma, 204 (primeiro turno).
-6. **Pendências:** tarefas sem registro ativo cujo instante previsto está entre o início do turno e o encerramento; mais as passadas adiante na passagem anterior e ainda sem registro; mais dúvidas sem resposta (4.1). "Se necessário" não é pendência. `pendingId` é o `taskId` de `03-registros.md`.
-7. **Mudanças no plano** (C5.10, C2.6): versões criadas depois do fim do último turno da pessoa neste paciente (sem turno anterior: desde o início da passagem recebida), medicação primeiro. A confirmação de outra pessoa não conta.
+6. **Pendências:** tarefas sem registro ativo cujo instante previsto está entre o início do turno e o encerramento; mais as passadas adiante na passagem anterior e ainda sem registro; mais dúvidas sem resposta (4.1). "Se necessário" não é pendência. `pendingId` é o `taskId` de `03-registros.md`. A passada adiante vem só de passagem enviada até o fim deste turno, e deixa de ser carregada quando o item está suspenso ou excluído ou o horário previsto ficou a mais de 24 h do fim (continua como não registrada no dia).
+7. **Mudanças no plano** (C5.10, C2.6): na passagem a receber (a mais recente) e no rascunho, versões criadas depois do fim do último turno já encerrado da pessoa neste paciente (sem turno anterior: desde o início da passagem), medicação primeiro. As demais mostram só as criadas entre o `ShiftStart` e o `ShiftEnd` delas. A confirmação de outra pessoa não conta.
 8. **Próximos:** tarefas das 12 h seguintes ao encerramento. **`to`:** dono do próximo turno não cancelado que começa a partir de 1 h antes do encerramento e até 24 h depois; sem ele, nulo (responsável).
 9. **Resumo por regra**, sem IA (C8.1): só fatos gravados no período, na ordem: ocorrências; medicação não dada, parcial ou não observada, com motivo; dose dupla ou acima do limite; sinais fora da faixa; contagem "feitas X de Y"; refeições. Cada linha referencia o registro de origem. Sem julgamento nem diagnóstico. Sem registros: texto vazio.
 10. O resumo nunca inclui relatos (`Account`), que só autor e responsável veem (C9.3a). Fotos não entram.
@@ -131,6 +131,30 @@ Testes:
 - primeiro turno devolve 204
 - familiar sem turno recebe 403; não membro, 404
 - cuidador não encerra turno alheio nem vê `originalSummary`
+
+### Decisões tomadas na construção
+
+- O rascunho (`draft`) responde com `id` zerado: o id da passagem é o aparelho que gera ao encerrar. `upcoming` e `pending` são calculados como se o turno terminasse agora.
+- `from`, `to`, `summaryEditedBy` e `closedBy` são o primeiro nome; `to` nulo é o responsável.
+- O resumo é calculado depois dos "não será feito", para incluir o remédio não dado. Cada linha começa pela hora e pelo nome do registro; o texto não leva ids.
+- `summary` enviado por quem encerra o turno de outra pessoa é ignorado (dúvida 9). O aparelho só envia `summary` quando a pessoa editou.
+- Recado e resumo editado exigem consentimento ativo; sem ele, encerra-se sem os dois.
+- No encerramento real depois do automático (regra 17), resumo, pendências e próximos são recalculados com o fim real, limitado como o do turno.
+- O "não feito" criado pela passagem leva os mesmos dados iniciais do front para cada tipo de rotina; no remédio, a dosagem do plano.
+- "Vi a mudança" (`unseenChangeId`) só pede versões criadas depois que a pessoa entrou no cuidado e que não foram feitas por ela.
+- "Li e assumo" exige turno na hora `readAt` (`shift_not_active`) e só vale para a passagem que esse turno recebeu (a última enviada até o início dele, ou uma enviada durante ele); senão `not_found`. Uma passagem anterior ao turno que só chegou depois da leitura não conta. `readAt` mais de 5 min à frente do servidor vale como a hora do servidor (C10.3). Marca as mudanças de medicação criadas até essa hora.
+- Leitura com `readAt` anterior à chegada do fim real (regra 17) não conta: o recado ainda não tinha sido visto. As mudanças mostradas ficam confirmadas.
+- `ShiftEnd`, `SentAt` e as pendências usam o fim do turno (limitado à hora do servidor quando o aparelho passa de 5 min); o resumo aceita registros até o fim que o aparelho informou, salvo no turno já encerrado sozinho.
+- Na fila, `kind = handoff`: `update` `{ id, readAt }` é o "Li e assumo"; `create` `{ versionId, seenAt }` é o "Vi a mudança".
+- `/sync/changes` traz em `handoffs` as visíveis dos últimos 7 dias (com cursor, as recebidas ou lidas desde então) e, em turno, sempre a que há para receber.
+
+## Anotado para depois
+
+- Dúvidas sem resposta como pendência (4.1): a lista de pendências só tem tarefas.
+- Resolver o aviso de "Mudança de medicação" ao confirmar (4.1).
+- Aparelho adiantado que envia início e fim no mesmo lote pode gerar turno de duração zero.
+- Com o aparelho atrasado além do tempo desde o fim tardio, a leitura dessa passagem nunca conta.
+- Remédio excluído nunca ganha `unseenChangeId`: só se confirma pela passagem (rever na 4.1).
 
 ## 7. Dúvidas
 

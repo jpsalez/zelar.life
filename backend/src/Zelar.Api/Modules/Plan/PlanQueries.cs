@@ -46,17 +46,30 @@ public static class PlanQueries
 
     /// <summary>O plano como a tela e o aparelho sem internet o recebem.</summary>
     public static async Task<CarePlan> CurrentAsync(
-        ZelarDbContext database, Patient patient, DateTimeOffset now, CancellationToken cancellationToken)
+        ZelarDbContext database, Patient patient, Guid viewerId, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        var items = (await ItemsAsync(database, patient.Id, cancellationToken))
-            .Where(item => item.DeletedAt is null)
-            .ToLookup(item => item.Kind);
+        var all = await ItemsAsync(database, patient.Id, cancellationToken);
+        var unseen = await PlanChanges.UnseenAsync(database, viewerId, patient.Id, all, now, cancellationToken);
+        var items = all.Where(item => item.DeletedAt is null).ToLookup(item => item.Kind);
         return new(
             patient.PlanVersion,
-            [.. items[PlanItemKind.Medication].Select(item => View(item, now))],
+            [.. items[PlanItemKind.Medication].Select(item => MedicationView(item, unseen, now))],
             [.. items[PlanItemKind.Routine].Select(item => View(item, now))],
             await NotesAsync(database, patient.Id, cancellationToken),
             await ContactsAsync(database, patient.Id, cancellationToken));
+    }
+
+    private static JsonObject MedicationView(
+        PlanItem item, Dictionary<Guid, Guid> unseen, DateTimeOffset now)
+    {
+        var view = View(item, now);
+        if (unseen.TryGetValue(item.Id, out var versionId))
+        {
+            view["unseenChangeId"] = versionId;
+        }
+
+        return view;
     }
 
     /// <summary>Um item do paciente, inclusive excluído.</summary>
