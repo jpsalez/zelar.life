@@ -35,7 +35,7 @@ public static class ShiftRequestWriter
         var request = NewRequest(input.Id, patientId, userId, period, now);
         database.Add(request);
         database.AddAudit(patientId, userId, "create", nameof(ShiftRequest), request.Id, now);
-        await Notifier.ShiftRequestedAsync(database, patientId, request.Id, cancellationToken);
+        await Notifier.ShiftRequestedAsync(database, request, now, cancellationToken);
         await database.SaveNewAsync("PK_ShiftRequests", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (request, true);
@@ -97,9 +97,65 @@ public static class ShiftRequestWriter
 
         request.Status = ShiftRequestStatus.Canceled;
         database.AddAudit(patientId, userId, "cancel", nameof(ShiftRequest), request.Id, now);
+        await Notifier.RequestsClosedAsync(database, [request], now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>Desfaz a aprovação ou a recusa; os pedidos recusados junto continuam recusados.</summary>
+    public static async Task ReopenAsync(
+        ZelarDbContext database, Guid actorId, Guid patientId, Guid requestId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var patient = await PatientAccess.LockAsync(
+            database, actorId, patientId, Permission.Edit, cancellationToken);
+        var request = await FindAsync(database, patientId, requestId, cancellationToken);
+        await RevertAsync(database, actorId, patient, request, now, cancellationToken);
+        request.Status = ShiftRequestStatus.Pending;
+        (request.DecidedByUserId, request.DecidedAt, request.ShiftId, request.Note) = (null, null, null, null);
+        database.AddAudit(patientId, actorId, "reopen", nameof(ShiftRequest), request.Id, now);
+        var subject = request.Id.ToString();
+        await Notifier.RetractAsync(
+            database, SubjectTypes.ShiftRequest, subject, InboxKind.RequestAnswered, cancellationToken);
+        await Notifier.ReopenAsync(
+            database, patientId, SubjectTypes.ShiftRequest, subject, InboxKind.VolunteerRequested,
+            cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Desfaz o efeito da resposta, se o mundo ainda for o que ela deixou.</summary>
+    private static async Task RevertAsync(
+        ZelarDbContext database, Guid actorId, Patient patient, ShiftRequest request, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var shift = request.ShiftId is { } shiftId
+            ? await ScheduleWriter.FindAsync(database, patient.Id, shiftId, cancellationToken)
+            : null;
+        var repeated = await database.ShiftRequests.AnyAsync(
+            other => other.PatientId == patient.Id && other.UserId == request.UserId && other.Start == request.Start
+                && other.End == request.End && other.Status == ShiftRequestStatus.Pending,
+            cancellationToken);
+        // Turno iniciado, cancelado ou trocado já não é o que a aprovação criou.
+        if (request.DecidedByUserId != actorId || request.ExpiresAt <= now || shift?.StartedAt is not null
+            || shift?.CanceledAt is not null || repeated)
+        {
+            throw UndoExpired();
+        }
+
+        if (shift is not null)
+        {
+            ShiftRules.Cancel(database, shift, CancelReason.Removed, actorId, now);
+            return;
+        }
+
+        // Depois da recusa, o horário pode ter sido preenchido e quem pediu, saído.
+        await ScheduleWriter.RequireCaregiverAsync(database, patient.Id, request.UserId, cancellationToken);
+        await RequireVacantAsync(database, patient, new(request.Start, request.End), now, cancellationToken);
+    }
+
+    public static ApiError UndoExpired() => new(409, "undo_expired", "Não dá mais para desfazer.");
 
     /// <summary>O reenvio do mesmo id, ou um pedido igual ainda pendente.</summary>
     private static async Task<ShiftRequest?> FindRepeatedAsync(
@@ -123,6 +179,7 @@ public static class ShiftRequestWriter
 
         // Vencido que o job ainda não marcou: sai do índice antes de entrar o novo.
         pending.Status = ShiftRequestStatus.Expired;
+        await Notifier.RequestsClosedAsync(database, [pending], now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         return null;
     }
@@ -179,7 +236,7 @@ public static class ShiftRequestWriter
         database.AddAudit(
             request.PatientId, actorId, "decide", nameof(ShiftRequest), request.Id, now,
             after: new { request.Status, request.ShiftId });
-        await Notifier.ShiftRequestAnsweredAsync(database, request.PatientId, request.Id, cancellationToken);
+        await Notifier.ShiftRequestAnsweredAsync(database, request, now, cancellationToken);
     }
 
     private static async Task RequireVacantAsync(

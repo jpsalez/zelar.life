@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
@@ -38,6 +39,10 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
     public DbSet<PlanChangeSeen> PlanChangesSeen => Set<PlanChangeSeen>();
     public DbSet<Handoff> Handoffs => Set<Handoff>();
     public DbSet<HandoffAck> HandoffAcks => Set<HandoffAck>();
+    public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
+    public DbSet<Question> Questions => Set<Question>();
+    public DbSet<CareSignal> CareSignals => Set<CareSignal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -226,6 +231,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             ack.HasOne<Handoff>().WithMany().HasForeignKey(entity => entity.HandoffId);
             ack.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
         });
+        ConfigureInbox(modelBuilder);
         modelBuilder.Entity<AuditEntry>(audit =>
         {
             audit.HasOne<Patient>().WithMany().HasForeignKey(entry => entry.PatientId);
@@ -233,6 +239,44 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
             audit.Property(entry => entry.Before).HasColumnType("jsonb");
             audit.Property(entry => entry.After).HasColumnType("jsonb");
             audit.HasIndex(entry => new { entry.PatientId, entry.At });
+        });
+    }
+
+    private static void ConfigureInbox(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<InboxItem>(item =>
+        {
+            item.Property(entity => entity.Kind).HasConversion<string>();
+            item.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            item.HasOne<User>().WithMany().HasForeignKey(entity => entity.RecipientUserId);
+            item.HasIndex(entity => new { entity.RecipientUserId, entity.DedupKey }).IsUnique();
+            item.HasIndex(entity => new { entity.RecipientUserId, entity.ResolvedAt, entity.CreatedAt })
+                .IsDescending(false, false, true);
+            item.HasIndex(entity => new { entity.SubjectType, entity.SubjectId });
+            item.HasIndex(entity => entity.DedupKey);
+        });
+        modelBuilder.Entity<Delivery>(delivery =>
+        {
+            delivery.Property(entity => entity.Channel).HasConversion<string>();
+            delivery.Property(entity => entity.Status).HasConversion<string>();
+            delivery.HasOne<InboxItem>().WithMany().HasForeignKey(entity => entity.InboxItemId);
+            delivery.HasIndex(entity => new { entity.InboxItemId, entity.Channel, entity.DeviceId }).IsUnique()
+                .AreNullsDistinct(false);
+        });
+        modelBuilder.Entity<Question>(question =>
+        {
+            question.Property(entity => entity.Id).ValueGeneratedNever();
+            question.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            question.HasOne<User>().WithMany().HasForeignKey(entity => entity.AuthorUserId);
+            question.HasIndex(entity => new { entity.PatientId, entity.AnsweredAt });
+        });
+        modelBuilder.Entity<CareSignal>(signal =>
+        {
+            signal.Property(entity => entity.Kind).HasConversion<string>();
+            signal.Property(entity => entity.Decision).HasConversion<string>();
+            signal.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            signal.HasIndex(entity => new { entity.PatientId, entity.Kind, entity.SubjectKey, entity.WindowEnd })
+                .IsUnique();
         });
     }
 

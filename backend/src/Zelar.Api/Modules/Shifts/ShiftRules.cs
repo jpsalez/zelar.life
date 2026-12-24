@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 
 namespace Zelar.Api.Modules.Shifts;
@@ -59,6 +60,7 @@ public static class ShiftRules
             .OrderBy(shift => shift.PlannedStart)
             .ToListAsync(cancellationToken);
         shifts.ForEach(shift => Cancel(database, shift, CancelReason.MemberLeft, actorId, now));
+        await Notifier.ShiftsSettledAsync(database, shifts, now, cancellationToken);
 
         var today = PatientTime.ToDate(now, patient.TimeZone);
         var series = await database.ShiftSeries
@@ -70,13 +72,18 @@ public static class ShiftRules
             .Where(request => request.PatientId == patient.Id && request.UserId == userId
                 && request.Status == ShiftRequestStatus.Pending)
             .ToListAsync(cancellationToken);
+        await Notifier.RequestsClosedAsync(database, requests, now, cancellationToken);
         foreach (var request in requests)
         {
             request.Status = ShiftRequestStatus.Canceled;
             database.AddAudit(patient.Id, actorId, "cancel", nameof(ShiftRequest), request.Id, now);
         }
 
-        return [.. shifts.Select(shift => new VacatedShift(shift.Id, Label(shift, patient.TimeZone)))];
+        return
+        [
+            .. shifts.Select(shift => new VacatedShift(
+                shift.Id, Label(new(shift.PlannedStart!.Value, shift.PlannedEnd!.Value), patient.TimeZone))),
+        ];
     }
 
     public static void Cancel(
@@ -95,11 +102,11 @@ public static class ShiftRules
     }
 
     /// <summary>Como "sáb 20 dez, 08:00–14:00", no fuso do paciente.</summary>
-    private static string Label(Shift shift, string timeZoneId)
+    public static string Label(TimeRange period, string timeZoneId)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        var start = TimeZoneInfo.ConvertTime(shift.PlannedStart!.Value, zone);
-        var end = TimeZoneInfo.ConvertTime(shift.PlannedEnd!.Value, zone);
+        var start = TimeZoneInfo.ConvertTime(period.Start, zone);
+        var end = TimeZoneInfo.ConvertTime(period.End, zone);
         var day = start.ToString("ddd d MMM", Portuguese).Replace(".", "");
         return string.Create(Portuguese, $"{day}, {start:HH:mm}–{end:HH:mm}");
     }

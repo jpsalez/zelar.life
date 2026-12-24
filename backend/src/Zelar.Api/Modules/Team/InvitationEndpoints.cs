@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 
 namespace Zelar.Api.Modules.Team;
@@ -60,6 +61,7 @@ public static class InvitationEndpoints
         database.AddAudit(
             patient.Id, userId, "accept", nameof(Invitation), invitation.Id, now,
             after: new { membership.Roles });
+        await Notifier.InvitationAcceptedAsync(database, invitation, userId, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         return (patient, membership);
     }
@@ -257,6 +259,8 @@ public static class InvitationEndpoints
             invitation.DeclinedAt = now;
             invitation.DeclineNote = request?.Note?.Trim();
             database.AddAudit(patient.Id, principal.UserId(), "decline", nameof(Invitation), invitation.Id, now);
+            await Notifier.InvitationAnsweredAsync(
+                database, invitation, principal.UserId(), "recusou", now, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

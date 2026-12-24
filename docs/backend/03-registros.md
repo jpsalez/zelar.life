@@ -12,7 +12,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 - **Depende de:** 0.3; 1.2 (paciente, fuso, consentimento); 1.3 (`PatientAccess`); 2.1 (`PlanItem`, `PlanItemVersion`).
 - **Ainda não existe nesta fase (criar a classe com o corpo mínimo, a tarefa dona completa):**
   - `ShiftRules.IsOnShiftAsync(database, userId, patientId, at)` devolve `false` até a 3.1.
-  - `Notifier` sem efeito até a 4.1: só registra no log o tipo do aviso e os ids, que é por onde os testes conferem a chamada.
+  - `Notifier` sem efeito até a 4.1, quando passou a gravar os avisos.
 
 ## 2. Entidades
 
@@ -109,7 +109,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 21. Correção (C3.7): autor até 24 h do `CreatedAt` original, medidas pelo `createdAt` enviado na correção; depois, ou de outra pessoa, só o responsável. Motivo obrigatório, `Before` guardado, a resposta mostra "corrigido". `AuditEntry` na mesma transação. A correção repete a regra 17 para o novo `at`. Item, data, hora prevista e tipo não mudam. A regra 17 só é conferida quando a correção muda o `at`.
 22. Desfazer (C3.8): `DeletedAt`. Prazo provisório de 24 h, como a correção (dúvida 3). Se o desfeito era o registro principal e há duplicado, o duplicado mais antigo vira principal e a marca sai quando sobrar um.
 23. Avisos, via `Notifier`, dentro da transação, com a hora do fato (seção 6 do contrato): medicação `notDone` ao responsável; `incident` ao responsável e à família; `possibleDoubleDose`, `overLimit` e `planChanged` (2.4) ao responsável.
-24. Registro `done` ou `partial` de dose resolve os avisos de lembrete e atraso daquela dose (4.1).
+24. Registro de dose, com qualquer situação, resolve os avisos de lembrete e atraso daquela dose (4.1).
 25. Texto de `reason`, `note` e `data` nunca vai para log, erro ou push.
 
 ### Offline (2.4)

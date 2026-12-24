@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Shifts;
 
@@ -68,6 +69,7 @@ public static class TeamEndpoints
                 new { membership.Roles }, new { Roles = roles });
             membership.Roles = roles;
             await database.SaveChangesAsync(cancellationToken);
+            await AnnounceAsync(database, membership, roles, actorId, "mudou de papel", now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
@@ -128,7 +130,19 @@ public static class TeamEndpoints
             membership.PatientId, actorId, action, nameof(Membership), membership.Id, now,
             new { membership.Roles });
         await database.SaveChangesAsync(cancellationToken);
+        await AnnounceAsync(database, membership, [], actorId, "saiu do cuidado", now, cancellationToken);
         return vacated;
+    }
+
+    /// <summary>Depois de gravada a mudança, para os avisos valerem para quem ficou.</summary>
+    private static async Task AnnounceAsync(
+        ZelarDbContext database, Membership membership, Role[] roles, Guid actorId, string what,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await Notifier.ResolveLostRolesAsync(
+            database, membership.PatientId, membership.UserId, roles, now, cancellationToken);
+        await Notifier.FamilyChangedAsync(database, membership, actorId, what, now, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

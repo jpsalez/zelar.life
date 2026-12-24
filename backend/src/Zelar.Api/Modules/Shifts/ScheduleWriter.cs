@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
@@ -19,6 +20,8 @@ public static class ScheduleWriter
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
         var shifts = await AddAsync(database, actorId, patient, input, now, cancellationToken);
+        await Notifier.ShiftScheduledAsync(
+            database, shifts, InboxKind.ShiftAssigned, actorId, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return shifts;
@@ -45,6 +48,8 @@ public static class ScheduleWriter
         var shifts = await AddAsync(
             database, actorId, patient, ScheduleRules.ForScope(input, shift, scope), now, cancellationToken,
             removedDays);
+        var kind = input.CaregiverId == shift.UserId ? InboxKind.ShiftChanged : InboxKind.ShiftAssigned;
+        await Notifier.ShiftScheduledAsync(database, shifts, kind, actorId, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return shifts;
@@ -75,6 +80,7 @@ public static class ScheduleWriter
         if (shift.SeriesId is not { } seriesId || scope == Scope.This)
         {
             ShiftRules.Cancel(database, shift, reason, actorId, now);
+            await Notifier.ShiftsSettledAsync(database, [shift], now, cancellationToken);
             return;
         }
 
@@ -85,6 +91,7 @@ public static class ScheduleWriter
                 && entity.StartedAt == null && entity.PlannedEnd > now)
             .ToListAsync(cancellationToken);
         following.ForEach(entity => ShiftRules.Cancel(database, entity, reason, actorId, now));
+        await Notifier.ShiftsSettledAsync(database, following, now, cancellationToken);
     }
 
     private static async Task CheckEditableAsync(

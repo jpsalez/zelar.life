@@ -15,6 +15,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var dose = NewDose(await MedicationTaskAsync(owner, patientId), "notDone");
         dose["reason"] = "Recusou";
         var saved = await ReadAsync(await PostRecordAsync(owner, patientId, NewRecord()));
@@ -35,7 +36,7 @@ public sealed partial class PatientTests
         Assert.Equal(["accepted", "accepted", "accepted"], first.Select(result => Text(result, "outcome")));
         Assert.Equal(["duplicate", "duplicate", "duplicate"], second.Select(result => Text(result, "outcome")));
         Assert.Equal(afterFirst, await DatabaseStateAsync(patientId));
-        Assert.Equal(["MedicationNotDone"], _notices.Notices);
+        Assert.Equal(["medication_missed"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public sealed partial class PatientTests
         Assert.Equal("""["possibleDoubleDose"]""", result["flags"]!.ToJsonString());
         var record = await GetAsync(owner, Route(patientId, $"records/{Id(first)}"));
         Assert.Equal("""["possibleDoubleDose"]""", record["flags"]!.ToJsonString());
-        Assert.Equal(["PossibleDoubleDose"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(owner));
     }
 
     [Fact]
@@ -148,12 +149,13 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var taskId = await AsNeededTaskAsync(owner, patientId);
 
         var results = await SendAsync(owner, Item(patientId, NewDose(taskId)), Item(patientId, NewDose(taskId)));
 
         Assert.Equal("""["overLimit"]""", results[1]["flags"]!.ToJsonString());
-        Assert.Equal(["OverLimit"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Theory]
@@ -164,6 +166,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var item = await AddItemAsync(owner, patientId, "medications", NewMedication());
         var other = await AddItemAsync(owner, patientId, "medications", NewMedication("Metformina", "850 mg"));
         var response = change switch
@@ -187,7 +190,7 @@ public sealed partial class PatientTests
 
         Assert.Equal("""["planChanged"]""", results[0]["flags"]!.ToJsonString());
         Assert.Equal("accepted", Text(results[1], "outcome"));
-        Assert.Equal(["PlanChanged"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]

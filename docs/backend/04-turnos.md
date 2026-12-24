@@ -103,7 +103,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 22. "Me prontifico": o intervalo pedido precisa estar contido num vago futuro, senão `not_vacant`. Pessoas diferentes podem pedir o mesmo vago.
 23. Aprovar cria o `Shift` já confirmado, reconfere o vago na transação (trava por paciente, `pg_advisory_xact_lock`) e encerra como `declined` os outros pedidos que se sobrepõem, avisando quem pediu. Só o responsável.
 24. `ExpiresAt = min(CreatedAt + 2 dias, Start - 6 h)` (C5.8). Se isso já passou na criação, `request_too_late` (dúvida 2). O job marca `expired`; a resposta a um vencido é `request_closed`.
-25. Avisos (C6), enviados pela 4.2: confirmação 24 h antes (cuidador) e 12 h antes (responsável); não iniciado 30 min depois; vago no resumo do dia, ou na hora se começar em menos de 24 h; pedido criado, aprovado ou recusado e "Não posso", na hora (estes já chamam `Notifier` aqui).
+25. Avisos (C6), enviados pela 4.2: confirmação 24 h antes (cuidador) e 12 h antes (responsável); não iniciado 30 min depois; vago no resumo do dia, ou na hora se começar em menos de 24 h; pedido criado, aprovado ou recusado e "Não posso", na hora (estes já chamam `Notifier` aqui). O aviso de plantão escalado de uma série é um só: responder por ele confirma ou recusa todos os dias futuros ainda sem resposta, e "Não posso" por ali também encerra a geração da série (`06-avisos.md`).
 26. Toda mudança de escala grava `AuditEntry`.
 
 Detalhes fechados na 3.2:

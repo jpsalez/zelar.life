@@ -310,7 +310,7 @@ public sealed partial class PatientTests
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         Assert.Empty(schedule["shifts"]!.AsArray());
         Assert.Single(schedule["gaps"]!.AsArray());
-        Assert.Equal(["ShiftDeclined"], _notices.Notices);
+        Assert.Equal(["shift_off_schedule"], await NoticeKindsAsync(owner));
     }
 
     [Fact]

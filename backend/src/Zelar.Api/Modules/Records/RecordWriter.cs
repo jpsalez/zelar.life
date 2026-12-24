@@ -61,7 +61,14 @@ public static class RecordWriter
             database, userId, patient.Id, draft, entry, dose, roles, now, cancellationToken);
         await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
         database.Add(record);
-        await NotifyAsync(database, record, NoticesOf(record), cancellationToken);
+        if (dose is { Time: not null })
+        {
+            // A dose registrada não tem mais lembrete nem atraso.
+            var taskId = CareRecordResponse.TaskIdOf(dose.Item.Id, dose.Date, dose.Time);
+            await Notifier.ResolveAsync(database, SubjectTypes.Dose, [taskId], now, cancellationToken);
+        }
+
+        await NotifyAsync(database, record, NoticesOf(record), userId, now, cancellationToken);
         return record;
     }
 
@@ -102,7 +109,8 @@ public static class RecordWriter
                 database, record.AuthorUserId, patientId, record.At, cancellationToken);
         }
 
-        await NotifyCorrectionAsync(database, record, previousStatus, previousAt, cancellationToken);
+        await NotifyCorrectionAsync(
+            database, record, previousStatus, previousAt, userId, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (await RecordQueries.ResponseAsync(database, userId, record, cancellationToken), true);
@@ -110,18 +118,25 @@ public static class RecordWriter
 
     private static async Task NotifyCorrectionAsync(
         ZelarDbContext database, CareRecord record, RecordStatus previousStatus, DateTimeOffset previousAt,
-        CancellationToken cancellationToken)
+        Guid actorId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (previousStatus == RecordStatus.NotDone && record.Status != RecordStatus.NotDone)
+        {
+            await Notifier.RetractAsync(
+                database, SubjectTypes.Record, record.Id.ToString(), InboxKind.MedicationMissed, cancellationToken);
+        }
+
         if (previousStatus != RecordStatus.NotDone
             && record is { Type: RecordType.Medication, Status: RecordStatus.NotDone })
         {
-            await NotifyAsync(database, record, [CareNotice.MedicationNotDone], cancellationToken);
+            await NotifyAsync(
+                database, record, [CareNotice.MedicationNotDone], actorId, now, cancellationToken);
         }
 
         if ((record.At != previousAt || !RecordMarks.IsTaken(previousStatus))
             && await RecordMarks.FlagOverLimitAsync(database, record, cancellationToken))
         {
-            await NotifyAsync(database, record, [CareNotice.OverLimit], cancellationToken);
+            await NotifyAsync(database, record, [CareNotice.OverLimit], actorId, now, cancellationToken);
         }
     }
 
@@ -190,6 +205,8 @@ public static class RecordWriter
         record.UpdatedAt = now;
         record.DeletedByUserId = userId;
         database.AddAudit(patientId, userId, "delete", nameof(CareRecord), record.Id, now, Snapshot(record));
+        await Notifier.ResolveAsync(
+            database, SubjectTypes.Record, [record.Id.ToString()], now, cancellationToken);
         // Gravado antes de promover: os dois não podem ocupar o índice da dose ao mesmo tempo.
         await database.SaveChangesAsync(cancellationToken);
         if (record is { ScheduledTime: not null, PlanItemId: { } itemId })
@@ -337,6 +354,7 @@ public static class RecordWriter
         if (remaining.Count == 1)
         {
             remaining[0].Flags = [.. remaining[0].Flags.Except([RecordFlag.PossibleDoubleDose])];
+            await Notifier.DoubleDoseUndoneAsync(database, remaining[0].Id, now, cancellationToken);
         }
 
         await database.SaveChangesAsync(cancellationToken);
@@ -371,12 +389,12 @@ public static class RecordWriter
     }
 
     private static async Task NotifyAsync(
-        ZelarDbContext database, CareRecord record, IEnumerable<CareNotice> notices,
-        CancellationToken cancellationToken)
+        ZelarDbContext database, CareRecord record, IEnumerable<CareNotice> notices, Guid actorId,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         foreach (var notice in notices)
         {
-            await Notifier.CareRecordedAsync(database, notice, record.PatientId, record.Id, cancellationToken);
+            await Notifier.CareRecordedAsync(database, notice, record, actorId, now, cancellationToken);
         }
     }
 

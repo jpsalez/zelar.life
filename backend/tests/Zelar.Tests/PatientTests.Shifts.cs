@@ -55,13 +55,13 @@ public sealed partial class PatientTests
     [InlineData(Role.Responsible, false)]
     public async Task C5_2_Fora_da_escala_avisa_so_se_cuidador(Role role, bool notified)
     {
-        var (_, patientId, member, _) = await CareTeamAsync(role);
+        var (owner, patientId, member, _) = await CareTeamAsync(role);
 
         var shift = await ReadAsync(await StartShiftAsync(member, patientId, NewStart()));
 
         Assert.True(shift["unscheduled"]!.GetValue<bool>());
         Assert.Null(shift["end"]);
-        Assert.Equal(notified ? ["UnscheduledShift"] : [], _notices.Notices);
+        Assert.Equal(notified ? ["shift_off_schedule"] : [], await NoticeKindsAsync(owner));
         // 23h em São Paulo, já no dia seguinte em UTC.
         await UsingDatabaseAsync(async database => Assert.Equal(
             new DateOnly(2030, 1, 1),

@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Team;
@@ -18,7 +17,6 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests : IDisposable
 {
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
-    private readonly NoticeLog _notices = new();
     private readonly WebApplicationFactory<Program> _api;
     private readonly string _filesPath;
 
@@ -26,8 +24,6 @@ public sealed partial class PatientTests : IDisposable
     {
         _filesPath = factory.FilesPath;
         _api = factory.WithWebHostBuilder(builder => builder
-            .UseSetting("Logging:LogLevel:Notifier", "Information")
-            .ConfigureLogging(logging => logging.AddProvider(_notices))
             .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_clock)));
     }
 

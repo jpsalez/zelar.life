@@ -197,6 +197,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var taskId = await MedicationTaskAsync(owner, patientId);
         var first = await ReadAsync(await PostRecordAsync(owner, patientId, NewDose(taskId)));
         var second = NewDose(taskId);
@@ -212,7 +213,7 @@ public sealed partial class PatientTests
         Assert.Equal(Text(first, "id"), Text(task["record"]!, "id"));
         Assert.Equal("""["possibleDoubleDose"]""", task["record"]!["flags"]!.ToJsonString());
         Assert.Equal("""["possibleDoubleDose"]""", duplicate["flags"]!.ToJsonString());
-        Assert.Equal(["PossibleDoubleDose"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
 
         // Desfeito o principal, o duplicado assume e a marca sai.
         await UndoRecordAsync(owner, patientId, first, _clock.Now);
@@ -243,6 +244,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var draft = NewRecord("incident");
 
         var responses = await Task.WhenAll(
@@ -250,7 +252,7 @@ public sealed partial class PatientTests
 
         Assert.Equal(
             [HttpStatusCode.OK, HttpStatusCode.Created], responses.Select(response => response.StatusCode).Order());
-        Assert.Equal(["Incident"], _notices.Notices);
+        Assert.Equal(["incident"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]
@@ -290,6 +292,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var taskId = await AsNeededTaskAsync(owner, patientId);
         await ReadAsync(await PostRecordAsync(owner, patientId, NewDose(taskId)));
         var refused = NewDose(taskId, "notDone");
@@ -299,7 +302,8 @@ public sealed partial class PatientTests
         var corrected = await ReadAsync(await PutRecordAsync(owner, patientId, record, NewChange(record)));
 
         Assert.Equal("""["overLimit"]""", corrected["flags"]!.ToJsonString());
-        Assert.Equal(["MedicationNotDone", "OverLimit"], _notices.Notices);
+        // A correção tira o aviso de medicação não dada.
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]
@@ -307,6 +311,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var taskId = await AsNeededTaskAsync(owner, patientId);
         var old = NewDose(taskId);
         old["at"] = _clock.Now.AddHours(-30);
@@ -318,7 +323,7 @@ public sealed partial class PatientTests
         var corrected = await ReadAsync(await PutRecordAsync(owner, patientId, record, change));
 
         Assert.Equal("""["overLimit"]""", corrected["flags"]!.ToJsonString());
-        Assert.Equal(["OverLimit"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]
@@ -343,6 +348,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var taskId = await AsNeededTaskAsync(owner, patientId);
         await ReadAsync(await PostRecordAsync(owner, patientId, NewDose(taskId)));
         var draft = NewDose(taskId);
@@ -353,7 +359,7 @@ public sealed partial class PatientTests
         var record = await ReadAsync(await PostRecordAsync(owner, patientId, draft));
 
         Assert.Equal("""["overLimit"]""", record["flags"]!.ToJsonString());
-        Assert.Equal(["OverLimit"], _notices.Notices);
+        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
         var extra = (await GetExtraAsync(owner, patientId)).AsArray();
         Assert.Equal(["Dipirona 500 mg", "Dipirona 500 mg"], extra.Select(row => Text(row!, "taskTitle")));
     }
@@ -363,6 +369,7 @@ public sealed partial class PatientTests
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
+        var watcher = (await AddNewMemberAsync(patientId, Role.Responsible)).Client;
         var dose = NewDose(await MedicationTaskAsync(owner, patientId), "notDone");
         dose["reason"] = "Recusou";
 
@@ -374,7 +381,7 @@ public sealed partial class PatientTests
         change["data"] = record["data"]!.DeepClone();
         await ReadAsync(await PutRecordAsync(owner, patientId, record, change));
 
-        Assert.Equal(["MedicationNotDone", "Incident"], _notices.Notices);
+        Assert.Equal(["incident", "medication_missed"], await NoticeKindsAsync(watcher));
     }
 
     [Theory]

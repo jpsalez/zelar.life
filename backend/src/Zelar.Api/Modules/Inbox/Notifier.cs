@@ -1,63 +1,129 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Inbox;
 
-public enum CareNotice
-{
-    MedicationNotDone,
-    Incident,
-    PossibleDoubleDose,
-    OverLimit,
-    PlanChanged,
-}
+/// <summary>Um fato a avisar. O texto é montado por regra e não leva texto livre de saúde.</summary>
+public record Notice(
+    Guid PatientId, InboxKind Kind, string SubjectType, string SubjectId, string DedupKey, string Title,
+    string Detail, DateTimeOffset HappenedAt);
 
-/// <summary>Os avisos chegam na tarefa 4.1; quem os gera já chama daqui, na própria transação.</summary>
-public static class Notifier
+/// <summary>
+/// Único ponto que grava e resolve avisos. Chamado dentro da transação de quem gera o fato, com o paciente travado;
+/// quem chama grava.
+/// </summary>
+public static partial class Notifier
 {
-    public static Task MedicationChangedAsync(
-        ZelarDbContext database, Guid patientId, Guid planItemId, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
-
-    /// <summary>Até a 4.1 os avisos só registram a chamada, com ids e sem dado de saúde.</summary>
-    public static Task CareRecordedAsync(
-        ZelarDbContext database, CareNotice notice, Guid patientId, Guid recordId,
+    public static async Task NotifyAsync(
+        ZelarDbContext database, Notice notice, IEnumerable<Guid> recipients, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        Log(database, notice.ToString(), patientId, recordId);
-        return Task.CompletedTask;
+        var alreadyNotified = await database.InboxItems
+            .Where(item => item.DedupKey == notice.DedupKey)
+            .Select(item => item.RecipientUserId)
+            .ToListAsync(cancellationToken);
+        database.AddRange(recipients.Except(alreadyNotified).Select(recipient => new InboxItem
+        {
+            RecipientUserId = recipient,
+            PatientId = notice.PatientId,
+            Kind = notice.Kind,
+            SubjectType = notice.SubjectType,
+            SubjectId = notice.SubjectId,
+            Title = notice.Title,
+            Detail = notice.Detail,
+            Link = InboxRules.LinkOf(notice.SubjectType),
+            HappenedAt = notice.HappenedAt,
+            CreatedAt = now,
+            Pending = InboxRules.ActorOf(notice.Kind) is not null,
+            Alert = InboxRules.IsAlert(notice.Kind),
+            DedupKey = notice.DedupKey,
+        }));
     }
 
-    /// <summary>Um cuidador começou um turno que não estava na escala (contrato 5.2).</summary>
-    public static Task UnscheduledShiftAsync(
-        ZelarDbContext database, Guid patientId, Guid shiftId, CancellationToken cancellationToken)
+    /// <summary>Assunto resolvido sai de todas as caixas, ou só da de <paramref name="recipient"/>.</summary>
+    public static async Task ResolveAsync(
+        ZelarDbContext database, string subjectType, IReadOnlyCollection<string> subjectIds, DateTimeOffset now,
+        CancellationToken cancellationToken, InboxKind? kind = null, Guid? recipient = null)
     {
-        Log(database, "UnscheduledShift", patientId, shiftId);
-        return Task.CompletedTask;
+        var items = await Subject(database, subjectType, subjectIds, kind)
+            .Where(item => item.ResolvedAt == null
+                && (recipient == null || item.RecipientUserId == recipient))
+            .ToListAsync(cancellationToken);
+        await CloseAsync(database, items, now, cancellationToken);
     }
 
-    public static Task ShiftDeclinedAsync(
-        ZelarDbContext database, Guid patientId, Guid shiftId, CancellationToken cancellationToken)
+    /// <summary>Apaga o aviso de um fato desfeito, para que ele possa ser dado de novo.</summary>
+    public static async Task RetractAsync(
+        ZelarDbContext database, string subjectType, string subjectId, InboxKind kind,
+        CancellationToken cancellationToken) =>
+        database.RemoveRange(
+            await Subject(database, subjectType, [subjectId], kind).ToListAsync(cancellationToken));
+
+    /// <summary>Volta a pedir ação, quando quem resolveu desfez, a quem ainda pode agir.</summary>
+    public static async Task ReopenAsync(
+        ZelarDbContext database, Guid patientId, string subjectType, string subjectId, InboxKind kind,
+        CancellationToken cancellationToken)
     {
-        Log(database, "ShiftDeclined", patientId, shiftId);
-        return Task.CompletedTask;
+        var actors = await MembersAsync(
+            database, patientId, Guid.Empty, cancellationToken, InboxRules.ActorOf(kind)!.Value);
+        var items = await Subject(database, subjectType, [subjectId], kind)
+            .Where(item => actors.Contains(item.RecipientUserId))
+            .ToListAsync(cancellationToken);
+        foreach (var item in items)
+        {
+            item.ResolvedAt = null;
+            item.Outcome = null;
+        }
     }
 
-    public static Task ShiftRequestedAsync(
-        ZelarDbContext database, Guid patientId, Guid requestId, CancellationToken cancellationToken)
+    /// <summary>Quem perde um papel não fica com pendências que não pode mais atender.</summary>
+    public static async Task ResolveLostRolesAsync(
+        ZelarDbContext database, Guid patientId, Guid userId, Role[] roles, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
-        Log(database, "ShiftRequested", patientId, requestId);
-        return Task.CompletedTask;
+        var pending = await database.InboxItems
+            .Where(item => item.PatientId == patientId && item.RecipientUserId == userId && item.Pending
+                && item.ResolvedAt == null)
+            .ToListAsync(cancellationToken);
+        var lost = pending.Where(item => !roles.Contains(InboxRules.ActorOf(item.Kind)!.Value)).ToList();
+        await CloseAsync(database, lost, now, cancellationToken);
     }
 
-    public static Task ShiftRequestAnsweredAsync(
-        ZelarDbContext database, Guid patientId, Guid requestId, CancellationToken cancellationToken)
+    private static IQueryable<InboxItem> Subject(
+        ZelarDbContext database, string subjectType, IReadOnlyCollection<string> subjectIds, InboxKind? kind) =>
+        database.InboxItems.Where(item => item.SubjectType == subjectType && subjectIds.Contains(item.SubjectId)
+            && (kind == null || item.Kind == kind));
+
+    /// <summary>O que ainda estava na fila de envio não sai mais.</summary>
+    private static async Task CloseAsync(
+        ZelarDbContext database, List<InboxItem> items, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        Log(database, "ShiftRequestAnswered", patientId, requestId);
-        return Task.CompletedTask;
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        items.ForEach(item => item.ResolvedAt = now);
+        var ids = items.Select(item => item.Id).ToList();
+        var queued = await database.Deliveries
+            .Where(delivery => ids.Contains(delivery.InboxItemId) && delivery.Status == DeliveryStatus.Queued)
+            .ToListAsync(cancellationToken);
+        queued.ForEach(delivery => delivery.Status = DeliveryStatus.Canceled);
     }
 
-    private static void Log(ZelarDbContext database, string notice, Guid patientId, Guid entityId) =>
-        database.GetService<ILoggerFactory>().CreateLogger(nameof(Notifier))
-            .LogInformation("{Notice} {PatientId} {EntityId}", notice, patientId, entityId);
+    /// <summary>Os membros ativos com algum dos papéis; quem fez a ação não é avisado dela.</summary>
+    private static async Task<Guid[]> MembersAsync(
+        ZelarDbContext database, Guid patientId, Guid actorId, CancellationToken cancellationToken,
+        params Role[] roles)
+    {
+        var members = await database.Memberships.AsNoTracking()
+            .Where(member => member.PatientId == patientId && member.RemovedAt == null && member.UserId != actorId)
+            .ToListAsync(cancellationToken);
+        return [.. members.Where(member => member.Roles.Intersect(roles).Any()).Select(member => member.UserId)];
+    }
+
+    private static async Task<string> NameAsync(
+        ZelarDbContext database, Guid userId, CancellationToken cancellationToken) =>
+        (await database.Users.FindAsync([userId], cancellationToken))!.Name;
 }

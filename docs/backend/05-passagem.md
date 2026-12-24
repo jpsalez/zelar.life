@@ -9,7 +9,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 - **Spec:** `06-passagem-de-turno.md`.
 - **Front:** `api/handoff.ts` **não existe**; a spec 06 define as funções. A tela entra na 7.2.
 - **Depende de:** 3.1 (turno e encerramento), 3.2 (próximo escalado), 2.1 (versões do plano), 2.2 e 2.3 (tarefas e registros), 2.4 (outbox).
-- **Fica para depois:** resumo escrito por IA (5.2); dúvidas sem resposta como pendência (`Question`, 4.1): deixar `PendingSource.Questions()` devolvendo vazio; avisos de mudança de medicação (4.x).
+- **Fica para depois:** resumo escrito por IA (5.2); dúvidas sem resposta como pendência e avisos de mudança de medicação (feitos na 4.1).
 
 ## 2. Entidades
 
@@ -134,6 +134,7 @@ Testes:
 
 ### Decisões tomadas na construção
 
+- Dúvida sem resposta entra nas pendências como `question`, sem o texto; não é carregada da passagem anterior e não aceita "não será feito".
 - O rascunho (`draft`) responde com `id` zerado: o id da passagem é o aparelho que gera ao encerrar. `upcoming` e `pending` são calculados como se o turno terminasse agora.
 - `from`, `to`, `summaryEditedBy` e `closedBy` são o primeiro nome; `to` nulo é o responsável.
 - O resumo é calculado depois dos "não será feito", para incluir o remédio não dado. Cada linha começa pela hora e pelo nome do registro; o texto não leva ids.
@@ -150,11 +151,9 @@ Testes:
 
 ## Anotado para depois
 
-- Dúvidas sem resposta como pendência (4.1): a lista de pendências só tem tarefas.
-- Resolver o aviso de "Mudança de medicação" ao confirmar (4.1).
 - Aparelho adiantado que envia início e fim no mesmo lote pode gerar turno de duração zero.
 - Com o aparelho atrasado além do tempo desde o fim tardio, a leitura dessa passagem nunca conta.
-- Remédio excluído nunca ganha `unseenChangeId`: só se confirma pela passagem (rever na 4.1).
+- Remédio excluído nunca ganha `unseenChangeId`: confirma-se pela passagem ou pelo aviso na Caixa de entrada.
 
 ## 7. Dúvidas
 

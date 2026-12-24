@@ -5,6 +5,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
@@ -105,6 +106,12 @@ public static class PatientDataEndpoints
         var shiftRequests = await ScheduleQueries.ExportRequestsAsync(database, patientId, cancellationToken);
         var handoffs = await HandoffQueries.ExportAsync(database, userId, patientId, now, cancellationToken);
         var planChangesSeen = await PlanChanges.ExportSeenAsync(database, patientId, cancellationToken);
+        var questions = await QuestionRules.ExportAsync(database, patientId, cancellationToken);
+        var careSignals = await database.CareSignals
+            .Where(signal => signal.PatientId == patientId)
+            .OrderBy(signal => signal.Id)
+            .ToArrayAsync(cancellationToken);
+        var notices = await InboxQueries.ExportAsync(database, patientId, cancellationToken);
         var audit = await PatientEndpoints.ReadAuditAsync(
             database, database.AuditEntries.Where(entry => entry.PatientId == patientId), null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -113,7 +120,8 @@ public static class PatientDataEndpoints
             now, ProfileResponse.From(patient, coverage, meals), [.. consents.Select(ExportedConsent.From)], members,
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
-            plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, audit);
+            plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, questions,
+            careSignals, notices, audit);
         // Dado de saúde não fica em cache.
         response.Headers.CacheControl = "private, no-store";
         return Results.File(

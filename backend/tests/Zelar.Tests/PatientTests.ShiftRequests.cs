@@ -28,7 +28,7 @@ public sealed partial class PatientTests
         Assert.Single(schedule["gaps"]!.AsArray());
         Assert.Single((await GetAsync(caregiver, MyRequests)).AsArray());
         Assert.Single((await GetAsync(owner, MyRequests)).AsArray());
-        Assert.Equal(["ShiftRequested"], _notices.Notices);
+        Assert.Equal(["volunteer_requested"], await NoticeKindsAsync(owner));
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
@@ -190,7 +191,8 @@ public record PatientExport(
     DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
     ExportedInvitation[] Invitations, PlanExport Plan, ExportedCareRecord[] Records, ExportedPhoto[] Photos,
     ShiftResponse[] Shifts, ExportedShiftSeries[] ShiftSeries, ShiftRequestResponse[] ShiftRequests,
-    ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, AuditItem[] Audit);
+    ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
+    CareSignal[] CareSignals, ExportedInboxItem[] Notices, AuditItem[] Audit);
 
 public record ExportedConsent(
     GivenAs GivenAs, string GivenByName, string OnBehalfOf, DateTimeOffset GivenAt, string Version, bool HealthData,

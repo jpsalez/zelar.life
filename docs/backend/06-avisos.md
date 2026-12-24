@@ -18,7 +18,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 |---|---|---|
 | Id | Guid | |
 | RecipientUserId | Guid | |
-| PatientId | Guid? | nulo: assunto de família |
+| PatientId | Guid | todo aviso é de um paciente, inclusive os de equipe |
 | Kind | texto | valores de `InboxKind` (spec 05) |
 | SubjectType, SubjectId | texto, texto | o que resolve o item; dose = `planItemId:data:HH:mm` |
 | Title, Detail, Link | texto | montados no servidor, em pt-BR |
@@ -34,7 +34,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 **Device**: Id, UserId, PushToken (único), Platform (`android`), AppVersion, LastSeenAt, RevokedAt?.
 
-**Question**: Id (do cliente), PatientId, AuthorUserId, Text, CreatedAt, AnswerText?, AnsweredByUserId?, AnsweredAt?, `version`. Índice `(PatientId, AnsweredAt)`.
+**Question**: Id (do cliente), PatientId, AuthorUserId, Text, CreatedAt, AnswerText?, AnsweredByUserId?, AnsweredAt?. Índice `(PatientId, AnsweredAt)`.
 
 **CareSignal**: Id, PatientId, Kind (`medicationMissed|mealMissed|symptom`), SubjectKey, WindowEnd (data), Evidence* (ids dos registros), Decision? (`important|dismissed`), DecidedByUserId?, DecidedAt?. Único `(PatientId, Kind, SubjectKey, WindowEnd)`. Criada aqui; quem a preenche é a 5.5.
 
@@ -86,17 +86,17 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | Fora da escala (só quem é cuidador, C5.2); "Não posso" | responsável | `shift_off_schedule:{shiftId}`; `shift_declined:{shiftId}:{userId}` | lido |
 | Resposta ao convite (aceito ou recusado) | responsável | `request_answered:{invitationId}` | lido (o convidado não recebe aviso: só vale o link) |
 | "Me prontifico" e resultado | responsáveis; cuidador | `volunteer:{requestId}`; `request_answered:{requestId}` | aprovar, recusar ou vencer (C5.8) |
-| Plantão escalado ou alterado; 1 h antes | cuidador | `shift_assigned:{shiftId}`; `shift_changed:{shiftId}:{version}`; `shift_reminder:{shiftId}` | confirmar, recusar ou iniciar |
+| Plantão escalado ou alterado; 1 h antes | cuidador | `shift_assigned:{shiftId}`; `shift_changed:{shiftId}` (editar cria outro turno); `shift_reminder:{shiftId}`. Uma série gera um aviso só, que responde por todos os plantões futuros ainda sem resposta | confirmar, recusar, cancelar ou iniciar |
 | Plano alterado (não medicação) | responsável e cuidadores | `plan_changed:{planItemVersionId}` | lido |
 | Sinal (C8) | responsável | `care_signal:{signalId}` | "É importante" ou dispensar |
-| Entrou, saiu, mudou de papel | responsável e familiar | `family_changed:{auditEntryId}` | lido |
+| Entrou, saiu, mudou de papel | responsável e familiar | `family_changed:{membershipId}:{ms}` | lido |
 
 ### 4.2 Gerais
 
 1. C6: nada depende de IA. O resumo é montado por regra, com fontes (link por linha); sem relatos (C9.3a). Para cuidador, sem nomes de outras pessoas sobre horários vagos (C5.5).
 2. C6: assunto resolvido sai sozinho. `Notifier.Resolve(subjectType, subjectId, kinds, outcome)` corre na transação que resolveu, para todos os destinatários, e cancela `Delivery` ainda em fila.
 3. C6: "3 ou mais iguais viram um". Calculado na leitura, não gravado: mesmo destinatário, paciente e `Kind`, não resolvidos → um item com `count` e `children`, mantendo o `kind`; os `late_*` contam juntos e viram `late_group` ("3 itens atrasados"). No push, mesma *tag* de notificação.
-4. Autor da ação não é avisado dela (ver dúvida 3).
+4. Autor da ação não é avisado dela (ver dúvida 3), salvo no aviso de conferir registro: o responsável que registrou é quem confere.
 5. `pending-count` conta itens pendentes não resolvidos, sem filtro de paciente (spec 05).
 6. `read-all` ignora itens pendentes e a emergência (spec 05).
 7. GET omite lidos há mais de 30 dias; ordem: emergência aberta, pendentes, depois `HappenedAt` decrescente.
@@ -156,6 +156,29 @@ Construir: `Device`, `IPushSender` (falso e real quando houver conta), job de en
 **Pronto quando:** com o falso, cada item gera um envio por aparelho, sem texto de saúde; o real espera a conta no Firebase.
 
 Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada; token inválido é revogado; resolvido antes do envio cancela.
+
+### Decisões tomadas na 4.1
+
+- Dose registrada, com qualquer situação, resolve os avisos da dose (assunto `dose` + `taskId`).
+- Aviso resolvido some da caixa; só fica o que o dono fez por ele (`outcome`). Texto livre (dúvida, resposta, ocorrência, motivo) não é copiado para o aviso: o app o busca pela rota do assunto, com `subjectId`.
+- Perder um papel resolve as pendências que só ele atendia. Uma versão nova de item do plano resolve os avisos das anteriores.
+- Ações no servidor: `approve`, `reject`, `confirm_shift`, `decline_shift`, `reply`, `confirm_change`, `mark_important`, `dismiss`. `view` é navegação do app. Desfazer só existe para `approve` e `reject` (1 min); os outros pedidos recusados junto continuam recusados.
+- **Série:** o aviso tem o assunto `shift_series`; "Confirmar" e "Não posso" valem para todos os plantões futuros da série ainda sem resposta, e "Não posso" encerra a geração de novos dias. Para recusar um dia só, usa-se a Escala. O aviso sai quando não sobra plantão da série sem resposta. Os dias gerados depois não geram aviso novo (o "sem confirmação" da 4.2 os cobre).
+- Item resolvido por outro caminho não aceita ação (`action_not_available`); só o reenvio da própria, que devolve o item sem executar de novo (a resposta a dúvida segue, para recusar texto diferente). O desfecho é gravado na transação da ação. Confirmar uma versão do plano já em vigor resolve, para quem confirmou, as anteriores do item.
+- Desfazer a aprovação é recusado se o turno criado começou, foi cancelado ou trocado; desfazer a recusa exige que quem pediu ainda seja cuidador e que o horário continue vago.
+- Mudança agendada no plano não resolve o aviso da versão ainda vigente.
+- Ler o item que representa um grupo marca todos os itens dele.
+- A Caixa não entra em `/sync/changes` (precisa de internet, como a spec).
+
+## Anotado para depois
+
+- **4.2:** turno vago (inclusive o que nasce de uma ação) com a ação `volunteer`; lembrete de dose, atraso, turno não iniciado (ação `start_shift`), sem confirmação, lembrete de 1 h e resumo. Turno usa o assunto `shift`, que confirmar, iniciar e cancelar já resolvem; dose usa o assunto `dose`. Falta o `outcome` "Feito com atraso (12:40)", o item suspenso resolver os lembretes e o resumo ficar fora do agrupamento.
+- **4.2, obrigação:** plantão que passou sem resposta fica pendente para sempre na caixa; o job precisa resolver `shift_assigned` e `shift_changed` no início previsto (no de série, quando não sobrar dia futuro sem resposta).
+- **4.2:** desfeito o registro, a `DedupKey` já usada impede recriar o lembrete ou o atraso.
+- Reatribuir ou excluir um plantão não avisa o cuidador que o perdeu (a tabela não pede): perguntar ao usuário.
+- A listagem da caixa não tem paginação, e informativo não lido acumula.
+- **4.4:** `Device`, rotas `/devices` e a criação de `Delivery` em `Notifier.NotifyAsync` (resolver já cancela o que está na fila).
+- **5.3 e 5.5:** aviso de relato; `CareSignal` e o aviso `care_signal` (as ações já existem).
 
 ## 7. Dúvidas
 

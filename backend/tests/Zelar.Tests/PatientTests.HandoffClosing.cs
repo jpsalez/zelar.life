@@ -51,7 +51,7 @@ public sealed partial class PatientTests
         var again = await ReadAsync(await EndAsync(care, end));
 
         Assert.Equal(Id(first["handoff"]!), Id(again["handoff"]!));
-        Assert.Equal(["UnscheduledShift", "MedicationNotDone"], _notices.Notices);
+        Assert.Equal(["medication_missed", "shift_off_schedule"], await NoticeKindsAsync(care.Owner));
         await UsingDatabaseAsync(async database => Assert.Equal(
             1, await database.CareRecords.CountAsync(entity => entity.PatientId == care.PatientId, Cancellation)));
     }

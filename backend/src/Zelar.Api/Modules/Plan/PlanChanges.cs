@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
@@ -139,6 +140,7 @@ public static class PlanChanges
         }
 
         database.Add(new PlanChangeSeen { PlanItemVersionId = versionId, UserId = userId, SeenAt = seenAt });
+        await Notifier.ChangesSeenAsync(database, userId, [versionId], seenAt, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;

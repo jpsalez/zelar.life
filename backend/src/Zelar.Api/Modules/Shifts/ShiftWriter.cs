@@ -49,7 +49,7 @@ public static class ShiftWriter
 
         if (shift.Unscheduled && roles.Contains(Role.Caregiver))
         {
-            await Notifier.UnscheduledShiftAsync(database, patientId, shift.Id, cancellationToken);
+            await Notifier.UnscheduledShiftAsync(database, shift, now, cancellationToken);
         }
 
         await SaveStartAsync(database, cancellationToken);
@@ -127,6 +127,7 @@ public static class ShiftWriter
         {
             shift.StartRequestId = request.Id;
             shift.ConfirmedAt ??= now;
+            await Notifier.ShiftsSettledAsync(database, [shift], now, cancellationToken);
         }
 
         shift.StartedAt = startedAt;

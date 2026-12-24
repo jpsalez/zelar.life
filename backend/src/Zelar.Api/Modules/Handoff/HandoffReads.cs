@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
@@ -81,7 +82,9 @@ public static class HandoffReads
             database, userId, handoff.PatientId, readAt, cancellationToken);
         var shown = changes.Since(handoff.ShiftStart, until: readAt)
             .Where(change => change is { Medication: true, SeenAt: null })
-            .Select(change => change.Id);
+            .Select(change => change.Id)
+            .ToList();
+        await Notifier.ChangesSeenAsync(database, userId, shown, readAt, cancellationToken);
         database.AddRange(shown.Select(versionId => new PlanChangeSeen
         {
             PlanItemVersionId = versionId,

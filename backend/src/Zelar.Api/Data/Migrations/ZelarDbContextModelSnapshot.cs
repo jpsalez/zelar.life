@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224070443_HandoffTables";
+    public override string LastMigrationId => "20261224082429_Inbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,203 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("HandoffAcks");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.CareSignal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("DecidedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Decision")
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<Guid[]>("Evidence")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("SubjectKey")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateOnly>("WindowEnd")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PatientId", "Kind", "SubjectKey", "WindowEnd")
+                    .IsUnique();
+
+                b.ToTable("CareSignals");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Delivery", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("DeviceId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("InboxItemId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                var index = b.HasIndex("InboxItemId", "Channel", "DeviceId")
+                    .IsUnique();
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("Deliveries");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.InboxItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("Alert")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DedupKey")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Detail")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("HappenedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Link")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Outcome")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("Pending")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("ReadAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("RecipientUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ResolvedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SubjectId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DedupKey");
+
+                b.HasIndex("PatientId");
+
+                b.HasIndex("RecipientUserId", "DedupKey")
+                    .IsUnique();
+
+                b.HasIndex("SubjectType", "SubjectId");
+
+                b.HasIndex("RecipientUserId", "ResolvedAt", "CreatedAt")
+                    .IsDescending(false, false, true);
+
+                b.ToTable("InboxItems");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Question", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AnswerText")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("AnsweredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("AnsweredByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AuthorUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorUserId");
+
+                b.HasIndex("PatientId", "AnsweredAt");
+
+                b.ToTable("Questions");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Patients.Consent", b =>
@@ -1177,6 +1374,54 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.CareSignal", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Delivery", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Inbox.InboxItem", null)
+                    .WithMany()
+                    .HasForeignKey("InboxItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.InboxItem", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("RecipientUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Inbox.Question", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("AuthorUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

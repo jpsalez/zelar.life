@@ -357,10 +357,7 @@ public static class PlanEndpoints
             },
             nameof(PlanItem), item.Id, now, before,
             action == PlanAction.Deleted ? null : PlanQueries.Fields(version));
-        if (item.Kind == PlanItemKind.Medication)
-        {
-            await Notifier.MedicationChangedAsync(database, patient.Id, item.Id, cancellationToken);
-        }
+        await Notifier.PlanChangedAsync(database, item, version, now, cancellationToken);
 
         await database.SaveChangesAsync(cancellationToken);
     }

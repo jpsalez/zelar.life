@@ -34,6 +34,7 @@ public static class HandoffBuilder
             .Concat(planned.Select(dose => new PendingItem(dose.TaskId, dose.Title, dose.At, PendingKind.Task)))
             .DistinctBy(pending => pending.Id)
             .ToList();
+        var questions = await QuestionsAsync(database, patient.Id, end, cancellationToken);
         var records = await RecordsAsync(database, patient, start, factsEnd, candidates, cancellationToken);
         var recorded = records
             .Where(record => record is { PlanItemId: not null, ScheduledTime: not null })
@@ -45,7 +46,8 @@ public static class HandoffBuilder
             planned.Count, VitalsRules.Ranges(items, now), patient.TimeZone);
         return new(
             end, await NextCaregiverAsync(database, shift, end, cancellationToken), facts,
-            [.. candidates.Where(pending => !recorded.Contains(pending.Id)).OrderBy(pending => pending.DueAt)],
+            [.. candidates.Where(pending => !recorded.Contains(pending.Id)).Concat(questions)
+                .OrderBy(pending => pending.DueAt)],
             Upcoming(items, end, patient.TimeZone), items);
     }
 
@@ -66,11 +68,23 @@ public static class HandoffBuilder
                 || PlanRules.InForce(item.Versions, end) is { Status: PlanItemStatus.Suspended })
             .Select(item => item.Id)
             .ToHashSet();
+        // As dúvidas não são carregadas: a cada passagem valem as que continuam sem resposta.
         return (previous?.Pending ?? [])
-            .Where(pending => pending.Decision?.Decision != Decision.WontDo && end - pending.DueAt <= CarryLimit
+            .Where(pending => pending.Kind == PendingKind.Task && pending.Decision?.Decision != Decision.WontDo
+                && end - pending.DueAt <= CarryLimit
                 && !stopped.Contains(RecordRules.ParseTaskId(pending.Id).ItemId))
             .Select(pending => pending with { Decision = null });
     }
+
+    /// <summary>Sem o texto, que só o autor e o responsável leem.</summary>
+    private static async Task<List<PendingItem>> QuestionsAsync(
+        ZelarDbContext database, Guid patientId, DateTimeOffset end, CancellationToken cancellationToken) =>
+        [.. (await database.Questions.AsNoTracking()
+            .Where(question => question.PatientId == patientId && question.CreatedAt <= end
+                && question.AnsweredAt == null)
+            .ToListAsync(cancellationToken))
+            .Select(question => new PendingItem(
+                question.Id.ToString(), "Dúvida sem resposta", question.CreatedAt, PendingKind.Question))];
 
     /// <summary>Os ativos do turno e os das doses que podem estar pendentes.</summary>
     private static Task<List<CareRecord>> RecordsAsync(

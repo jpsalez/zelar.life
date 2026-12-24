@@ -203,8 +203,9 @@ public sealed partial class PatientTests
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
             [
-                "audit", "consents", "exportedAt", "handoffs", "invitations", "members", "photos", "plan",
-                "planChangesSeen", "profile", "records", "shiftRequests", "shifts", "shiftSeries",
+                "audit", "careSignals", "consents", "exportedAt", "handoffs", "invitations", "members", "notices",
+                "photos", "plan", "planChangesSeen", "profile", "questions", "records", "shiftRequests", "shifts",
+                "shiftSeries",
             ],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());

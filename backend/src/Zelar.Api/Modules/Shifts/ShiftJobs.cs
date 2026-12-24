@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 
 namespace Zelar.Api.Modules.Shifts;
@@ -47,8 +48,10 @@ public static class ShiftJobs
             database, due.Select(request => request.PatientId), logger,
             async patient =>
             {
-                foreach (var request in await due.Where(request => request.PatientId == patient.Id)
-                    .ToListAsync(cancellationToken))
+                var requests = await due.Where(request => request.PatientId == patient.Id)
+                    .ToListAsync(cancellationToken);
+                await Notifier.RequestsClosedAsync(database, requests, now, cancellationToken);
+                foreach (var request in requests)
                 {
                     request.Status = ShiftRequestStatus.Expired;
                     database.Add(new AuditEntry
