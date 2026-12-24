@@ -135,6 +135,7 @@ public class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : DbContex
                 entity.ScheduledTime,
             }).IsUnique().HasFilter("\"ScheduledTime\" IS NOT NULL AND \"DeletedAt\" IS NULL AND NOT \"IsDuplicate\"");
             record.HasIndex(entity => new { entity.PatientId, entity.At });
+            record.HasIndex(entity => new { entity.PatientId, entity.UpdatedAt });
             record.HasIndex(entity => new { entity.PatientId, entity.ScheduledDate });
             record.HasIndex(entity => new { entity.PatientId, entity.PlanItemId, entity.At });
         });

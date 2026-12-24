@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224041128_RecordEdits";
+    public override string LastMigrationId => "20261224043329_RecordUpdatedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -583,6 +583,9 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -600,6 +603,8 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PatientId", "At");
 
                 b.HasIndex("PatientId", "ScheduledDate");
+
+                b.HasIndex("PatientId", "UpdatedAt");
 
                 b.HasIndex("PatientId", "PlanItemId", "At");
 

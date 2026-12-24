@@ -1,0 +1,101 @@
+using System.Text.Json;
+using Zelar.Api.Common;
+using Zelar.Api.Data;
+
+namespace Zelar.Api.Modules.Records;
+
+/// <summary>Aplica a fila do aparelho: na ordem recebida, uma transação por item (contrato 10).</summary>
+public class Outbox(
+    ZelarDbContext database, Guid userId, DateTimeOffset sentAt, DateTimeOffset now, JsonSerializerOptions json,
+    ILogger logger)
+{
+    public async Task<OutboxResult[]> ApplyAsync(OutboxItem[] items, CancellationToken cancellationToken)
+    {
+        var results = new List<OutboxResult>();
+        var rejected = new HashSet<Guid>();
+        foreach (var item in items)
+        {
+            var result = item.DependsOn is { } dependency && rejected.Contains(dependency)
+                ? Rejected(item, "dependency_rejected", "Depende de um envio que foi recusado.")
+                : await ApplyItemAsync(item, cancellationToken);
+            if (result.Outcome == OutboxOutcome.Rejected)
+            {
+                rejected.Add(item.Id);
+            }
+
+            results.Add(result);
+        }
+
+        return [.. results];
+    }
+
+    private async Task<OutboxResult> ApplyItemAsync(OutboxItem item, CancellationToken cancellationToken)
+    {
+        // O que um item recusado deixou pendente não pode ser gravado com o próximo.
+        database.ChangeTracker.Clear();
+        try
+        {
+            // As tarefas donas de "shift", "handoff" e "supply" entram aqui.
+            return item.Kind switch
+            {
+                "record" => await ApplyRecordAsync(item, cancellationToken),
+                _ => Rejected(item, "unsupported_kind", "Este tipo de envio não é aceito."),
+            };
+        }
+        catch (ApiError error)
+        {
+            return Rejected(item, error.Code, error.Message);
+        }
+        // Um item com defeito não pode travar a fila. A exceção não vai para o log: pode trazer dado de saúde.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError("Falha no item {ItemId} da fila", item.Id);
+            return Rejected(item, "internal_error", "Algo deu errado. Tente de novo.");
+        }
+    }
+
+    private async Task<OutboxResult> ApplyRecordAsync(OutboxItem item, CancellationToken cancellationToken)
+    {
+        switch (item.Operation)
+        {
+            case "create":
+                var (created, isNew) = await RecordWriter.CreateAsync(
+                    database, userId, item.PatientId, Read<RecordDraft>(item), new(sentAt, FromOutbox: true), now,
+                    cancellationToken);
+                return Applied(item, isNew, created.Flags);
+            case "update":
+                var (corrected, isCorrected) = await RecordWriter.CorrectAsync(
+                    database, userId, item.PatientId, Read<RecordTarget>(item).Id, Read<RecordChange>(item),
+                    fromOutbox: true, now, cancellationToken);
+                return Applied(item, isCorrected, corrected.Flags);
+            case "delete":
+                var isUndone = await RecordWriter.UndoAsync(
+                    database, userId, item.PatientId, Read<RecordTarget>(item).Id, Read<UndoRequest>(item).CreatedAt,
+                    fromOutbox: true, now, cancellationToken);
+                return Applied(item, isUndone, []);
+            default:
+                throw RecordRules.Invalid();
+        }
+    }
+
+    private T Read<T>(OutboxItem item)
+    {
+        try
+        {
+            return item.Payload.Deserialize<T>(json) ?? throw RecordRules.Invalid();
+        }
+        // A mensagem do erro pode trazer trechos do registro.
+        catch (JsonException)
+        {
+            throw RecordRules.Invalid();
+        }
+    }
+
+    private static OutboxResult Applied(OutboxItem item, bool changed, RecordFlag[] flags) =>
+        !changed ? new(item.Id, OutboxOutcome.Duplicate)
+        : flags.Length > 0 ? new(item.Id, OutboxOutcome.Flagged, flags)
+        : new(item.Id, OutboxOutcome.Accepted);
+
+    private static OutboxResult Rejected(OutboxItem item, string code, string message) =>
+        new(item.Id, OutboxOutcome.Rejected, Code: code, Message: message);
+}

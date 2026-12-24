@@ -10,6 +10,7 @@ public static class RecordRules
     private const int MaxNoteLength = 1000;
     private const int MaxDataLength = 4000;
     private static readonly TimeSpan AuthorWindow = TimeSpan.FromHours(24);
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(5);
 
     public static ApiError Invalid(string message = "Confira os dados enviados.") => new(400, "validation", message);
 
@@ -87,6 +88,12 @@ public static class RecordRules
                 409, "retroactive_limit", "Depois de 24 horas, só o responsável pode lançar este registro.");
         }
     }
+
+    /// <summary>
+    /// "Conferir hora" (contrato 10.3). Um lançamento antigo não conta: a fila envelhece com o relógio certo.
+    /// </summary>
+    public static bool IsClockOff(DateTimeOffset? deviceTime, DateTimeOffset createdAt, DateTimeOffset now) =>
+        createdAt - now > ClockTolerance || (deviceTime - now)?.Duration() > ClockTolerance;
 
     /// <summary>O responsável mexe sempre; o autor, até 24 horas depois do lançamento.</summary>
     public static void CheckAuthorWindow(

@@ -221,3 +221,9 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - Convite só admite quem está fora do cuidado (`already_member`). Mais um papel para quem já é da equipe sai por "mudar papéis".
 - No cadastro, omitir `inviteCode` quando não houver convite; vazio dá `invitation_invalid`.
 - O servidor da publicação não pode registrar o caminho de `/invitations/{code}` no log.
+
+## Ajustes do app vindos da 2.4 (para a 7.4)
+
+- Reenviar os itens recusados com `internal_error`.
+- Fundir `create` + `update` (ou duas correções) do mesmo registro ainda não enviados; senão a segunda dá `conflict`.
+- Com mais de 100 itens, enviados em lotes, o servidor não retém o `dependsOn` de um lote anterior recusado: o app retém.

@@ -49,6 +49,31 @@ public static class PatientAccess
         return patient;
     }
 
+    /// <summary>
+    /// A trava para lançar um registro, que todos os papéis podem. Para a fila do aparelho vale quem era membro em
+    /// <paramref name="queuedAt"/> (contrato 10.7).
+    /// </summary>
+    public static async Task<(Patient Patient, Role[] Roles, bool Removed)> LockToRecordAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset? queuedAt,
+        CancellationToken cancellationToken)
+    {
+        var patient = await PatientEndpoints.LockPatientAsync(database, patientId, cancellationToken);
+        if (queuedAt is null)
+        {
+            return (patient, await RolesAsync(database, userId, patientId, cancellationToken), false);
+        }
+
+        var membership = await MembershipAsync(database, userId, patientId, cancellationToken);
+        return membership.RemovedAt <= queuedAt
+            ? throw new ApiError(403, "forbidden", "Seu acesso foi removido antes deste lançamento.")
+            : (patient, [.. membership.Roles], membership.RemovedAt is not null);
+    }
+
+    /// <summary>Quem nunca foi membro recebe 404.</summary>
+    public static async Task<bool> WasRemovedAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken) =>
+        (await MembershipAsync(database, userId, patientId, cancellationToken)).RemovedAt is not null;
+
     /// <summary>Sem vínculo ativo responde 404, para não revelar que o paciente existe.</summary>
     public static async Task RequireAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
@@ -65,11 +90,8 @@ public static class PatientAccess
     public static async Task<Role[]> RolesAsync(
         ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
     {
-        var membership = await database.Memberships.AsNoTracking().SingleOrDefaultAsync(
-            entity => entity.UserId == userId && entity.PatientId == patientId && entity.RemovedAt == null,
-            cancellationToken)
-            ?? throw ApiError.NotFound();
-        return [.. membership.Roles];
+        var membership = await MembershipAsync(database, userId, patientId, cancellationToken);
+        return membership.RemovedAt is null ? [.. membership.Roles] : throw ApiError.NotFound();
     }
 
     public static Task<Consent?> FindConsentAsync(
@@ -91,6 +113,12 @@ public static class PatientAccess
             throw new ApiError(409, "ai_consent_required", "Falta o consentimento para o uso de IA.");
         }
     }
+
+    private static async Task<Membership> MembershipAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken) =>
+        await database.Memberships.AsNoTracking().SingleOrDefaultAsync(
+            entity => entity.UserId == userId && entity.PatientId == patientId, cancellationToken)
+        ?? throw ApiError.NotFound();
 
     private static Role[] RolesAllowedTo(Permission permission) => permission switch
     {

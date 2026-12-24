@@ -41,11 +41,12 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 | `Flags` | text[] | `possibleDoubleDose`, `planChanged`, `overLimit`, `checkTime` |
 | `IsDuplicate` | bool | segundo registro ativo da mesma dose |
 | `DeletedAt`, `DeletedByUserId` | | exclusão lógica |
+| `UpdatedAt` | timestamptz | última mudança no servidor, inclusive de marcas; base do cursor de `/sync/changes` |
 | `xmin` | | `version` |
 
 Índices:
 - Único parcial `(PatientId, PlanItemId, ScheduledDate, ScheduledTime)` onde `ScheduledTime IS NOT NULL AND DeletedAt IS NULL AND IsDuplicate = false`. É a garantia de C3.10, inclusive em corrida.
-- `(PatientId, At)`; `(PatientId, ScheduledDate)`; `(PatientId, PlanItemId, At)` para o "se necessário".
+- `(PatientId, At)`; `(PatientId, UpdatedAt)`; `(PatientId, ScheduledDate)`; `(PatientId, PlanItemId, At)` para o "se necessário".
 
 ### RecordEdit
 `Id`, `RecordId`, `UserId`, `At` (lançamento da correção), `ReceivedAt`, `Reason` (obrigatório), `Before` (jsonb: status, reason, note, data, at). Índice `(RecordId, At)`.
@@ -115,8 +116,8 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 26. Idempotência: mesmo `id`, mesmo autor e paciente devolve o existente (200, `duplicate`) sem repetir aviso, mesmo que o corpo mude. `id` de outro autor ou paciente é `id_in_use`, sem revelar dado (C10.1).
 27. Três horários (C10.3): `At`, `CreatedAt`, `ReceivedAt`.
 28. `checkTime`: marcar quando `|X-Device-Time - agora do servidor| > 5 min`, ou `CreatedAt > ReceivedAt + 5 min`. Comparar `CreatedAt` antigo com o recebimento não serve: a fila envelhece sem o relógio estar errado. Com `checkTime`, o registro é aceito (C10.3).
-29. `planChanged` (C10.5): o registro tem `PlanItemId` e existe versão desse item posterior a `PlanVersion`, vigente em `At`, que mudou ou suspendeu (ou o item foi excluído). Mudança em outro item não marca. Só se compara quando `planVersion` veio.
-30. `/sync/outbox` processa na ordem recebida (a de criação), uma transação por item. `outcome`: `accepted`, `duplicate`, `flagged`, `rejected` com `code` e `message`. Item com `dependsOn` rejeitado nesta chamada também é `rejected` (`dependency_rejected`). Cada `kind` chama a classe de regras do módulo dono; nesta tarefa só `record` (`create`, `update`, `delete`). `shift`, `handoff` e `supply` entram em 3.1, 3.3 e 8.1; até lá, `unsupported_kind`. Emergência não passa pela caixa de saída: o app a envia antes da fila, por POST direto (`07-emergencia.md`). `assistant_message` nunca é aceito aqui.
+29. `planChanged` (C10.5): o registro tem `PlanItemId` e existe versão desse item posterior a `PlanVersion`, vigente em `At`, que mudou ou suspendeu (ou o item foi excluído). Mudança em outro item não marca. Só se compara quando `planVersion` veio; reativação posterior também marca. Vale no POST direto e na fila, só no lançamento (não na correção). Por isso é aceito o horário (ou o "se necessário") de qualquer versão do item, mesmo suspensa, excluída ou substituída.
+30. `/sync/outbox` processa na ordem recebida (a de criação), uma transação por item. `outcome`: `accepted`, `duplicate`, `flagged`, `rejected` com `code` e `message`. Item com `dependsOn` rejeitado nesta chamada também é `rejected` (`dependency_rejected`). Cada `kind` chama a classe de regras do módulo dono; nesta tarefa só `record` (`create`, `update`, `delete`). `shift`, `handoff` e `supply` entram em 3.1, 3.3 e 8.1; até lá, `unsupported_kind`. Emergência não passa pela caixa de saída: o app a envia antes da fila, por POST direto (`07-emergencia.md`). `assistant_message` nunca é aceito aqui. Em `record`, `payload` é o DTO da rota com `id` = id do registro (`create`: `RecordDraft`; `update`: `RecordChange` + `id`; `delete`: `{ id, createdAt }`). Reenvio pela fila de correção já feita (mesmo autor e `createdAt`) ou de desfazer já feito é `duplicate`.
 31. Recusa não grava nada; o item fica na fila do aparelho (C10.6).
 32. Dose dupla. A origem é o endpoint, não um campo do cliente:
 
@@ -130,7 +131,7 @@ Com o paciente travado, o servidor procura o registro ativo da dose antes de gra
 33. `Task.status` com duplicados: o do registro principal; se algum for `done`, `done`. Os demais vão em `otherRecords`.
 34. "Se necessário" acima do limite vindo da fila: grava com `overLimit` mesmo sem justificativa, e avisa (C10.4).
 35. Acesso removido (C10.7): item com `CreatedAt < Membership.RemovedAt` é aceito; depois disso, `forbidden`. `PatientAccess` precisa de uma checagem "era membro em".
-36. `/sync/changes`: registros e fotos alterados desde o cursor, com os excluídos (`deletedAt`). Primeira chamada: hoje e os 7 dias anteriores. O cursor é a hora do servidor menos 1 min de folga; o aparelho funde por `id`. A 2.4 devolve também plano e contatos; turnos (3.1, 3.2), passagem (3.3), ficha de emergência (4.3) e Reposição (8.1) entram com as suas tarefas (contrato 10). Membro removido recebe `accessRemoved: true` e listas vazias (dúvida 8).
+36. `/sync/changes`: registros e fotos alterados desde o cursor, com os excluídos (`deletedAt`). Primeira chamada: hoje e os 7 dias anteriores. O cursor é a hora do servidor menos 1 min de folga; o aparelho funde por `id`. A 2.4 devolve `{ cursor, accessRemoved, records, plan? }`, com o plano inteiro (contatos dentro) a cada chamada; as fotos entram na 2.5; turnos (3.1, 3.2), passagem (3.3), ficha de emergência (4.3) e Reposição (8.1) entram com as suas tarefas (contrato 10). Membro removido recebe `accessRemoved: true` e listas vazias (dúvida 8).
 
 ### Fotos (2.5)
 37. Só com consentimento de fotos, senão `photos_consent_required`. Desmarcar Fotos apaga as fotos (spec 09; revogar o consentimento inteiro não apaga): expor `PhotoRules.DeleteAll(patientId)` para `Patients`.
@@ -201,7 +202,10 @@ Testes: `C1_6_Sem_consentimento_de_fotos_nao_entra`; `C3_9_Familiar_ve_so_as_sua
 
 ## 8. Anotado para depois
 
-- O mesmo `id` enviado ao mesmo tempo em dois pacientes dá 500: traduzir a violação da chave primária em `id_in_use`.
-- `at` e `createdAt` ambos no futuro distante são aceitos: a 2.4 deve marcar `checkTime` também no POST direto.
-- `DayTasks.HasTime` aceita horário de versão suspensa, excluída ou substituída: decidir com o `planChanged` na 2.4.
 - Faixas para valores absurdos em `data` (ex.: sono negativo) não estão definidas.
+- `checkTime` é marcado só no lançamento; correção e desfazer com relógio errado não marcam.
+- A fila não confere `appVersion` (426 `app_outdated`): entra na 7.4.
+- A fila aceita `create` de ex-membro com data recuada sem prazo (confiança no relógio): decidir um prazo após a remoção.
+- `createdAt` recuado estica as 24 h do autor na correção e no desfazer sem deixar marca (`checkTime` não é marcado nesses dois).
+- `/sync/changes` devolve o plano inteiro a cada chamada; otimizar por `PlanVersion` se pesar.
+- Item que já foi "se necessário" e hoje tem horário ainda aceita dose sem hora (fora do índice único; sem `planVersion`, sem marca).

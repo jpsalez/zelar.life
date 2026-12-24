@@ -44,6 +44,33 @@ public static class PlanQueries
         return view;
     }
 
+    /// <summary>O plano como a tela e o aparelho sem internet o recebem.</summary>
+    public static async Task<CarePlan> CurrentAsync(
+        ZelarDbContext database, Patient patient, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var items = (await ItemsAsync(database, patient.Id, cancellationToken))
+            .Where(item => item.DeletedAt is null)
+            .ToLookup(item => item.Kind);
+        return new(
+            patient.PlanVersion,
+            [.. items[PlanItemKind.Medication].Select(item => View(item, now))],
+            [.. items[PlanItemKind.Routine].Select(item => View(item, now))],
+            await NotesAsync(database, patient.Id, cancellationToken),
+            await ContactsAsync(database, patient.Id, cancellationToken));
+    }
+
+    /// <summary>Um item do paciente, inclusive excluído.</summary>
+    public static async Task<PlanItem> ItemAsync(
+        ZelarDbContext database, Guid patientId, Guid itemId, CancellationToken cancellationToken) =>
+        await database.PlanItems
+            .Include(item => item.Versions)
+            .SingleOrDefaultAsync(item => item.Id == itemId && item.PatientId == patientId, cancellationToken)
+        ?? throw ApiError.NotFound();
+
+    /// <summary>O que o item dizia num instante; antes de começar, a primeira versão.</summary>
+    public static PlanData At(PlanItem item, DateTimeOffset at) =>
+        Read(item.Kind, PlanRules.InForceOrFirst(item.Versions, at).Data);
+
     public static Task<List<PlanItem>> ItemsAsync(
         ZelarDbContext database, Guid patientId, CancellationToken cancellationToken) =>
         database.PlanItems

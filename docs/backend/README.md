@@ -49,7 +49,7 @@ Detalhe: `02-plano.md` (2.1) e `03-registros.md` (2.2 a 2.5)
 - [x] 2.1 Plano: medicamentos, rotinas, contatos, vigência e histórico.
 - [x] 2.2 Geração das tarefas do dia: intervalos, meia-noite, atraso e tolerância.
 - [x] 2.3 Registros: estados, motivos, "se necessário", retroativo, correção com motivo e desfazer.
-- [ ] 2.4 Offline no servidor: reenvio sem duplicar, três horários, versão do plano, dose dupla e "conferir hora" (contrato 10).
+- [x] 2.4 Offline no servidor: reenvio sem duplicar, três horários, versão do plano, dose dupla e "conferir hora" (contrato 10).
 - [ ] 2.5 Fotos: envio, armazenamento e quem vê.
 
 ### Fase 3: turnos e escala (contrato 5)

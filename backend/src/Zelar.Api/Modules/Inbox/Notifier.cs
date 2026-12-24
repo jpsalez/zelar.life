@@ -9,6 +9,7 @@ public enum CareNotice
     Incident,
     PossibleDoubleDose,
     OverLimit,
+    PlanChanged,
 }
 
 /// <summary>Os avisos chegam na tarefa 4.1; quem os gera já chama daqui, na própria transação.</summary>

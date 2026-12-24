@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
@@ -17,15 +18,12 @@ namespace Zelar.Api.Modules.Records;
 /// </summary>
 public static class RecordWriter
 {
-    /// <summary>A dose ou ocorrência que o registro atende, pela versão do plano que valia nela.</summary>
-    private record Dose(Guid ItemId, DateOnly Date, TimeOnly? Time, PlanData Plan);
-
     /// <summary>O que o aparelho lançou, já conferido.</summary>
     private record Entry(RecordType Type, string Data, string? Reason, DateTimeOffset At, DateTimeOffset CreatedAt);
 
     public static async Task<(CareRecordResponse Record, bool Created)> CreateAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, RecordDraft draft, DateTimeOffset now,
-        CancellationToken cancellationToken)
+        ZelarDbContext database, Guid userId, Guid patientId, RecordDraft draft, RecordOrigin origin,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (draft.Id == Guid.Empty)
         {
@@ -33,8 +31,8 @@ public static class RecordWriter
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var patient = await PatientAccess.LockAsync(
-            database, userId, patientId, Permission.RecordCare, cancellationToken);
+        var (patient, roles, _) = await PatientAccess.LockToRecordAsync(
+            database, userId, patientId, origin.FromOutbox ? draft.CreatedAt : null, cancellationToken);
         if (await ExistingAsync(database, userId, patientId, draft.Id, cancellationToken) is { } existing)
         {
             return (await RecordQueries.ResponseAsync(database, existing, cancellationToken), false);
@@ -42,49 +40,42 @@ public static class RecordWriter
 
         await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         var entry = Read(draft);
-        var roles = await PatientAccess.RolesAsync(database, userId, patientId, cancellationToken);
         RecordRules.CheckRetroactive(entry.At, entry.CreatedAt, roles);
-        var dose = draft.TaskId is null
-            ? null
-            : await FindDoseAsync(database, patient, draft.TaskId, entry.At, cancellationToken);
-        if (dose is not null && entry.Type != DayTasks.RecordTypeOf(dose.Plan))
-        {
-            throw RecordRules.Invalid();
-        }
-
-        var others = dose is { Time: not null }
-            ? await ActiveDoseAsync(database, patientId, dose.ItemId, dose.Date, dose.Time, cancellationToken)
-            : [];
-        if (others.Count > 0 && !draft.ConfirmDuplicate)
-        {
-            throw new ApiError(
-                409, "dose_already_recorded", "Esta dose já foi registrada.",
-                await RecordQueries.ResponseAsync(database, others[0], cancellationToken));
-        }
-
+        var dose = await DoseOfAsync(database, patient, draft.TaskId, entry, cancellationToken);
+        // A fila nunca descarta um registro (contrato 10.4).
+        var others = await OtherRecordsAsync(
+            database, patientId, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
         var record = await NewRecordAsync(
             database, userId, patientId, draft, entry, dose, roles, now, cancellationToken);
-        await MarkAsync(database, record, dose, others, draft.OverLimitReason, cancellationToken);
+        await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
         database.Add(record);
         await NotifyAsync(database, record, NoticesOf(record), cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
+        await SaveNewAsync(database, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (await RecordQueries.ResponseAsync(database, record, cancellationToken), true);
     }
 
-    public static async Task<CareRecordResponse> CorrectAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, Guid recordId, RecordChange change, DateTimeOffset now,
-        CancellationToken cancellationToken)
+    /// <returns><c>Applied</c> é falso no reenvio, pela fila, de uma correção já feita.</returns>
+    public static async Task<(CareRecordResponse Record, bool Applied)> CorrectAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, Guid recordId, RecordChange change, bool fromOutbox,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var roles = await LockForChangeAsync(database, userId, patientId, cancellationToken);
+        var roles = await LockForChangeAsync(
+            database, userId, patientId, fromOutbox ? change.CreatedAt : null, cancellationToken);
         var record = await RecordQueries.FindAsync(database, patientId, recordId, cancellationToken);
+        var (at, createdAt) = (change.At.ToUniversalTime(), change.CreatedAt.ToUniversalTime());
+        if (fromOutbox && record.Edits.Any(edit => edit.UserId == userId && edit.At == createdAt))
+        {
+            return (await RecordQueries.ResponseAsync(database, record, cancellationToken), false);
+        }
+
+        await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         if (record.DeletedAt is not null)
         {
             throw ApiError.NotFound();
         }
 
-        var (at, createdAt) = (change.At.ToUniversalTime(), change.CreatedAt.ToUniversalTime());
         RecordRules.CheckAuthorWindow(record, userId, roles, createdAt, "correction_window_closed");
         if (record.Version != change.Version)
         {
@@ -93,6 +84,36 @@ public static class RecordWriter
                 await RecordQueries.ResponseAsync(database, record, cancellationToken));
         }
 
+        var (previousStatus, previousAt) = (record.Status, record.At);
+        ApplyChange(database, record, userId, roles, change, at, createdAt, now);
+        await NotifyCorrectionAsync(database, record, previousStatus, previousAt, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (await RecordQueries.ResponseAsync(database, record, cancellationToken), true);
+    }
+
+    private static async Task NotifyCorrectionAsync(
+        ZelarDbContext database, CareRecord record, RecordStatus previousStatus, DateTimeOffset previousAt,
+        CancellationToken cancellationToken)
+    {
+        if (previousStatus != RecordStatus.NotDone
+            && record is { Type: RecordType.Medication, Status: RecordStatus.NotDone })
+        {
+            await NotifyAsync(database, record, [CareNotice.MedicationNotDone], cancellationToken);
+        }
+
+        if ((record.At != previousAt || !RecordMarks.IsTaken(previousStatus))
+            && await RecordMarks.FlagOverLimitAsync(database, record, cancellationToken))
+        {
+            await NotifyAsync(database, record, [CareNotice.OverLimit], cancellationToken);
+        }
+    }
+
+    /// <summary>Confere a correção e a aplica, guardando o que o registro dizia antes.</summary>
+    private static void ApplyChange(
+        ZelarDbContext database, CareRecord record, Guid userId, Role[] roles, RecordChange change,
+        DateTimeOffset at, DateTimeOffset createdAt, DateTimeOffset now)
+    {
         if (string.IsNullOrWhiteSpace(change.CorrectionReason))
         {
             throw new ApiError(409, "reason_required", "Informe o motivo da correção.");
@@ -107,20 +128,18 @@ public static class RecordWriter
 
         var reason = RecordRules.ReasonFor(change.Status, change.Reason);
         RecordRules.Check(change.Note, at, createdAt, data);
-        var movedInTime = at != record.At;
-        if (movedInTime)
+        if (at != record.At)
         {
             RecordRules.CheckRetroactive(at, createdAt, roles);
         }
 
         var before = Snapshot(record);
-        var wasNotDone = record.Status == RecordStatus.NotDone;
-        var wasTaken = IsTaken(record.Status);
         record.Status = change.Status;
         record.Reason = reason;
         record.Note = change.Note;
         record.Data = data;
         record.At = at;
+        record.UpdatedAt = now;
         database.Add(new RecordEdit
         {
             RecordId = record.Id,
@@ -131,37 +150,28 @@ public static class RecordWriter
             Before = before.ToJsonString(),
         });
         database.AddAudit(
-            patientId, userId, "update", nameof(CareRecord), record.Id, now, before, Snapshot(record));
-        if (!wasNotDone && record is { Type: RecordType.Medication, Status: RecordStatus.NotDone })
-        {
-            await NotifyAsync(database, record, [CareNotice.MedicationNotDone], cancellationToken);
-        }
-
-        if ((movedInTime || !wasTaken) && await FlagOverLimitAsync(database, record, cancellationToken))
-        {
-            await NotifyAsync(database, record, [CareNotice.OverLimit], cancellationToken);
-        }
-
-        await database.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return await RecordQueries.ResponseAsync(database, record, cancellationToken);
+            record.PatientId, userId, "update", nameof(CareRecord), record.Id, now, before, Snapshot(record));
     }
 
     /// <summary>Exclusão lógica; repetir não muda nada.</summary>
-    public static async Task UndoAsync(
+    /// <returns>Falso se já estava desfeito.</returns>
+    public static async Task<bool> UndoAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Guid recordId, DateTimeOffset createdAt,
-        DateTimeOffset now, CancellationToken cancellationToken)
+        bool fromOutbox, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var roles = await LockForChangeAsync(database, userId, patientId, cancellationToken);
+        var roles = await LockForChangeAsync(
+            database, userId, patientId, fromOutbox ? createdAt : null, cancellationToken);
         var record = await RecordQueries.FindAsync(database, patientId, recordId, cancellationToken);
         RecordRules.CheckAuthorWindow(record, userId, roles, createdAt, "undo_expired");
         if (record.DeletedAt is not null)
         {
-            return;
+            return false;
         }
 
+        await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         record.DeletedAt = now;
+        record.UpdatedAt = now;
         record.DeletedByUserId = userId;
         database.AddAudit(patientId, userId, "delete", nameof(CareRecord), record.Id, now, Snapshot(record));
         // Gravado antes de promover: os dois não podem ocupar o índice da dose ao mesmo tempo.
@@ -169,18 +179,22 @@ public static class RecordWriter
         if (record is { ScheduledTime: not null, PlanItemId: { } itemId })
         {
             await PromoteAsync(
-                database, patientId, itemId, record.ScheduledDate!.Value, record.ScheduledTime, cancellationToken);
+                database, patientId, itemId, record.ScheduledDate!.Value, record.ScheduledTime, now,
+                cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     private static async Task<Role[]> LockForChangeAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset? queuedAt,
+        CancellationToken cancellationToken)
     {
-        await PatientAccess.LockAsync(database, userId, patientId, Permission.RecordCare, cancellationToken);
-        await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
-        return await PatientAccess.RolesAsync(database, userId, patientId, cancellationToken);
+        var (_, roles, removed) = await PatientAccess.LockToRecordAsync(
+            database, userId, patientId, queuedAt, cancellationToken);
+        // Quem foi removido só mexe no que é dele: a hora do lançamento vem do aparelho e pode ser recuada.
+        return removed ? [.. roles.Where(role => role != Role.Responsible)] : roles;
     }
 
     /// <summary>O reenvio devolve o que já foi gravado, mesmo que o corpo tenha mudado.</summary>
@@ -192,7 +206,23 @@ public static class RecordWriter
             .SingleOrDefaultAsync(record => record.Id == recordId, cancellationToken);
         return existing is null || (existing.PatientId == patientId && existing.AuthorUserId == userId)
             ? existing
-            : throw new ApiError(409, "id_in_use", "Não foi possível usar este identificador.");
+            : throw IdInUse();
+    }
+
+    private static ApiError IdInUse() => new(409, "id_in_use", "Não foi possível usar este identificador.");
+
+    private static async Task SaveNewAsync(ZelarDbContext database, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        // O mesmo id enviado ao mesmo tempo em dois pacientes, que a trava não serializa.
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { ConstraintName: "PK_CareRecords" })
+        {
+            throw IdInUse();
+        }
     }
 
     private static Entry Read(RecordDraft draft)
@@ -206,6 +236,36 @@ public static class RecordWriter
         return new(type, data, reason, at, createdAt);
     }
 
+    private static async Task<Dose?> DoseOfAsync(
+        ZelarDbContext database, Patient patient, string? taskId, Entry entry, CancellationToken cancellationToken)
+    {
+        if (taskId is null)
+        {
+            return null;
+        }
+
+        var dose = await FindDoseAsync(database, patient, taskId, entry.At, cancellationToken);
+        return entry.Type == DayTasks.RecordTypeOf(dose.Plan) ? dose : throw RecordRules.Invalid();
+    }
+
+    /// <summary>Os já ativos na mesma dose; sem permissão para duplicar, recusa mostrando o que existe.</summary>
+    private static async Task<List<CareRecord>> OtherRecordsAsync(
+        ZelarDbContext database, Guid patientId, Dose? dose, bool mayDuplicate, CancellationToken cancellationToken)
+    {
+        if (dose is not { Time: not null })
+        {
+            return [];
+        }
+
+        var others = await ActiveDoseAsync(
+            database, patientId, dose.Item.Id, dose.Date, dose.Time, cancellationToken);
+        return others.Count == 0 || mayDuplicate
+            ? others
+            : throw new ApiError(
+                409, "dose_already_recorded", "Esta dose já foi registrada.",
+                await RecordQueries.ResponseAsync(database, others[0], cancellationToken));
+    }
+
     private static async Task<CareRecord> NewRecordAsync(
         ZelarDbContext database, Guid userId, Guid patientId, RecordDraft draft, Entry entry, Dose? dose,
         Role[] roles, DateTimeOffset now, CancellationToken cancellationToken) => new()
@@ -213,7 +273,7 @@ public static class RecordWriter
             Id = draft.Id,
             PatientId = patientId,
             AuthorUserId = userId,
-            PlanItemId = dose?.ItemId,
+            PlanItemId = dose?.Item.Id,
             ScheduledDate = dose?.Date,
             ScheduledTime = dose?.Time,
             Type = entry.Type,
@@ -226,89 +286,28 @@ public static class RecordWriter
             At = entry.At,
             CreatedAt = entry.CreatedAt,
             ReceivedAt = now,
+            UpdatedAt = now,
             PlanVersion = draft.PlanVersion,
             Via = AuditVia.Form,
             OffShift = !await ShiftRules.IsOnShiftAsync(database, userId, patientId, entry.At, cancellationToken),
             ByFamily = roles is [Role.Family],
         };
 
-    /// <summary>Marca o registro novo e, na dose dupla, os outros da mesma dose.</summary>
-    private static async Task MarkAsync(
-        ZelarDbContext database, CareRecord record, Dose? dose, List<CareRecord> others, string? overLimitReason,
-        CancellationToken cancellationToken)
-    {
-        record.IsDuplicate = others.Count > 0;
-        if (record is { IsDuplicate: true, Type: RecordType.Medication })
-        {
-            foreach (var marked in others.Append(record))
-            {
-                marked.Flags = [.. marked.Flags.Union([RecordFlag.PossibleDoubleDose])];
-            }
-        }
-
-        if (dose is null || !await IsOverLimitAsync(database, record, dose.Plan, cancellationToken))
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(overLimitReason))
-        {
-            throw new ApiError(409, "as_needed_limit", "O máximo de doses em 24 horas já foi atingido.");
-        }
-
-        record.OverLimitReason = overLimitReason;
-        record.Flags = [.. record.Flags, RecordFlag.OverLimit];
-    }
-
-    /// <summary>A correção que passa do máximo não pede justificativa: marca o registro, se ainda não marcado.</summary>
-    private static async Task<bool> FlagOverLimitAsync(
-        ZelarDbContext database, CareRecord record, CancellationToken cancellationToken)
-    {
-        if (record is not { PlanItemId: { } itemId, ScheduledTime: null }
-            || record.Flags.Contains(RecordFlag.OverLimit))
-        {
-            return false;
-        }
-
-        var item = await FindItemAsync(database, record.PatientId, itemId, cancellationToken);
-        if (!await IsOverLimitAsync(database, record, PlanAt(item, record.At), cancellationToken))
-        {
-            return false;
-        }
-
-        record.Flags = [.. record.Flags, RecordFlag.OverLimit];
-        return true;
-    }
-
-    private static async Task<PlanItem> FindItemAsync(
-        ZelarDbContext database, Guid patientId, Guid itemId, CancellationToken cancellationToken) =>
-        await database.PlanItems
-            .Include(item => item.Versions)
-            .SingleOrDefaultAsync(item => item.Id == itemId && item.PatientId == patientId, cancellationToken)
-        ?? throw ApiError.NotFound();
-
-    private static PlanData PlanAt(PlanItem item, DateTimeOffset at) =>
-        PlanQueries.Read(item.Kind, PlanRules.InForceOrFirst(item.Versions, at).Data);
-
     private static async Task<Dose> FindDoseAsync(
         ZelarDbContext database, Patient patient, string taskId, DateTimeOffset at,
         CancellationToken cancellationToken)
     {
         var (itemId, date, time) = RecordRules.ParseTaskId(taskId);
-        var item = await FindItemAsync(database, patient.Id, itemId, cancellationToken);
-        // A folga de um dia é da dose da meia-noite dada pouco antes.
-        if (date > PatientTime.ToDate(at, patient.TimeZone).AddDays(1)
-            || (time is { } scheduled && !DayTasks.HasTime(item, date, scheduled)))
+        var item = await PlanQueries.ItemAsync(database, patient.Id, itemId, cancellationToken);
+        // A folga de um dia é da dose da meia-noite dada pouco antes. Sem hora, só "se necessário": do contrário a
+        // dose escaparia do índice que a torna única.
+        if (date > PatientTime.ToDate(at, patient.TimeZone).AddDays(1) || !DayTasks.HasDose(item, date, time))
         {
             throw RecordRules.Invalid();
         }
 
         var instant = time is null ? at : PatientTime.ToInstant(date, time.Value, patient.TimeZone);
-        var plan = PlanAt(item, instant);
-        // Sem hora, só "se necessário": do contrário a dose escaparia do índice que a torna única.
-        return time is not null || plan is MedicationData { Schedule: AsNeeded }
-            ? new(itemId, date, time, plan)
-            : throw RecordRules.Invalid();
+        return new(item, date, time, PlanQueries.At(item, instant));
     }
 
     /// <summary>Os registros ativos da dose, o principal primeiro.</summary>
@@ -322,35 +321,8 @@ public static class RecordWriter
             .OrderBy(record => record.IsDuplicate).ThenBy(record => record.ReceivedAt)
             .ToListAsync(cancellationToken);
 
-    private static bool IsTaken(RecordStatus status) => status is RecordStatus.Done or RecordStatus.Partial;
-
-    /// <summary>Se alguma janela de 24 horas que contém este "se necessário" passa do máximo.</summary>
-    private static async Task<bool> IsOverLimitAsync(
-        ZelarDbContext database, CareRecord record, PlanData plan, CancellationToken cancellationToken)
-    {
-        if (record.ScheduledTime is not null || plan is not MedicationData { Schedule: AsNeeded asNeeded }
-            || !IsTaken(record.Status))
-        {
-            return false;
-        }
-
-        var day = TimeSpan.FromHours(24);
-        var (from, to) = (record.At - day, record.At + day);
-        var others = await database.CareRecords
-            .Where(other => other.PatientId == record.PatientId && other.PlanItemId == record.PlanItemId
-                && other.Id != record.Id && other.DeletedAt == null
-                && (other.Status == RecordStatus.Done || other.Status == RecordStatus.Partial)
-                && other.At > from && other.At < to)
-            .Select(other => other.At)
-            .ToListAsync(cancellationToken);
-        return others
-            .Append(record.At)
-            .Where(start => start <= record.At)
-            .Any(start => others.Count(at => at >= start && at < start + day) >= asNeeded.MaxPerDay);
-    }
-
     private static async Task PromoteAsync(
-        ZelarDbContext database, Guid patientId, Guid itemId, DateOnly date, TimeOnly? time,
+        ZelarDbContext database, Guid patientId, Guid itemId, DateOnly date, TimeOnly? time, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var remaining = await ActiveDoseAsync(database, patientId, itemId, date, time, cancellationToken);
@@ -360,6 +332,7 @@ public static class RecordWriter
         }
 
         remaining[0].IsDuplicate = false;
+        remaining[0].UpdatedAt = now;
         if (remaining.Count == 1)
         {
             remaining[0].Flags = [.. remaining[0].Flags.Except([RecordFlag.PossibleDoubleDose])];
@@ -388,6 +361,11 @@ public static class RecordWriter
         if (record.Flags.Contains(RecordFlag.OverLimit))
         {
             yield return CareNotice.OverLimit;
+        }
+
+        if (record.Flags.Contains(RecordFlag.PlanChanged))
+        {
+            yield return CareNotice.PlanChanged;
         }
     }
 

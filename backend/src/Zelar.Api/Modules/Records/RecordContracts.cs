@@ -18,6 +18,9 @@ public record RecordChange(
 
 public record UndoRequest(DateTimeOffset CreatedAt);
 
+/// <summary>De onde veio o lançamento: a fila do aparelho tem regras próprias (contrato 10).</summary>
+public record RecordOrigin(DateTimeOffset? DeviceTime, bool FromOutbox);
+
 public record RecordCorrection(string Name, DateTimeOffset At, string Reason, JsonNode Before);
 
 /// <summary>Um registro do dia fora das tarefas: avulso ou "se necessário".</summary>

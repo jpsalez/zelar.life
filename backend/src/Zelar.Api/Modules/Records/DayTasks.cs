@@ -78,9 +78,17 @@ public static class DayTasks
         ? Enum.Parse<RecordType>(routine.Type.ToString())
         : RecordType.Medication;
 
-    /// <summary>Se alguma versão do item previu o horário naquele dia.</summary>
-    public static bool HasTime(PlanItem item, DateOnly date, TimeOnly time) =>
-        item.Versions.Any(version => Times(version, PlanQueries.Read(item.Kind, version.Data), date).Contains(time));
+    /// <summary>
+    /// Se alguma versão do item previu a dose: o horário naquele dia ou, sem hora, "se necessário". Vale também a
+    /// versão que já mudou, porque o aparelho sem internet segue a que tinha.
+    /// </summary>
+    public static bool HasDose(PlanItem item, DateOnly date, TimeOnly? time) => item.Versions.Any(version =>
+    {
+        var data = PlanQueries.Read(item.Kind, version.Data);
+        return time is { } scheduled
+            ? Times(version, data, date).Contains(scheduled)
+            : data is MedicationData { Schedule: AsNeeded };
+    });
 
     /// <summary>Desde quando uma dose "se necessário" ainda conta: 24 h ou o maior intervalo mínimo.</summary>
     public static DateTimeOffset AsNeededSince(IEnumerable<PlanItem> items, DateTimeOffset now)

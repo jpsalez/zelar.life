@@ -1,5 +1,6 @@
 using System.Data;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
@@ -86,29 +87,31 @@ public static class RecordEndpoints
             cancellationToken);
 
     private static async Task<IResult> CreateAsync(
-        Guid patientId, RecordDraft draft, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        CancellationToken cancellationToken)
+        Guid patientId, RecordDraft draft, [FromHeader(Name = "X-Device-Time")] DateTimeOffset? deviceTime,
+        ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
     {
         var (record, created) = await RecordWriter.CreateAsync(
-            database, principal.UserId(), patientId, draft, clock.GetUtcNow(), cancellationToken);
+            database, principal.UserId(), patientId, draft, new(deviceTime, FromOutbox: false), clock.GetUtcNow(),
+            cancellationToken);
         return created
             ? Results.Json(record, statusCode: StatusCodes.Status201Created)
             : Results.Ok(record);
     }
 
-    private static Task<CareRecordResponse> CorrectAsync(
+    private static async Task<CareRecordResponse> CorrectAsync(
         Guid patientId, Guid recordId, RecordChange change, ClaimsPrincipal principal, ZelarDbContext database,
         TimeProvider clock, CancellationToken cancellationToken) =>
-        RecordWriter.CorrectAsync(
-            database, principal.UserId(), patientId, recordId, change, clock.GetUtcNow(), cancellationToken);
+        (await RecordWriter.CorrectAsync(
+            database, principal.UserId(), patientId, recordId, change, fromOutbox: false, clock.GetUtcNow(),
+            cancellationToken)).Record;
 
     private static async Task<IResult> UndoAsync(
         Guid patientId, Guid recordId, UndoRequest request, ClaimsPrincipal principal, ZelarDbContext database,
         TimeProvider clock, CancellationToken cancellationToken)
     {
         await RecordWriter.UndoAsync(
-            database, principal.UserId(), patientId, recordId, request.CreatedAt, clock.GetUtcNow(),
-            cancellationToken);
+            database, principal.UserId(), patientId, recordId, request.CreatedAt, fromOutbox: false,
+            clock.GetUtcNow(), cancellationToken);
         return Results.NoContent();
     }
 }

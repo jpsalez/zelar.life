@@ -64,16 +64,7 @@ public static class PlanEndpoints
         await using var transaction = await database.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
-        var now = clock.GetUtcNow();
-        var items = (await PlanQueries.ItemsAsync(database, patientId, cancellationToken))
-            .Where(item => item.DeletedAt is null)
-            .ToLookup(item => item.Kind);
-        return new(
-            patient.PlanVersion,
-            [.. items[PlanItemKind.Medication].Select(item => PlanQueries.View(item, now))],
-            [.. items[PlanItemKind.Routine].Select(item => PlanQueries.View(item, now))],
-            await PlanQueries.NotesAsync(database, patientId, cancellationToken),
-            await PlanQueries.ContactsAsync(database, patientId, cancellationToken));
+        return await PlanQueries.CurrentAsync(database, patient, clock.GetUtcNow(), cancellationToken);
     }
 
     /// <summary>O cursor é o id da última linha recebida.</summary>

@@ -341,6 +341,7 @@ public class DayTasksTests
             At = at,
             CreatedAt = at,
             ReceivedAt = at.AddSeconds(_records.Count),
+            UpdatedAt = at.AddSeconds(_records.Count),
             Via = AuditVia.Form,
             IsDuplicate = duplicate,
         };

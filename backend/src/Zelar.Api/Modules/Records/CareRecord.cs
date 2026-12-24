@@ -69,6 +69,9 @@ public class CareRecord
     /// <summary>Hora do lançamento, no aparelho.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
     public required DateTimeOffset ReceivedAt { get; init; }
+
+    /// <summary>Última mudança no servidor, inclusive de marcas: é o que a sincronização busca.</summary>
+    public required DateTimeOffset UpdatedAt { get; set; }
     public int? PlanVersion { get; init; }
     public required AuditVia Via { get; init; }
     public bool OffShift { get; init; }

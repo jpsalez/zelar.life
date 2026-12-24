@@ -163,6 +163,7 @@ public sealed partial class PatientTests
                 At = at,
                 CreatedAt = at,
                 ReceivedAt = at,
+                UpdatedAt = at,
                 Via = AuditVia.Form,
                 IsDuplicate = duplicate,
             });

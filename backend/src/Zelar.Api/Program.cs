@@ -54,5 +54,6 @@ api.MapInvitations();
 api.MapPlan();
 api.MapContacts();
 api.MapRecords();
+api.MapSync();
 
 app.Run();
