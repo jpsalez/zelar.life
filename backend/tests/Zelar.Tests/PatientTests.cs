@@ -3,10 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Team;
@@ -16,11 +18,14 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests : IDisposable
 {
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
+    private readonly NoticeLog _notices = new();
     private readonly WebApplicationFactory<Program> _api;
 
     public PatientTests(ApiFactory factory) =>
-        _api = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
-            services => services.AddSingleton<TimeProvider>(_clock)));
+        _api = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Logging:LogLevel:Notifier", "Information")
+            .ConfigureLogging(logging => logging.AddProvider(_notices))
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_clock)));
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 

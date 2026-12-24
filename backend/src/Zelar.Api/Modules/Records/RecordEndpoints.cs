@@ -1,7 +1,9 @@
 using System.Data;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Plan;
 
 namespace Zelar.Api.Modules.Records;
@@ -13,17 +15,18 @@ public static class RecordEndpoints
         var patient = api.MapGroup("/patients/{patientId:guid}").Requires(Permission.View);
         patient.MapGet("/tasks", GetTasksAsync);
         patient.MapGet("/vitals-ranges", GetVitalsRangesAsync);
+        patient.MapGet("/records", GetExtraRecordsAsync);
+        patient.MapGet("/records/{recordId:guid}", GetRecordAsync);
+        patient.MapPost("/records", CreateAsync);
+        patient.MapPut("/records/{recordId:guid}", CorrectAsync);
+        patient.MapPost("/records/{recordId:guid}/undo", UndoAsync);
     }
 
     private static async Task<CareTask[]> GetTasksAsync(
-        Guid patientId, DateOnly date, ZelarDbContext database, TimeProvider clock,
+        Guid patientId, string date, ZelarDbContext database, TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        // Fora disso a conta de datas estoura.
-        if (date.Year is < 2000 or > 2100)
-        {
-            throw new ApiError(400, "validation", "Confira a data.");
-        }
+        var day = RecordRules.ParseDate(date);
 
         // O plano e os registros precisam ser do mesmo momento.
         await using var transaction = await database.Database.BeginTransactionAsync(
@@ -34,14 +37,78 @@ public static class RecordEndpoints
         var since = DayTasks.AsNeededSince(items, now);
         var records = await database.CareRecords
             .AsNoTracking()
-            .Where(record => record.PatientId == patientId && (record.ScheduledDate == date || record.At > since))
+            .Include(record => record.Edits)
+            .Where(record => record.PatientId == patientId && (record.ScheduledDate == day || record.At > since))
             .ToListAsync(cancellationToken);
         var names = await RecordQueries.UserNamesAsync(database, records, cancellationToken);
-        return DayTasks.Generate(items, records, names, date, patient.TimeZone, now);
+        return DayTasks.Generate(items, records, names, day, patient.TimeZone, now);
     }
 
     private static async Task<Dictionary<string, VitalsRange>> GetVitalsRangesAsync(
         Guid patientId, ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
         VitalsRules.Ranges(
             await PlanQueries.ItemsAsync(database, patientId, cancellationToken), clock.GetUtcNow());
+
+    private static async Task<ExtraRecord[]> GetExtraRecordsAsync(
+        Guid patientId, string date, string scope, ZelarDbContext database, CancellationToken cancellationToken)
+    {
+        if (scope != "extra")
+        {
+            throw RecordRules.Invalid();
+        }
+
+        var day = RecordRules.ParseDate(date);
+        var timeZone = await database.Patients
+            .Where(patient => patient.Id == patientId)
+            .Select(patient => patient.TimeZone)
+            .SingleAsync(cancellationToken);
+        var start = PatientTime.ToInstant(day, TimeOnly.MinValue, timeZone);
+        var end = PatientTime.ToInstant(day.AddDays(1), TimeOnly.MinValue, timeZone);
+        var records = await database.CareRecords
+            .AsNoTracking()
+            .Include(record => record.Edits)
+            .Where(record => record.PatientId == patientId && record.ScheduledTime == null && record.DeletedAt == null
+                && record.At >= start && record.At < end)
+            .OrderBy(record => record.At).ThenBy(record => record.Id)
+            .ToListAsync(cancellationToken);
+        var names = await RecordQueries.UserNamesAsync(database, records, cancellationToken);
+        return
+        [
+            .. records.Select(record => new ExtraRecord(
+                CareRecordResponse.From(record, names), record.PlanItemId is null ? null : record.Title)),
+        ];
+    }
+
+    private static async Task<CareRecordResponse> GetRecordAsync(
+        Guid patientId, Guid recordId, ZelarDbContext database, CancellationToken cancellationToken) =>
+        await RecordQueries.ResponseAsync(
+            database, await RecordQueries.FindAsync(database, patientId, recordId, cancellationToken),
+            cancellationToken);
+
+    private static async Task<IResult> CreateAsync(
+        Guid patientId, RecordDraft draft, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var (record, created) = await RecordWriter.CreateAsync(
+            database, principal.UserId(), patientId, draft, clock.GetUtcNow(), cancellationToken);
+        return created
+            ? Results.Json(record, statusCode: StatusCodes.Status201Created)
+            : Results.Ok(record);
+    }
+
+    private static Task<CareRecordResponse> CorrectAsync(
+        Guid patientId, Guid recordId, RecordChange change, ClaimsPrincipal principal, ZelarDbContext database,
+        TimeProvider clock, CancellationToken cancellationToken) =>
+        RecordWriter.CorrectAsync(
+            database, principal.UserId(), patientId, recordId, change, clock.GetUtcNow(), cancellationToken);
+
+    private static async Task<IResult> UndoAsync(
+        Guid patientId, Guid recordId, UndoRequest request, ClaimsPrincipal principal, ZelarDbContext database,
+        TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await RecordWriter.UndoAsync(
+            database, principal.UserId(), patientId, recordId, request.CreatedAt, clock.GetUtcNow(),
+            cancellationToken);
+        return Results.NoContent();
+    }
 }

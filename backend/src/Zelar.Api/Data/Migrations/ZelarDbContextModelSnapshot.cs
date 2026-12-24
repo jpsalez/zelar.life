@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223230357_CareRecords";
+    public override string LastMigrationId => "20261224041128_RecordEdits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -610,6 +610,39 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CareRecords");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Records.RecordEdit", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Before")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("RecordId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecordId", "At");
+
+                b.ToTable("RecordEdits");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -816,6 +849,15 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.NoAction);
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Records.RecordEdit", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Records.CareRecord", null)
+                    .WithMany("Edits")
+                    .HasForeignKey("RecordId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
@@ -849,6 +891,11 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Zelar.Api.Modules.Plan.PlanItem", b =>
             {
                 b.Navigation("Versions");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Records.CareRecord", b =>
+            {
+                b.Navigation("Edits");
             });
 #pragma warning restore 612, 618
     }

@@ -58,13 +58,13 @@ public class CareRecord
 
     /// <summary>Cópia do título do plano na versão usada.</summary>
     public required string Title { get; init; }
-    public required RecordStatus Status { get; init; }
-    public string? Reason { get; init; }
-    public string? Note { get; init; }
-    public required string Data { get; init; }
+    public required RecordStatus Status { get; set; }
+    public string? Reason { get; set; }
+    public string? Note { get; set; }
+    public required string Data { get; set; }
 
     /// <summary>Hora do fato, no aparelho.</summary>
-    public required DateTimeOffset At { get; init; }
+    public required DateTimeOffset At { get; set; }
 
     /// <summary>Hora do lançamento, no aparelho.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
@@ -73,12 +73,13 @@ public class CareRecord
     public required AuditVia Via { get; init; }
     public bool OffShift { get; init; }
     public bool ByFamily { get; init; }
-    public string? OverLimitReason { get; init; }
-    public RecordFlag[] Flags { get; init; } = [];
+    public string? OverLimitReason { get; set; }
+    public RecordFlag[] Flags { get; set; } = [];
 
     /// <summary>Segundo registro ativo da mesma dose.</summary>
-    public bool IsDuplicate { get; init; }
+    public bool IsDuplicate { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
-    public Guid? DeletedByUserId { get; init; }
+    public Guid? DeletedByUserId { get; set; }
     public uint Version { get; set; }
+    public List<RecordEdit> Edits { get; } = [];
 }

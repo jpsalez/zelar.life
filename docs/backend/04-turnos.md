@@ -10,7 +10,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 - **Specs:** `04-escala.md`; fluxos B, C e D e `ShiftRequest` da `09-paciente-e-consentimento.md`.
 - **Front:** `api/schedule.ts`.
 - **Depende de:** 1.3 (papéis), 1.4 (membros; convite é de `Team`, não de `ShiftRequest`), 2.4 (`/sync/outbox`).
-- **Completa:** `ShiftRules.IsOnShift(userId, patientId, at)`, usada por `Records`.
+- **Completa:** `ShiftRules.IsOnShiftAsync(database, userId, patientId, at)`, usada por `Records`.
 - **Fica para a 4.2:** envio dos avisos por horário. Aqui ficam as transições de estado no laço de `Jobs/` e as consultas que a 4.2 vai usar.
 
 ## 2. Entidades

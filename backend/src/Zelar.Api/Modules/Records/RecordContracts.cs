@@ -7,6 +7,24 @@ namespace Zelar.Api.Modules.Records;
 
 public record RecordAuthor(string Name, AuditVia Via);
 
+public record RecordDraft(
+    Guid Id, RecordStatus Status, DateTimeOffset At, DateTimeOffset CreatedAt, RecordData Data, string? TaskId = null,
+    string? Reason = null, string? Note = null, int? PlanVersion = null, string? OverLimitReason = null,
+    bool ConfirmDuplicate = false);
+
+public record RecordChange(
+    RecordStatus Status, DateTimeOffset At, DateTimeOffset CreatedAt, RecordData Data, uint Version,
+    string? CorrectionReason = null, string? Reason = null, string? Note = null);
+
+public record UndoRequest(DateTimeOffset CreatedAt);
+
+public record RecordCorrection(string Name, DateTimeOffset At, string Reason, JsonNode Before);
+
+/// <summary>Um registro do dia fora das tarefas: avulso ou "se necessário".</summary>
+public record ExtraRecord(
+    CareRecordResponse Record,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskTitle);
+
 public record CareRecordResponse(
     Guid Id, Guid PatientId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskId,
@@ -18,16 +36,21 @@ public record CareRecordResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OverLimitReason,
     RecordAuthor By, bool OffShift, bool ByFamily, RecordFlag[] Flags,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DeletedAt,
-    JsonNode Data)
+    JsonNode Data, uint Version, RecordCorrection[] Corrections)
 {
-    public static CareRecordResponse From(CareRecord record, string authorName) => new(
+    public static CareRecordResponse From(CareRecord record, IReadOnlyDictionary<Guid, string> userNames) => new(
         record.Id, record.PatientId,
         record is { PlanItemId: { } itemId, ScheduledDate: { } date }
             ? TaskIdOf(itemId, date, record.ScheduledTime)
             : null,
         record.Status, record.Reason, record.At, record.CreatedAt, record.ReceivedAt, record.PlanVersion, record.Note,
-        record.OverLimitReason, new(authorName, record.Via), record.OffShift, record.ByFamily, record.Flags,
-        record.DeletedAt, JsonNode.Parse(record.Data)!);
+        record.OverLimitReason, new(userNames[record.AuthorUserId], record.Via), record.OffShift, record.ByFamily,
+        record.Flags,
+        record.DeletedAt, JsonNode.Parse(record.Data)!, record.Version,
+        [
+            .. record.Edits.OrderBy(edit => edit.ReceivedAt).Select(edit => new RecordCorrection(
+                userNames[edit.UserId], edit.At, edit.Reason, JsonNode.Parse(edit.Before)!)),
+        ]);
 
     /// <summary>O aparelho sem internet monta o mesmo texto.</summary>
     public static string TaskIdOf(Guid planItemId, DateOnly date, TimeOnly? time) => time is null

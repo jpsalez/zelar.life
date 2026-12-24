@@ -19,6 +19,11 @@ public static partial class PlanRules
         versions.Where(version => version.SupersededAt is null && version.EffectiveFrom <= at)
             .MaxBy(version => (version.EffectiveFrom, version.PlanVersion));
 
+    /// <summary>Antes de o item começar, vale a primeira versão dele.</summary>
+    public static PlanItemVersion InForceOrFirst(IReadOnlyCollection<PlanItemVersion> versions, DateTimeOffset at) =>
+        InForce(versions, at)
+        ?? versions.Where(version => version.SupersededAt is null).MinBy(version => version.EffectiveFrom)!;
+
     /// <summary>A próxima mudança agendada.</summary>
     public static PlanItemVersion? Upcoming(IEnumerable<PlanItemVersion> versions, DateTimeOffset now) =>
         versions.Where(version => version.SupersededAt is null && version.EffectiveFrom > now)
@@ -115,10 +120,10 @@ public static partial class PlanRules
                         Check(IsTime(fixedTime.Time), "timing.time", TimeText.Message);
                         break;
                     case TimeWindow window:
+                        // Terminando antes de começar, a janela acaba no dia seguinte.
                         Check(
-                            IsTime(window.From) && IsTime(window.To)
-                            && string.CompareOrdinal(window.From, window.To) < 0,
-                            "timing", "A janela precisa terminar depois de começar.");
+                            IsTime(window.From) && IsTime(window.To) && window.From != window.To,
+                            "timing", "A janela precisa terminar em um horário diferente do começo.");
                         break;
                     default:
                         Check(false, "timing", "Escolha o horário.");

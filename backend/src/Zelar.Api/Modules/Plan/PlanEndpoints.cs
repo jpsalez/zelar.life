@@ -180,7 +180,7 @@ public static class PlanEndpoints
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
         var item = await FindAsync(database, patientId, kind, itemId, request.Version, now, cancellationToken);
-        var previous = Previous(item, effectiveFrom);
+        var previous = PlanRules.InForceOrFirst(item.Versions, effectiveFrom);
         var json = Serialize(data);
         // Salvar sem mudar nada não pode virar linha no Histórico nem aviso de mudança.
         if (JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(previous.Data))
@@ -211,7 +211,7 @@ public static class PlanEndpoints
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
         var item = await FindAsync(database, patientId, kind, itemId, version, now, cancellationToken);
-        var previous = Previous(item, effectiveFrom);
+        var previous = PlanRules.InForceOrFirst(item.Versions, effectiveFrom);
         var (action, status) = reason is null
             ? (PlanAction.Reactivated, PlanItemStatus.Active)
             : (PlanAction.Suspended, PlanItemStatus.Suspended);
@@ -244,7 +244,7 @@ public static class PlanEndpoints
             throw new ApiError(409, "delete_window_expired", "Depois de 24 horas só é possível suspender.");
         }
 
-        var previous = Previous(item, now);
+        var previous = PlanRules.InForceOrFirst(item.Versions, now);
         item.DeletedAt = now;
         await SaveVersionAsync(
             database, patient, item, previous, PlanAction.Deleted, previous.Status, previous.SuspendedReason,
@@ -290,11 +290,6 @@ public static class PlanEndpoints
                 409, "conflict", "Alguém alterou este item antes de você. Confira e tente de novo.",
                 PlanQueries.View(item, now));
     }
-
-    /// <summary>O que valeria na vigência escolhida; antes de o item começar, a primeira versão dele.</summary>
-    private static PlanItemVersion Previous(PlanItem item, DateTimeOffset effectiveFrom) =>
-        PlanRules.InForce(item.Versions, effectiveFrom)
-        ?? item.Versions.Where(version => version.SupersededAt is null).MinBy(version => version.EffectiveFrom)!;
 
     /// <summary>A mudança mais nova vence as agendadas para depois dela.</summary>
     private static IEnumerable<PlanItemVersion> Superseded(
@@ -383,7 +378,6 @@ public static class PlanEndpoints
             return previous.AnchorDate;
         }
 
-        var local = TimeZoneInfo.ConvertTime(effectiveFrom, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
-        return DateOnly.FromDateTime(local.DateTime);
+        return PatientTime.ToDate(effectiveFrom, timeZone);
     }
 }

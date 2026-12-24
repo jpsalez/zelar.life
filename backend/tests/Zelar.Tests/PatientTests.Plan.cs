@@ -30,6 +30,19 @@ public sealed partial class PatientTests
     }
 
     [Fact]
+    public async Task R12_Janela_pode_terminar_no_dia_seguinte()
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        var routine = NewRoutine("bath");
+        routine["timing"] = JsonNode.Parse("""{"kind": "window", "from": "23:00", "to": "00:30"}""");
+
+        var item = await AddItemAsync(owner, patientId, "routines", routine);
+
+        Assert.Equal("00:30", item["timing"]!["to"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task C2_3_Historico_guarda_antes_e_depois()
     {
         var (owner, _) = await SignUpAsync();

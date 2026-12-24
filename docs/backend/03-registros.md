@@ -11,8 +11,8 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 - **Relato (`Account`):** é deste módulo, mas construído na 5.3 (`09-assistente.md`).
 - **Depende de:** 0.3; 1.2 (paciente, fuso, consentimento); 1.3 (`PatientAccess`); 2.1 (`PlanItem`, `PlanItemVersion`).
 - **Ainda não existe nesta fase (criar a classe com o corpo mínimo, a tarefa dona completa):**
-  - `ShiftRules.IsOnShift(userId, patientId, at)` devolve `false` até a 3.1.
-  - `Notifier` sem efeito até a 4.1. Os testes conferem a chamada pelo que ele gravar, a partir da 4.1; antes, por log de teste.
+  - `ShiftRules.IsOnShiftAsync(database, userId, patientId, at)` devolve `false` até a 3.1.
+  - `Notifier` sem efeito até a 4.1: só registra no log o tipo do aviso e os ids, que é por onde os testes conferem a chamada.
 
 ## 2. Entidades
 
@@ -26,7 +26,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 | `ScheduledDate` | date? | data local da dose ou ocorrência |
 | `ScheduledTime` | time? | nulo em "se necessário" e avulso |
 | `Type` | text | tipo do registro |
-| `Title` | text | cópia do título do plano na versão usada |
+| `Title` | text | cópia do título do plano na versão usada; vazio no avulso |
 | `Status` | text | `done`, `partial`, `notDone`, `notObserved` |
 | `Reason` | text? | obrigatório fora de `done` |
 | `Note` | text? | |
@@ -64,8 +64,8 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 | GET `/records/{id}` | ver | | `CareRecord` | |
 | GET `/vitals-ranges` | ver | | `Record<string, { normal, critical }>` | |
 | POST `/records` | registrar | `RecordDraft` | 201 `CareRecord`; 200 se repetido | `consent_required`, `future_time`, `retroactive_limit`, `reason_required`, `dose_already_recorded`, `as_needed_limit`, `id_in_use` |
-| PUT `/records/{id}` | autor em 24 h, ou responsável | `RecordDraft` + `correctionReason`, `version` | `CareRecord` | `correction_window_closed`, `reason_required`, `future_time`, `conflict` |
-| POST `/records/{id}/undo` | autor no prazo, ou responsável | `{ createdAt }` | 204 (repetir também 204) | `undo_expired` |
+| PUT `/records/{id}` | autor em 24 h, ou responsável | `RecordDraft` + `correctionReason`, `version` | `CareRecord` | `correction_window_closed`, `reason_required`, `future_time`, `retroactive_limit`, `conflict`, `consent_required`, `forbidden` |
+| POST `/records/{id}/undo` | autor no prazo, ou responsável | `{ createdAt }` | 204 (repetir também 204) | `undo_expired`, `consent_required`, `forbidden` |
 | PUT `/records/{id}/photos/{photoId}` | autor do registro ou responsável | multipart `file`, `createdAt` | 201 `Photo`; 200 se repetida | `photos_consent_required`, `photo_too_large`, `photo_type`, `photo_limit` |
 | GET `/photos/{photoId}` | C3.9 | | arquivo | 403 `forbidden` |
 | DELETE `/photos/{photoId}` | quem enviou em 24 h, ou responsável | | 204 | `correction_window_closed` |
@@ -76,7 +76,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 
 `Task`: `id`, `kind`, `recordType`, `title`, `note?`, `time`, `windowEnd?`, `lateToleranceMinutes`, `professionalOnly`, `planVersion`, `status`, `late`, `record?`, `otherRecords`, `asNeeded?: { takenLast24h, maxPerDay, minIntervalHours, availableFrom? }`.
 
-`CareRecord` (resposta): como na spec 01, sem `sync` e `rejection` (são do aparelho). `by = { name, via }`; `corrections` vem de `RecordEdit`.
+`CareRecord` (resposta): como na spec 01, sem `sync` e `rejection` (são do aparelho). `by = { name, via }`; `corrections` (`{ name, at, reason, before }`) vem de `RecordEdit`; traz também `version`, que o PUT devolve.
 
 `dose_already_recorded` é 409 e devolve em `current` o registro existente.
 
@@ -93,7 +93,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 8. Atraso calculado por instantes, nunca por minutos do dia: `late = sem registro e agora > fim previsto + tolerância`. Fim previsto é o fim da janela (que pode cair no dia seguinte). Tolerância vem da versão do plano, padrão 60 min para medicação e 30 min para o resto (C3.3).
 9. "Feita com atraso" não é estado: o front compara `record.at` com o fim previsto mais a tolerância.
 10. Ordem: por instante previsto; "se necessário" no fim.
-11. "Se necessário" (C2.8): conta registros ativos `done` ou `partial` do item com `At` nas 24 h anteriores ao instante avaliado (o `at` do registro, ou agora na listagem). `availableFrom = último At + intervalo mínimo`.
+11. "Se necessário" (C2.8): contam os registros ativos `done` ou `partial` do item. O limite é passado quando alguma janela de 24 h que contém a nova dose chega a mais que o máximo, mesmo que ela seja lançada depois de outra mais recente; a correção que muda o `at` ou passa a contar reavalia e marca `overLimit` sem pedir justificativa. `takenLast24h` conta as 24 h anteriores a agora; `availableFrom = último At + intervalo mínimo`.
 12. Faixas de sinais vitais: críticas vêm da rotina de sinais do plano, com o padrão da spec 03 quando ausentes; normais são constantes (os valores de `VITALS_RANGES`). Ver dúvida 6.
 
 ### Registro (2.3)
@@ -104,10 +104,10 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 17. `CreatedAt - At > 24 h` só para o responsável, senão `retroactive_limit` (C3.6). Conta a hora do lançamento, não a do envio.
 18. "Registrado depois" é derivado: `CreatedAt - At > 2 min` (valor do front).
 19. Uma dose, um registro ativo (C3.10). Ver a tabela da regra 32 para o segundo.
-20. "Se necessário" no máximo de doses: sem `overLimitReason`, 409 `as_needed_limit`; com ele, grava com a marca `overLimit` e avisa o responsável (C2.8). Antes do intervalo mínimo, grava sem marca: o aviso é da tela (C14.7). Para a contagem não correr em paralelo, travar a linha do `PlanItem` (`SELECT ... FOR UPDATE`) na transação.
-21. Correção (C3.7): autor até 24 h do `CreatedAt` original, medidas pelo `createdAt` enviado na correção; depois, ou de outra pessoa, só o responsável. Motivo obrigatório, `Before` guardado, a resposta mostra "corrigido". `AuditEntry` na mesma transação. A correção repete a regra 17 para o novo `at`. Item, data e hora prevista não mudam.
+20. "Se necessário" no máximo de doses: sem `overLimitReason`, 409 `as_needed_limit`; com ele, grava com a marca `overLimit` e avisa o responsável (C2.8). Antes do intervalo mínimo, grava sem marca: o aviso é da tela (C14.7). A contagem não corre em paralelo porque toda escrita de registro trava o paciente.
+21. Correção (C3.7): autor até 24 h do `CreatedAt` original, medidas pelo `createdAt` enviado na correção; depois, ou de outra pessoa, só o responsável. Motivo obrigatório, `Before` guardado, a resposta mostra "corrigido". `AuditEntry` na mesma transação. A correção repete a regra 17 para o novo `at`. Item, data, hora prevista e tipo não mudam. A regra 17 só é conferida quando a correção muda o `at`.
 22. Desfazer (C3.8): `DeletedAt`. Prazo provisório de 24 h, como a correção (dúvida 3). Se o desfeito era o registro principal e há duplicado, o duplicado mais antigo vira principal e a marca sai quando sobrar um.
-23. Avisos, via `Notifier`, dentro da transação, com a hora do fato (seção 6 do contrato): medicação `notDone` ao responsável; `incident` ao responsável e à família; `possibleDoubleDose`, `overLimit` e `planChanged` ao responsável.
+23. Avisos, via `Notifier`, dentro da transação, com a hora do fato (seção 6 do contrato): medicação `notDone` ao responsável; `incident` ao responsável e à família; `possibleDoubleDose`, `overLimit` e `planChanged` (2.4) ao responsável.
 24. Registro `done` ou `partial` de dose resolve os avisos de lembrete e atraso daquela dose (4.1).
 25. Texto de `reason`, `note` e `data` nunca vai para log, erro ou push.
 
@@ -126,7 +126,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 | POST direto, com `confirmDuplicate` | grava com `IsDuplicate`, marca os dois, avisa |
 | `/sync/outbox` | sempre grava (C10.4), marca os dois, avisa; `outcome = flagged` |
 
-Gravar primeiro e, na violação do índice único, regravar com `IsDuplicate = true`. A marca `possibleDoubleDose` vale para medicação; ver dúvida 2.
+Com o paciente travado, o servidor procura o registro ativo da dose antes de gravar; o índice único é a garantia final. A marca `possibleDoubleDose` vale para medicação; ver dúvida 2.
 33. `Task.status` com duplicados: o do registro principal; se algum for `done`, `done`. Os demais vão em `otherRecords`.
 34. "Se necessário" acima do limite vindo da fila: grava com `overLimit` mesmo sem justificativa, e avisa (C10.4).
 35. Acesso removido (C10.7): item com `CreatedAt < Membership.RemovedAt` é aceito; depois disso, `forbidden`. `PatientAccess` precisa de uma checagem "era membro em".
@@ -198,3 +198,10 @@ Testes: `C1_6_Sem_consentimento_de_fotos_nao_entra`; `C3_9_Familiar_ve_so_as_sua
 11. **Refeição pela metade** vira `partial` sozinha? (spec 01, pergunta 1). *Recomendo:* não; a pessoa escolhe.
 12. **Decidido:** contador por paciente (`Patient.PlanVersion`), gravado em cada `PlanItemVersion`.
 13. **Foto:** quantidade e tamanho (spec 01, pergunta 3): a regra 39 é provisória. **`GET /app/version`** (spec 15) fica para a 7.4.
+
+## 8. Anotado para depois
+
+- O mesmo `id` enviado ao mesmo tempo em dois pacientes dá 500: traduzir a violação da chave primária em `id_in_use`.
+- `at` e `createdAt` ambos no futuro distante são aceitos: a 2.4 deve marcar `checkTime` também no POST direto.
+- `DayTasks.HasTime` aceita horário de versão suspensa, excluída ou substituída: decidir com o `planChanged` na 2.4.
+- Faixas para valores absurdos em `data` (ex.: sono negativo) não estão definidas.

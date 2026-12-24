@@ -73,7 +73,7 @@ Respostas:
 - R9: nome obrigatório; `amount` > 0; horários fixos: ao menos um, sem repetir; `interval`: `everyHours` de 1 a 24 e `startsAt`; `duration.period` exige `until`.
 - R10 (C2.8): `as_needed` exige `reason`, `minIntervalHours` > 0 e até 168 (uma semana; sem teto a conta de datas das tarefas estoura) e `maxPerDay` >= 1; `days` não se aplica. O limite (24 h corridas) é cobrado no registro (2.3).
 - R11: `weekdays` com ao menos um dia de 0 a 6; `every_n_days` com `every` >= 2 e `from`.
-- R12 (spec 03): janela com `from` < `to`; `vitals` obrigatório só no tipo `vitals`, com ao menos uma medida; pressão crítica exige `max` e `diastolic`. O servidor grava os limites recebidos; os padrões (180/110; glicemia 54 a 300; saturação 90) vêm do formulário.
+- R12 (spec 03): janela com `to` < `from` termina no dia seguinte (23:00 a 00:30) e `from` igual a `to` é recusada; `vitals` obrigatório só no tipo `vitals`, com ao menos uma medida; pressão crítica exige `max` e `diastolic`. O servidor grava os limites recebidos; os padrões (180/110; glicemia 54 a 300; saturação 90) vêm do formulário.
 - R13 (C3.3): `lateToleranceMinutes` >= 0; ausente, 60 para medicação e 30 para rotina.
 - R14 (C2.5): o plano guarda `everyHours` e `startsAt`, e a versão guarda `AnchorDate`: a data local de `effectiveFrom` quando o item é criado ou quando `everyHours` ou `startsAt` mudam; nas demais versões é copiada da anterior. A expansão que atravessa a meia-noite é da 2.2.
 

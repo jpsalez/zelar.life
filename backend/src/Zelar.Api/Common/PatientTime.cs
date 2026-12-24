@@ -2,6 +2,10 @@ namespace Zelar.Api.Common;
 
 public static class PatientTime
 {
+    /// <summary>A data local de um instante, no fuso do paciente.</summary>
+    public static DateOnly ToDate(DateTimeOffset instant, string timeZoneId) => DateOnly.FromDateTime(
+        TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+
     /// <summary>Instante UTC de uma data e hora locais do plano, no fuso do paciente.</summary>
     public static DateTimeOffset ToInstant(DateOnly date, TimeOnly time, string timeZoneId)
     {

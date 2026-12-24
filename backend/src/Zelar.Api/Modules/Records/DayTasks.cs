@@ -53,7 +53,7 @@ public static class DayTasks
             var end = window is null ? at : WindowEnd(window, date, timeZone);
             var tolerance = data.LateToleranceMinutes!.Value;
             var responses = dose
-                .Select(record => CareRecordResponse.From(record, authorNames[record.AuthorUserId]))
+                .Select(record => CareRecordResponse.From(record, authorNames))
                 .ToArray();
             var status = dose.Any(record => record.Status == RecordStatus.Done)
                 ? RecordStatus.Done
@@ -62,7 +62,7 @@ public static class DayTasks
                 CareRecordResponse.TaskIdOf(item.Id, date, time),
                 medication is null ? TaskKind.Routine
                     : medication.Schedule is AsNeeded ? TaskKind.AsNeeded : TaskKind.Medication,
-                routine is null ? RecordType.Medication : Enum.Parse<RecordType>(routine.Type.ToString()),
+                RecordTypeOf(data),
                 // O que foi registrado mantém o título da época.
                 dose.FirstOrDefault()?.Title ?? PlanText.Title(data),
                 medication?.Notes ?? routine?.Instructions,
@@ -73,6 +73,14 @@ public static class DayTasks
                 responses.FirstOrDefault(), [.. responses.Skip(1)], null);
         }
     }
+
+    public static RecordType RecordTypeOf(PlanData data) => data is RoutineItemData routine
+        ? Enum.Parse<RecordType>(routine.Type.ToString())
+        : RecordType.Medication;
+
+    /// <summary>Se alguma versão do item previu o horário naquele dia.</summary>
+    public static bool HasTime(PlanItem item, DateOnly date, TimeOnly time) =>
+        item.Versions.Any(version => Times(version, PlanQueries.Read(item.Kind, version.Data), date).Contains(time));
 
     /// <summary>Desde quando uma dose "se necessário" ainda conta: 24 h ou o maior intervalo mínimo.</summary>
     public static DateTimeOffset AsNeededSince(IEnumerable<PlanItem> items, DateTimeOffset now)

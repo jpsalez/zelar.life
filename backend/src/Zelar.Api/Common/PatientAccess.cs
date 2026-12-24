@@ -54,14 +54,22 @@ public static class PatientAccess
         ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
         CancellationToken cancellationToken)
     {
+        var roles = await RolesAsync(database, userId, patientId, cancellationToken);
+        if (!roles.Any(RolesAllowedTo(permission).Contains))
+        {
+            throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
+        }
+    }
+
+    /// <summary>Os papéis de quem tem vínculo ativo, para as regras finas dos módulos.</summary>
+    public static async Task<Role[]> RolesAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
+    {
         var membership = await database.Memberships.AsNoTracking().SingleOrDefaultAsync(
             entity => entity.UserId == userId && entity.PatientId == patientId && entity.RemovedAt == null,
             cancellationToken)
             ?? throw ApiError.NotFound();
-        if (!membership.Roles.Any(RolesAllowedTo(permission).Contains))
-        {
-            throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
-        }
+        return [.. membership.Roles];
     }
 
     public static Task<Consent?> FindConsentAsync(
