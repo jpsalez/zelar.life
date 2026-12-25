@@ -67,6 +67,10 @@ export async function loadPatients() {
 setAccessLostHandler(() => void loadPatients())
 onUserChange(() => setList(EMPTY))
 
+// Relatórios são do responsável e do familiar (spec 07); os papéis somam.
+export const canReport = ({ roles }: Patient) =>
+  roles.some((role) => role !== 'caregiver')
+
 // Quem só cuida não cadastra paciente (spec 09).
 export const canAddPatient = (patients: Patient[]) =>
   patients.length === 0 || patients.some(({ role }) => role === 'responsible')

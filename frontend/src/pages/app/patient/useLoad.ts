@@ -22,5 +22,5 @@ export function useLoad<T>(load: () => Promise<T>) {
     return load().then(setData, () => setFailed(true))
   }
 
-  return { data, failed, reload }
+  return { data, setData, failed, reload }
 }

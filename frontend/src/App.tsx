@@ -5,6 +5,8 @@ import HandoffPage from './pages/app/handoff/HandoffPage.tsx'
 import InboxPage from './pages/app/inbox/InboxPage.tsx'
 import Tasks from './pages/app/tasks/Tasks.tsx'
 import PlanPage from './pages/app/plan/PlanPage.tsx'
+import ReportPage from './pages/app/report/ReportPage.tsx'
+import ReportsPage from './pages/app/report/ReportsPage.tsx'
 import AssistantGate from './pages/app/AssistantGate.tsx'
 import SchedulePage from './pages/app/schedule/SchedulePage.tsx'
 import ChoosePatient from './pages/app/patients/ChoosePatient.tsx'
@@ -36,6 +38,8 @@ export default function App() {
         <Route path="/escala" element={<SchedulePage />} />
         <Route path="/caixa-de-entrada" element={<InboxPage />} />
         <Route path="/passagem-de-turno" element={<HandoffPage />} />
+        <Route path="/relatorio" element={<ReportsPage />} />
+        <Route path="/relatorio/:reportId" element={<ReportPage />} />
         <Route path="/pacientes" element={<ChoosePatient />} />
         <Route path="/pacientes/novo" element={<NewPatient />} />
         <Route path="/ficha" element={<FilePage />} />

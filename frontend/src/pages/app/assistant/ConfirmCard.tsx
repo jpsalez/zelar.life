@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { cancelChange, confirmChange } from '../../../api/assistant.ts'
 import type { Message } from '../../../api/assistant.ts'
 import FormError from '../../../components/FormError.tsx'
@@ -24,10 +25,21 @@ type ConfirmCardProps = {
 // Nada é salvo antes do toque em Confirmar.
 export default function ConfirmCard({ message, onReplace }: ConfirmCardProps) {
   const { patient } = useAppContext()
-  const { id, change, resolved, invitationCode } = message
+  const { id, change, resolved, invitationCode, reportId } = message
   const answer = useAction(async (send: typeof confirmChange) => {
     onReplace(await send(patient.id, id))
   })
+
+  if (resolved === 'confirmed' && reportId) {
+    return (
+      <>
+        <Outcome>Relatório gerado.</Outcome>
+        <Link to={`/relatorio/${reportId}`} className="link">
+          Abrir relatório
+        </Link>
+      </>
+    )
+  }
 
   if (resolved) {
     return (

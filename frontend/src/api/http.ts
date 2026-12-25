@@ -86,6 +86,18 @@ export const api = <T = void>(path: string, options: Options = {}) =>
     return (response.status === 204 ? undefined : await response.json()) as T
   })
 
+// O nome que o servidor deu ao arquivo (`filename*=UTF-8''...`).
+function fileName(disposition: string | null) {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  return encoded && decodeURIComponent(encoded)
+}
+
 // Arquivos vão pelo mesmo cliente: o token nunca entra na URL.
 export const download = (path: string) =>
-  forSameUser(async () => (await request(path, {})).blob())
+  forSameUser(async () => {
+    const response = await request(path, {})
+    return {
+      blob: await response.blob(),
+      name: fileName(response.headers.get('Content-Disposition')),
+    }
+  })

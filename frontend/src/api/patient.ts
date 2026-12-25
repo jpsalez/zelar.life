@@ -92,8 +92,8 @@ export async function saveConsentChoices(
   await loadPatients()
 }
 
-export const exportPatientData = (patientId: string) =>
-  download(`${base(patientId)}/export`)
+export const exportPatientData = async (patientId: string) =>
+  (await download(`${base(patientId)}/export`)).blob
 
 export async function requestPatientDeletion(
   patientId: string,

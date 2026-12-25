@@ -13,8 +13,13 @@
   transition: background-color var(--duration-state);
 }
 
+.icon {
+  flex-shrink: 0;
+}
+
 .text {
   display: grid;
+  flex: 1;
   min-width: 0;
 }
 

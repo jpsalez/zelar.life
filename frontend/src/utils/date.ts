@@ -101,6 +101,8 @@ export function effectiveFromISO(choice: EffectiveChoice) {
   return start.toISOString()
 }
 
+export const isPast = (iso: string) => Date.parse(iso) <= Date.now()
+
 // Um instante por extenso ou abreviado, conforme `options`.
 export const formatInstant = (
   iso: string,

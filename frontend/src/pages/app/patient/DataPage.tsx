@@ -11,6 +11,7 @@ import FormError from '../../../components/FormError.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
+import { saveFile } from '../../../utils/saveFile.ts'
 import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ConsentChoices, { type Choices } from './ConsentChoices.tsx'
@@ -40,11 +41,10 @@ export default function DataPage() {
     reload()
   })
   const download = useAction(async () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(await exportPatientData(patient.id))
-    link.download = `dados-${patient.name.toLowerCase().replaceAll(' ', '-')}.json`
-    link.click()
-    URL.revokeObjectURL(link.href)
+    saveFile(
+      await exportPatientData(patient.id),
+      `dados-${patient.name.toLowerCase().replaceAll(' ', '-')}.json`,
+    )
   })
 
   if (!canEdit) return <Navigate to="/ficha" replace />

@@ -7,6 +7,7 @@ import {
   subscribeSession,
 } from '../../api/auth.ts'
 import {
+  canReport,
   getPatientList,
   loadPatients,
   subscribePatients,
@@ -150,10 +151,14 @@ function AppShell() {
 
   const shiftElsewhere =
     patients.find(({ id }) => id === elsewherePatientId)?.name ?? null
-  // A passagem não é do familiar que não está cuidando.
+  // A passagem não é do familiar que não está cuidando; o relatório não é de
+  // quem só cuida.
   const screens = NAV_BY_ROLE[patient.role].filter(
     (screen) =>
-      screen !== SCREENS.handoff || patient.role !== 'family' || shift !== null,
+      (screen !== SCREENS.handoff ||
+        patient.role !== 'family' ||
+        shift !== null) &&
+      (screen !== SCREENS.report || canReport(patient)),
   )
 
   function requestEndShift() {
