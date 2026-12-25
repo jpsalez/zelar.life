@@ -808,3 +808,47 @@ Dois pontos fracos fechados, no back-end e no front. Regras em `01-acesso.md` (R
 - As respostas com token saem com `Cache-Control: no-store`.
 - Fora de desenvolvimento a API não pode ser exposta por HTTP puro: o navegador descarta o cookie `Secure` e a sessão some ao recarregar (`deploy/README.md`, seção 9).
 - Entrar e cadastrar não conferem `Origin`: não agem por cookie, e o corpo em JSON de outra origem já esbarra no CORS.
+
+## Segundo fator e e-mail confirmado, como ficou
+
+Os dois pontos que o endurecimento da sessão deixou anotados. Regras em `01-acesso.md` (R5a, R5b). Migração `TwoFactorAndConfirmationResend` (tabela `TwoFactors`, coluna `Users.ConfirmationsSentAt`).
+
+**Segundo fator (verificação em duas etapas), opcional por conta**
+
+- **Sem fornecedor e sem dependência no back-end:** código de aplicativo autenticador (TOTP). O cálculo é um HMAC e cabe em `Modules/Auth/Totp.cs`, conferido pelos vetores da RFC 6238; a base 32 da chave, pelos da RFC 4648.
+- **Arquivos:** `Totp.cs` (o código), `TwoFactorCodes.cs` (segredo cifrado, conferência, códigos de recuperação, pedido do segundo passo), `TwoFactorEndpoints.cs` (as rotas). O `AuthEndpoints.cs` só ganhou o desvio no entrar e perdeu a confirmação de e-mail, que foi para `EmailConfirmation.cs`; a revogação de todas as sessões virou `Sessions.RevokeAllAsync`, usada também pela nova senha.
+- **Entrar em dois passos:** a senha certa devolve 202 com um `challenge` e nada mais. O estado entre os passos fica na linha `TwoFactors` da conta (hash do `challenge` e validade de 5 min): um por conta, apagado no primeiro acerto. Preferi isso a um token assinado sem estado porque só o estado no servidor garante o uso único.
+- **Ativar pede a senha** (não estava no pedido): sem ela, quem pegasse a sessão aberta ativaria o segundo fator no próprio aplicativo e trancaria o dono do lado de fora, sem recuperação.
+- **Ativação pendente vence em 10 min** e o código errado de `enable` conta no bloqueio: sem isso, a sessão roubada adivinharia por força bruta o código de um segredo pendente esquecido e trancaria o dono.
+- **Tentativas:** o mesmo bloqueio de entrar (5 erros, 15 min, por e-mail). A senha certa de quem tem segundo fator não zera a contagem, senão cada login daria novas tentativas de código.
+- **Sessões:** ativar e desativar revogam todas as renovações (o token de acesso já emitido vale até vencer, 15 min) e devolvem uma sessão nova a quem pediu (o token de acesso não diz de qual sessão veio, então "as outras" é "todas, menos a nova"). No site, a troca do cookie passa pela vez entre abas (`restartSession` em `api/session.ts`).
+- **Auditoria:** a auditoria do sistema é por paciente. Ativar e desativar gravam uma entrada em cada paciente de que a pessoa é membro; a conta sem paciente não deixa entrada (fica o `EnabledAt`).
+- **Front:** "Segurança" no menu da conta (`/seguranca`, `pages/app/security/`): situação, ativar (senha, QR e chave por extenso, primeiro código), códigos de recuperação mostrados uma vez (com "Copiar"), gerar novos e desativar (senha e código). Entrar ganhou o passo do código (`pages/auth/SignInCode.tsx`), que aceita também o código de recuperação. Sem rede a tela avisa e desabilita os botões; nada disso entra na fila.
+- **Dependência nova no front: `uqr` 0.1.3** (MIT, sem dependências, ~80 kB no pacote), só para montar a matriz do QR; o desenho é um `<svg>` do próprio React, sem `innerHTML`, e a CSP não mudou. Escrever o codificador de QR à mão (Reed-Solomon, máscaras, versões) seriam centenas de linhas. A chave por extenso aparece sempre, abaixo do QR.
+
+**Confirmação de e-mail obrigatória, por configuração**
+
+- `Auth:RequireConfirmedEmail` (`REQUIRE_CONFIRMED_EMAIL` no `deploy/.env`), **desligada por padrão**: sem fornecedor de e-mail, ligada trancaria todos. Por isso a API se recusa a subir, fora de Development, com ela ligada e o e-mail simulado.
+- Ligada, as rotas fora de `/auth` são marcadas (`RequireConfirmedEmail`, em `Program.cs`) e um middleware depois da autorização (`UseConfirmedEmail`) consulta a conta a cada pedido: confirmou, liberou na hora, sem esperar token novo. Custa uma leitura por chave primária por pedido, só com a exigência ligada. É middleware, e não filtro de rota, para a recusa vir antes da leitura do corpo (um filtro deixaria o pedido malformado receber 400 antes do 403).
+- **A emergência fica de fora da exigência** (`AllowUnconfirmedEmail`): as rotas de emergência, a ficha de emergência e `GET /patients`. Conta antiga, já membro, não pode ficar sem pedir socorro. Na tela "Confirme seu e-mail", cada paciente da pessoa aparece com o botão de Emergência (`pages/app/emergency/HeldEmergency.tsx`), com a confirmação e a tela cheia de sempre.
+- Reenvio: um por minuto e cinco por dia por conta.
+- O cadastro com convite, com a exigência ligada, não aceita o convite: a pessoa confirma o e-mail e aceita depois.
+- **Front:** qualquer resposta `email_unconfirmed` troca o app pela tela "Confirme seu e-mail" (`api/emailGate.ts`, `pages/auth/UnconfirmedEmail.tsx`), com "Já confirmei" (confere em `/auth/me`), "Reenviar e-mail" e "Sair". O endereço da página fica: confirmado, a pessoa segue de onde estava (inclusive na página do convite). O link do e-mail abre `/confirmar-email#token=...` (`pages/auth/ConfirmEmail.tsx`), que confirma, tira o código do endereço e, no mesmo navegador, já libera a tela. A fila do aparelho não trata `email_unconfirmed` como recusa definitiva: espera a confirmação.
+- Em Development o e-mail simulado escreve o link no log da API; é de lá que o roteiro de fumaça o lê.
+
+**Testes:** `TotpTests`, `AuthTests.TwoFactor.cs`, `AuthTests.TwoFactorSignIn.cs`, `ConfirmedEmailTests` e os novos de `ProductionSettingsTests`. Pela tela, o roteiro de fumaça do segundo fator e do e-mail (fora do repositório).
+
+**Mudou para quem usa a API**
+
+- `POST /auth/sign-in` pode responder 202 `{challenge}` em vez da sessão (só para a conta que ativou o segundo fator). O app Android precisa do segundo passo quando existir.
+- `POST /auth/confirm-email/resend` é nova. Com a exigência ligada: 403 `email_unconfirmed` fora de `/auth`, e o `inviteCode` do cadastro não é aceito na hora.
+- Nada muda para quem não ativa o segundo fator, com a exigência desligada.
+
+**Anotado**
+
+- Perdeu o celular e os códigos de recuperação: não há recuperação (`01-acesso.md`, "Anotado para depois"). É decisão do dono, e depende do fornecedor de e-mail.
+- A conta sem paciente não alcança a tela de Segurança (o menu da conta só existe dentro de um cuidado).
+- O segredo é cifrado com as chaves de `DataProtection:KeysPath`, que em disco não são cifradas (`deploy/README.md`, seção 9): protege do banco vazado sozinho, não de quem leva o banco e a pasta.
+- Ao ligar a exigência num sistema em uso, as contas antigas sem confirmação caem na tela de confirmação no pedido seguinte, com a emergência ao alcance; nada é perdido, e a fila do aparelho espera (a emergência não: sai na hora).
+- Com o tipo de conteúdo errado, o roteamento responde 415 antes da conferência do e-mail.
+- O reenvio do e-mail de confirmação, publicado sem fornecedor e com a exigência desligada, responde 204 e o link vai só para o log (omitido): a tela que o chama só aparece com a exigência ligada.

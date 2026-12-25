@@ -43,6 +43,28 @@ public class ProductionSettingsTests(ApiFactory factory)
         Assert.DoesNotContain("zelar_dev", problem);
     }
 
+    [Fact]
+    public void Confirmacao_de_email_obrigatoria_so_vale_com_fornecedor_de_email()
+    {
+        Dictionary<string, string?> required = new() { ["Auth:RequireConfirmedEmail"] = "true" };
+
+        var problem = Assert.Single(ProblemsWith(required));
+
+        Assert.StartsWith("Auth:RequireConfirmedEmail", problem);
+        Assert.Empty(ProblemsWith(required, emailSimulated: false));
+        Assert.Empty(ProblemsWith(new() { ["Auth:RequireConfirmedEmail"] = "false" }));
+    }
+
+    [Fact]
+    public void Fora_de_Development_a_API_nao_sobe_exigindo_confirmacao_com_o_email_simulado()
+    {
+        using var api = WithCheck("Production", new(Complete) { ["Auth:RequireConfirmedEmail"] = "true" });
+
+        var failure = Assert.Throws<InvalidOperationException>(() => api.CreateClient());
+
+        Assert.Contains("Auth:RequireConfirmedEmail", failure.Message);
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
@@ -140,7 +162,7 @@ public class ProductionSettingsTests(ApiFactory factory)
     private static IDataProtector Protector(IServiceProvider services) =>
         services.GetRequiredService<IDataProtectionProvider>().CreateProtector("teste");
 
-    private static List<string> ProblemsWith(Dictionary<string, string?> changes)
+    private static List<string> ProblemsWith(Dictionary<string, string?> changes, bool emailSimulated = true)
     {
         var settings = new Dictionary<string, string?>(Complete);
         foreach (var (key, value) in changes)
@@ -148,7 +170,11 @@ public class ProductionSettingsTests(ApiFactory factory)
             settings[key] = value;
         }
 
-        return [.. ProductionSettingsCheck.Problems(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())];
+        return
+        [
+            .. ProductionSettingsCheck.Problems(
+                new ConfigurationBuilder().AddInMemoryCollection(settings).Build(), emailSimulated),
+        ];
     }
 
     /// <summary>A conferência que a fábrica dos testes tira, de volta.</summary>

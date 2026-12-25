@@ -25,11 +25,13 @@ export class ApiError extends Error {
 // O pedido não chegou ao servidor, ou a resposta não chegou ao aparelho.
 export class NetworkError extends Error {}
 
-// Recusa definitiva: repetir o mesmo pedido daria no mesmo.
+// Recusa definitiva: repetir o mesmo pedido daria no mesmo. A falta de
+// confirmação do e-mail não é: a fila espera a pessoa confirmar.
 export const isRefusal = (error: unknown): error is ApiError =>
   error instanceof ApiError &&
   error.status < 500 &&
-  ![401, 408, 426, 429].includes(error.status)
+  ![401, 408, 426, 429].includes(error.status) &&
+  error.code !== 'email_unconfirmed'
 
 export const hasCode = (error: unknown, ...codes: string[]) =>
   error instanceof ApiError && codes.includes(error.code)

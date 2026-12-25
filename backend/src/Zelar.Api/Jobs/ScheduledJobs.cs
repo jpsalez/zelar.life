@@ -71,6 +71,7 @@ public class ScheduledJobs(
         await AccountRules.PurgeTextAsync(database, clock.GetUtcNow(), cancellationToken);
         await ReportJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await SignInLock.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
+        await TwoFactorCodes.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

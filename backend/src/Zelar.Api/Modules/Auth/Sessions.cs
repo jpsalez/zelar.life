@@ -52,6 +52,16 @@ public class Sessions(ZelarDbContext database, TimeProvider clock, IOptionsMonit
             token.RevokedAt ??= now;
         }
     }
+
+    /// <summary>Encerra todas as sessões da conta; os aparelhos delas também deixam de receber avisos.</summary>
+    public async Task RevokeAllAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        await database.RefreshTokens
+            .Where(token => token.UserId == userId && token.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(token => token.RevokedAt, now), cancellationToken);
+        await database.Devices.Where(device => device.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+    }
 }
 
 public static class CurrentUser

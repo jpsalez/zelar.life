@@ -46,6 +46,8 @@ builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).Add
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddScoped<SignInLock>();
+builder.Services.AddScoped<TwoFactorCodes>();
+builder.Services.AddSingleton<EmailConfirmation>();
 builder.Services.AddSingleton<AuthLimit>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 builder.Services.AddSingleton<EmailQueue>();
@@ -73,6 +75,7 @@ app.UseCors();
 // Explícitos para virem depois do tratamento de erros, que dá corpo ao 401.
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseConfirmedEmail();
 
 app.MapGet("/health", async (ZelarDbContext database, CancellationToken cancellationToken) =>
     await database.Database.CanConnectAsync(cancellationToken)
@@ -82,27 +85,31 @@ app.MapGet("/health", async (ZelarDbContext database, CancellationToken cancella
 // Toda rota da API exige conta, salvo as marcadas como anônimas.
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuth();
-api.MapPatients();
-api.MapPatientData();
-api.MapConsents();
-api.MapTeam();
-api.MapInvitations();
-api.MapPlan();
-api.MapContacts();
-api.MapRecords();
-api.MapAccounts();
-api.MapPhotos();
-api.MapSync();
-api.MapShifts();
-api.MapSchedule();
-api.MapHandoffs();
-api.MapShopping();
-api.MapInbox();
-api.MapDevices();
-api.MapEmergencies();
-api.MapAssistant();
-api.MapMemory();
-api.MapReports();
+api.MapTwoFactor();
+api.MapEmailConfirmation();
+// Tudo o que não é da própria conta pode exigir o e-mail confirmado.
+var care = api.MapGroup("").RequireConfirmedEmail();
+care.MapPatients();
+care.MapPatientData();
+care.MapConsents();
+care.MapTeam();
+care.MapInvitations();
+care.MapPlan();
+care.MapContacts();
+care.MapRecords();
+care.MapAccounts();
+care.MapPhotos();
+care.MapSync();
+care.MapShifts();
+care.MapSchedule();
+care.MapHandoffs();
+care.MapShopping();
+care.MapInbox();
+care.MapDevices();
+care.MapEmergencies();
+care.MapAssistant();
+care.MapMemory();
+care.MapReports();
 app.MapPublicReport();
 
 app.Run();

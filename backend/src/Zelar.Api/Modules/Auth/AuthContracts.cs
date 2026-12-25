@@ -55,3 +55,41 @@ public record Session(
     string AccessToken,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefreshToken,
     UserResponse User);
+
+/// <summary>A resposta de entrar para a conta com segundo fator: a senha está certa e falta o código.</summary>
+public record TwoFactorChallenge(string Challenge);
+
+public record TwoFactorSignInRequest(
+    [Required] string Challenge,
+    [Required(ErrorMessage = "Informe o código.")]
+    [StringLength(40, ErrorMessage = "Informe o código.")]
+    string Code);
+
+public record TwoFactorSetupRequest(
+    [Required(ErrorMessage = "Informe a senha.")]
+    [StringLength(128, ErrorMessage = "Use até 128 caracteres.")]
+    string Password);
+
+public record TwoFactorCodeRequest(
+    [Required(ErrorMessage = "Informe o código.")]
+    [StringLength(40, ErrorMessage = "Informe o código.")]
+    string Code);
+
+public record TwoFactorProofRequest(
+    [Required(ErrorMessage = "Informe a senha.")]
+    [StringLength(128, ErrorMessage = "Use até 128 caracteres.")]
+    string Password,
+    [Required(ErrorMessage = "Informe o código.")]
+    [StringLength(40, ErrorMessage = "Informe o código.")]
+    string Code);
+
+public record TwoFactorStatus(bool Enabled, int RecoveryCodesLeft);
+
+/// <param name="Secret">A chave em base 32, para quem não lê o QR.</param>
+/// <param name="Uri">O conteúdo do QR.</param>
+public record TwoFactorSetup(string Secret, string Uri);
+
+public record RecoveryCodes(string[] Codes);
+
+/// <summary>Ativar derruba as outras sessões: a de quem ativou vem nova, com os códigos de recuperação.</summary>
+public record TwoFactorEnabled(Session Session, string[] RecoveryCodes);

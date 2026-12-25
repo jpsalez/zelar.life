@@ -17,6 +17,8 @@ export type Session = {
   user: User
 }
 
+type Challenge = { challenge: string }
+
 // O token de acesso fica só na memória. No navegador fica só quem é a pessoa,
 // para o app abrir sem rede.
 const USER_KEY = 'zelar-user'
@@ -107,12 +109,40 @@ export function clearSession() {
 // de uma saída apagaria o cookie de quem entrou em seguida.
 const inSessionTurn = <T>(run: () => Promise<T>) => inTurn(SESSION_TURN, run)
 
-// Entrar e cadastrar.
+// Entrar e cadastrar. Devolve o pedido do segundo passo quando a senha está
+// certa e a conta ainda deve o código (202): aí nenhuma sessão foi aberta.
 export const openSession = (path: string, body: unknown) =>
   inSessionTurn(async () => {
     const response = await send(path, jsonInit('POST', body))
-    saveSession(await response.json())
+    const answer = await response.json()
+    if (response.status === 202) return (answer as Challenge).challenge
+    saveSession(answer)
+    return null
   })
+
+// Ativar e desativar o segundo fator derrubam as sessões e devolvem uma nova:
+// a troca do cookie passa na vez, como entrar. Dentro da vez não cabe renovar;
+// com o acesso vencido, renova fora dela e repete.
+export async function restartSession<T>(
+  path: string,
+  body: unknown,
+  sessionOf: (answer: T) => Session,
+) {
+  const attempt = () =>
+    inSessionTurn(async () => {
+      const init = jsonInit('POST', body)
+      init.headers = { ...init.headers, Authorization: `Bearer ${accessToken}` }
+      const answer: T = await (await send(path, init)).json()
+      saveSession(sessionOf(answer))
+      return answer
+    })
+  if (!accessToken) await refreshSession()
+  return attempt().catch(async (error) => {
+    if (!(error instanceof ApiError && error.status === 401)) throw error
+    await refreshSession()
+    return attempt()
+  })
+}
 
 export function refreshSession() {
   refreshing ??= inSessionTurn(renew).finally(() => {

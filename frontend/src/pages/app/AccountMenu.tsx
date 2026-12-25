@@ -1,4 +1,4 @@
-import { LogOut, Send } from 'lucide-react'
+import { LogOut, Send, ShieldCheck } from 'lucide-react'
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { type User } from '../../api/auth.ts'
@@ -19,7 +19,8 @@ type AccountMenuProps = {
 }
 
 // Quem está usando o app e o turno; o menu tem "Iniciar/Encerrar turno",
-// "Envios" (a caixa de saída) e "Sair".
+// "Envios" (a caixa de saída), "Segurança" (verificação em duas etapas) e
+// "Sair".
 export default function AccountMenu({
   user,
   shift,
@@ -59,6 +60,10 @@ export default function AccountMenu({
         <Link to="/envios" className={styles.signOut} onClick={onNavigate}>
           <Send size={20} aria-hidden />
           Envios
+        </Link>
+        <Link to="/seguranca" className={styles.signOut} onClick={onNavigate}>
+          <ShieldCheck size={20} aria-hidden />
+          Segurança
         </Link>
         <button type="button" className={styles.signOut} onClick={onSignOut}>
           <LogOut size={20} aria-hidden />

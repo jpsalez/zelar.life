@@ -17,9 +17,10 @@ Todas com `Id` Guid v7; `?` marca nulo permitido.
 
 | Entidade | Campos | Índices e restrições |
 |---|---|---|
-| `User` | `Name` string(120); `Email` string(254), minúsculas; `PasswordHash` (`PasswordHasher<User>`); `Phone` string(11), só dígitos; `TermsAcceptedAt`; `EmailConfirmedAt?`; `CreatedAt` | único `Email` |
+| `User` | `Name` string(120); `Email` string(254), minúsculas; `PasswordHash` (`PasswordHasher<User>`); `Phone` string(11), só dígitos; `TermsAcceptedAt`; `EmailConfirmedAt?`; `ConfirmationsSentAt` timestamptz[] (os e-mails de confirmação enviados nas últimas 24 h); `CreatedAt` | único `Email` |
 | `RefreshToken` | `UserId`; `TokenHash`; `ExpiresAt`; `RevokedAt?`; `ReplacedById?` | único `TokenHash`; índice `UserId` |
 | `SignInFailure` | `EmailHash` (HMAC-SHA256 do e-mail digitado, em minúsculas, tenha ele conta ou não; a chave é derivada de `Reports:LinkKey`); `Count` int; `ExpiresAt` | chave `EmailHash` |
+| `TwoFactor` | `UserId`; `Secret` (o segredo do aplicativo autenticador, cifrado com Data Protection); `EnabledAt?` (nulo = ativação começada e não confirmada); `PendingUntil?` (até quando a ativação começada pode ser confirmada); `LastStep` (janela do último código aceito); `RecoveryCodeHashes` text[] (SHA-256 de cada código ainda não usado); `ChallengeHash?`, `ChallengeExpiresAt?` (quem acertou a senha e deve o código) | chave `UserId`; único `ChallengeHash` |
 | `PasswordReset` | `UserId`; `TokenHash`; `ExpiresAt`; `UsedAt?` | único `TokenHash` |
 | `Patient` | `FullName`, `Nickname`; `BirthDate` date; `Street`, `Complement`, `City`; `HealthPlanName?`, `HealthPlanNumber?`; `Conditions`, `Allergies` text[]; `Mobility`, `Personality`; `WakeUp?`, `Bedtime?` time; `TimeZone` (`America/Sao_Paulo`); `PlanVersion` int, começa em 0 (usado a partir da 2.1, ver `02-plano.md`); `DeleteAt?`; `CreatedAt`, `CreatedByUserId`; `xmin` | índice `DeleteAt` onde não nulo |
 | `CoverageWindow` | `PatientId`; `Days` int[] (0 = domingo); `From`, `To` time (`To <= From` cruza a meia-noite; `00:00` a `00:00` = 24 h) | índice `PatientId` |
@@ -38,13 +39,22 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 | Método e rota | Permissão | Corpo | Resposta | Erros |
 |---|---|---|---|---|
 | POST `/auth/sign-up` | anônimo | `{name, email, phone, password, acceptedTerms, inviteCode?}` | 201 `Session` | `email_taken`, `invitation_invalid` |
-| POST `/auth/sign-in` | anônimo | `{email, password}` | `Session` | 401 `unauthenticated`, `too_many_attempts` |
+| POST `/auth/sign-in` | anônimo | `{email, password}` | `Session`; com segundo fator, 202 `{challenge}` e nenhuma sessão | 401 `unauthenticated`, `too_many_attempts` |
+| POST `/auth/sign-in/two-factor` | anônimo | `{challenge, code}` | `Session` | 401 `two_factor_expired`; 400 `two_factor_invalid`; `too_many_attempts` |
 | POST `/auth/refresh` | anônimo | vazio (cookie) ou `{refreshToken}` | `Session` | 401; 403 `forbidden` (cookie vindo de outra origem) |
 | POST `/auth/sign-out` | anônimo | vazio (cookie) ou `{refreshToken}` | 204, sempre | 403 `forbidden` (cookie vindo de outra origem) |
 | POST `/auth/password-reset` | anônimo | `{email}` | 202, sempre | `email_unavailable` (503, publicado sem fornecedor de e-mail) |
 | POST `/auth/password-reset/confirm` | anônimo | `{token, password}` | 204 | `reset_invalid` |
 | POST `/auth/confirm-email` | anônimo | `{token}` | 204 | `token_invalid` |
+| POST `/auth/confirm-email/resend` | conta | | 204, sempre | |
+| GET `/auth/two-factor` | conta | | `{enabled, recoveryCodesLeft}` | |
+| POST `/auth/two-factor/setup` | conta | `{password}` | `{secret, uri}` | 400 `two_factor_invalid` (senha errada); 409 `two_factor_enabled`; `too_many_attempts` |
+| POST `/auth/two-factor/enable` | conta | `{code}` | `{session, recoveryCodes}` | 400 `two_factor_invalid`; 409 `two_factor_not_pending` (sem `setup`, ou vencido); `too_many_attempts` |
+| POST `/auth/two-factor/disable` | conta | `{password, code}` | `Session` | 400 `two_factor_invalid`; 409 `two_factor_disabled`; `too_many_attempts` |
+| POST `/auth/two-factor/recovery-codes` | conta | `{password, code}` | `{codes}` | os de desativar |
 | GET `/auth/me` | conta | | `user` | |
+
+Com `Auth:RequireConfirmedEmail` ligada, as rotas fora de `/auth` respondem 403 `email_unconfirmed` à conta sem e-mail confirmado, salvo a emergência e a lista de pacientes (R5b).
 
 ### 3.2 Pacientes, ficha e consentimento (1.2)
 
@@ -101,6 +111,20 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 - R4b: o app Android abre em outra origem e não usa o cookie. Pede a sessão com `X-Refresh-Token: body` (entrar e cadastrar) e manda `{refreshToken}` no corpo de renovar e de sair; aí a resposta traz o token novo no corpo e nenhum cookie.
 - R4c: sair não exige token de acesso: quem sai sem rede só alcança o servidor depois, já sem ele. Ter o token de renovação basta para revogar a cadeia dele. Token desconhecido ou ausente responde 204 igual; no modo do site, o cookie é apagado.
 - R5 (6.9): link de senha vale 1 h e uma vez; o pedido responde igual exista ou não a conta; trocar a senha revoga todas as sessões. O e-mail sai pelo `IEmailSender`, fora da transação e depois da resposta (`EmailQueue`, na memória: o que estiver na fila numa queda se perde e a pessoa pede de novo). A busca da conta e a gravação do pedido também são feitas pela fila, e há no máximo um link por conta por minuto (o pedido repetido responde 202 igual).
+- R5a (segundo fator, opcional por conta): código de aplicativo autenticador (TOTP, RFC 6238: SHA-1, 6 dígitos, 30 s), sem fornecedor. O segredo (160 bits) nasce no servidor e fica cifrado em repouso (Data Protection, propósito `two-factor-secret`).
+  - **Ativar:** `setup` pede a senha e devolve a chave e o endereço `otpauth://` do QR; só vale depois de `enable` conferir um código. A ativação começada vence em 10 min: depois disso `enable` responde `two_factor_not_pending` e pede novo `setup`, e o laço de `Jobs` apaga as vencidas (não fica segredo esquecido à espera de quem pegue a sessão). Um `setup` novo troca o segredo do que não foi confirmado. `enable` devolve, uma vez, 10 códigos de recuperação (16 letras e números, 80 bits; guardado só o SHA-256), de uso único.
+  - **Entrar:** a senha certa responde 202 com `challenge` (aleatório, guardado só o hash, vale 5 min, um por conta: o novo invalida o anterior) e nenhuma sessão, cookie ou token. `sign-in/two-factor` troca o `challenge` e o código (do aplicativo ou de recuperação) pela sessão; o `challenge` deixa de valer no primeiro acerto. Vale igual pelo cookie e pelo modo do app (`X-Refresh-Token: body`).
+  - **Código:** vale o da janela atual e o de uma janela para cada lado; o mesmo código, ou um mais antigo que o último aceito, não vale de novo (`LastStep`), nem em pedidos simultâneos (a linha do usuário é travada). O código de recuperação pode ser digitado com ou sem traços, em maiúsculas ou minúsculas.
+  - **Tentativas:** código errado ao entrar, e senha ou código errado em `setup`, `enable`, `disable` e `recovery-codes`, contam no bloqueio de R3 (o mesmo contador do e-mail): quem tem a sessão sem a senha não adivinha o código de uma ativação pendente. Com segundo fator, a senha certa não zera a contagem: só o código certo.
+  - **Desativar e novos códigos de recuperação:** pedem a senha e um código que valha agora; a resposta não diz qual dos dois errou.
+  - **Sessões:** ativar e desativar revogam todas as renovações da conta (e os aparelhos de push) e devolvem uma sessão nova a quem pediu. Um token de acesso já emitido continua valendo até vencer (até 15 min), como na nova senha: ele não tem estado no servidor. Entrar com código de recuperação e gerar códigos novos não derrubam nada.
+  - **Senha nova pelo link (R5) não desativa o segundo fator.** Quem perde o celular e os códigos de recuperação não tem como entrar: sem fornecedor de e-mail não há recuperação (ver "Anotado para depois").
+  - **Auditoria:** `enable_two_factor` e `disable_two_factor` (`EntityType` `User`), uma entrada em cada paciente de que a pessoa é membro, sem conteúdo. Segredo, código e e-mail não vão a log, erro nem auditoria.
+- R5b (confirmação de e-mail obrigatória, por configuração): `Auth:RequireConfirmedEmail`, desligada por padrão. Fora de Development a API não sobe com a exigência ligada e o e-mail simulado (`ProductionSettingsCheck`).
+  - **Ligada:** a conta sem `EmailConfirmedAt` (nova ou antiga) entra e usa as rotas de `/auth`; as outras respondem 403 `email_unconfirmed`: não lê dado de paciente, não cria paciente, não aceita nem recusa convite. A conferência vem antes da leitura do corpo (`UseConfirmedEmail`, depois da autorização): JSON malformado ou inválido também recebe 403. Só o tipo de conteúdo errado responde 415 antes, no roteamento, sem dizer nada de dado algum. A prévia do convite (rota anônima) continua respondendo.
+  - **Emergência isenta:** disparar, responder e encerrar (`{p}/emergencies...`), ler a emergência aberta e a ficha de emergência (`{p}/emergency-sheet`), e `GET /patients` (por quem dá para chamar) valem sem confirmação. Quem já era membro antes de a exigência ser ligada não fica sem pedir socorro; as permissões de paciente continuam as mesmas. A conta nova não é membro de ninguém, então para ela a lista vem vazia.
+  - **Convite no cadastro:** com `inviteCode`, a conta é criada e o convite **não** é aceito; fica pendente para depois da confirmação.
+  - **Reenvio:** `confirm-email/resend` manda outro link, no máximo um por minuto e cinco por dia por conta (o do cadastro conta), e responde 204 tenha mandado ou não. O endereço ainda não foi provado: os tetos protegem a caixa de entrada de um terceiro. O link não vence e pode ser aberto de novo.
 
 **Paciente e consentimento**
 - R6 (C1.5, C1.6): criar paciente grava, numa transação, `Patient`, `Consent` e `Membership` do criador como `responsible`. Sem `healthData: true`, 400.
@@ -141,6 +165,9 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 | `auth.firstName` | só no front |
 | `auth.getInvite` / `acceptInvite` | GET `/invitations/{code}` / accept (no cadastro, vai em `inviteCode`) |
 | `auth.requestPasswordReset` | password-reset (a tela de nova senha não existe) |
+| `auth.signIn` devolvendo o `challenge` / `auth.signInWithCode` | sign-in com 202 / sign-in/two-factor |
+| `auth.confirmEmail` / `resendConfirmation` | confirm-email (tela `/confirmar-email`) / confirm-email/resend |
+| `twoFactor.getTwoFactor` / `setUpTwoFactor` / `enableTwoFactor` / `disableTwoFactor` / `renewRecoveryCodes` | as rotas de `/auth/two-factor` (tela `/seguranca`) |
 | `care.getPatients`, `subscribePatients` | GET `/patients` e cache local |
 | `care.addPatient`, `updatePatient`, `removePatient` | somem: viram efeito de POST `/patients`, consentimento, exclusão e leave |
 | `care.assertResponsible`, `canAddPatient`, `ROLE_LABELS` | só interface; o servidor confere de novo |
@@ -162,7 +189,7 @@ Ajustes na fase 7: `Patient.role` vira `roles[]` (o principal é responsável, d
 ### 1.1 Cadastro, login, renovação e sair
 Construir: entidades de Auth, endpoints 3.1, autenticação Bearer, `IEmailSender` falso (confirmação e senha).
 **Pronto quando:** cadastrar, entrar, chamar `/auth/me`, renovar e sair funcionam; depois de sair, a renovação dá 401.
-Testes: e-mail repetido com outra caixa; senha de 7 caracteres; bloqueio no 5º erro e liberação após 15 min, com e sem conta, em paralelo e pela configuração (`AuthTests.Lock.cs`); rotação e reuso; cookie, origem e modo do app (`SessionCookieTests`); link de senha usado e vencido; resposta igual para e-mail inexistente.
+Testes: e-mail repetido com outra caixa; senha de 7 caracteres; bloqueio no 5º erro e liberação após 15 min, com e sem conta, em paralelo e pela configuração (`AuthTests.Lock.cs`); rotação e reuso; cookie, origem e modo do app (`SessionCookieTests`); link de senha usado e vencido; resposta igual para e-mail inexistente; segundo fator (`TotpTests` com os vetores das RFC 6238 e 4648, `AuthTests.TwoFactor.cs`, `AuthTests.TwoFactorSignIn.cs`); confirmação obrigatória ligada e desligada (`ConfirmedEmailTests`, `ProductionSettingsTests`).
 
 ### 1.2 Pacientes, ficha e consentimento
 Construir: `Patient`, `Consent`, `CoverageWindow`, `Membership` e o `PatientAccess` mínimos (membro e responsável; a 1.3 completa), endpoints 3.2.
@@ -188,7 +215,7 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 
 - **D1. Decidido:** 1.2 cria `Membership` e `PatientAccess` mínimos; 1.3 completa.
 - **D2. Decidido:** até existir verificação de contato, só vale o link; não há `/invitations/mine` nem casamento por e-mail ou telefone (README, Perguntas abertas).
-- **D3. Confirmação de e-mail (6.9):** o planejamento a exige para recuperar senha; contrato e front não falam dela. *Recomendo:* enviar na 1.1, sem bloquear; redefinir senha pelo link também confirma.
+- **D3. Confirmação de e-mail (6.9):** o planejamento a exige para recuperar senha; contrato e front não falam dela. *Recomendo:* enviar na 1.1, sem bloquear; redefinir senha pelo link também confirma. **Depois:** o bloqueio existe e fica desligado até haver fornecedor de e-mail (R5b).
 - **D4. Prévia do convite:** `auth.Invite` (`inviterName`, `role` em texto, `valid`) difere da `InvitationPreview` da spec 11. **Decidido:** a da spec 11, sem `email`, porque a prévia pública não revela contato; o front adapta.
 - **D5. Decidido:** recusar convite entra na 1.4.
 - **D6. Decidido:** `Profile.coverage` em janelas; `CoverageWindow` é do módulo `Patients`, criada na 1.2. O front grava texto ("12 h") e se ajusta na 7.1.
@@ -209,6 +236,13 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **"Já cuidou".** O item de paciente (`GET /patients`, criar e aceitar convite) traz `hadShift`: a conta já iniciou algum turno com aquele paciente. É a mesma consulta que libera a lista de passagens ao familiar (`ShiftRules.HadShiftAsync`).
 
 ### Anotado para depois
+
+- **Segundo fator sem recuperação.** Quem perde o aplicativo autenticador e os dez códigos de recuperação não entra mais, e hoje ninguém consegue liberar a conta por dentro do sistema: não há e-mail, e desligar o segundo fator por atendimento é exatamente o atalho que o fator existe para fechar. Pendência do dono: com fornecedor de e-mail, definir a recuperação (por exemplo, link por e-mail com espera de alguns dias e aviso a todas as sessões); até lá, o caso é resolvido à mão no banco, depois de conferir a identidade por fora (`DELETE FROM "TwoFactors" WHERE "UserId" = ...`), ou a pessoa cria outra conta e é convidada de novo.
+- A tela de Segurança fica no menu da conta, que só aparece para quem já está em algum cuidado: a conta sem paciente não tem como ativar o segundo fator pela tela.
+- **Adivinhar o código tendo a senha.** O bloqueio só dispara no 5º erro seguido, e a contagem recomeça 15 min depois do último erro: quem já tem a senha pode errar 4 códigos a cada 15 min sem nunca bloquear a conta e sem o dono ser avisado de nada. Com três janelas válidas por tentativa, isso dá cerca de 0,1% de chance de acerto por dia e perto de 35% em um ano de tentativa contínua. O segundo fator atrasa muito quem tem a senha, não o barra para sempre. Fecha-se com um teto de erros de código por dia por conta e com aviso ao dono a cada erro (o aviso depende do e-mail).
+- Perder a pasta das chaves (`DataProtection:KeysPath`) deixa todos os segredos ilegíveis: o código do aplicativo passa a ser recusado (com erro no log) e cada pessoa entra com um código de recuperação e ativa de novo.
+- O link de confirmação de e-mail não vence. Não há troca de e-mail na conta; quando houver, o link tem de levar o endereço.
+- O `user` guardado no aparelho não é atualizado quando o e-mail é confirmado (o campo `emailConfirmed` não é usado pelas telas; quem decide é o servidor).
 
 - O cookie da sessão não leva o prefixo `__Host-` (exigiria `Path=/`, e ele iria em todo pedido). Sem o prefixo, um subdomínio irmão do site, se um dia existir e for comprometido, consegue gravar um cookie com o mesmo nome. Não criar subdomínio com conteúdo de terceiros sem rever isso.
 - O que o cookie protege: o script injetado na página não lê o token de renovação, então não leva a sessão de 30 dias embora. O que não protege: com a página aberta, esse script consegue pedir a renovação e usar o token de acesso de 15 min que volta. A defesa contra o script injetado é a CSP (`StaticSite.cs`), não o cookie.

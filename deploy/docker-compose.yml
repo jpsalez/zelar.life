@@ -18,6 +18,7 @@ services:
       # Só o Caddy e o banco estão nesta rede: é dela que o X-Forwarded-For vale.
       Proxy__Known: ${ZELAR_SUBNET:-172.31.57.0/24}
       Cors__Origins: ${CORS_ORIGINS:-https://localhost}
+      Auth__RequireConfirmedEmail: ${REQUIRE_CONFIRMED_EMAIL:-false}
       Ai__ApiKey: ${ANTHROPIC_API_KEY:-}
     mem_limit: ${APP_MEMORY:-1g}
     volumes:

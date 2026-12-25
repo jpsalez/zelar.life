@@ -1,5 +1,6 @@
 import { recall, remember } from '../offline/reads.ts'
-import { ApiError, NetworkError } from './errors.ts'
+import { setEmailHeld } from './emailGate.ts'
+import { ApiError, hasCode, NetworkError } from './errors.ts'
 import {
   getAccessToken,
   getCurrentUser,
@@ -48,6 +49,7 @@ const lostPatient = (path: string, error: unknown) =>
 function sendAuthorized(path: string, init: ReturnType<typeof toInit>) {
   init.headers.set('Authorization', `Bearer ${getAccessToken()}`)
   return send(path, init).catch((error) => {
+    if (hasCode(error, 'email_unconfirmed')) setEmailHeld(true)
     if (lostPatient(path, error)) onAccessLost()
     throw error
   })

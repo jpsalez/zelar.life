@@ -1,0 +1,75 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--measure-narrow);
+  padding: var(--space-5);
+  border-radius: var(--radius-large);
+  background: var(--white);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.step h2 {
+  font-size: var(--text-lead);
+}
+
+.state {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.soft {
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Preto sobre branco puro: é o contraste que a câmera lê melhor. */
+.qr {
+  align-self: center;
+  width: min(100%, 14rem);
+  border-radius: var(--radius);
+  background: #fff;
+  fill: #000;
+}
+
+.key {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.key code,
+.codes {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--rose);
+  list-style: none;
+}
+
+@media (max-width: 40rem) {
+  .actions > * {
+    flex: 1 1 100%;
+  }
+}

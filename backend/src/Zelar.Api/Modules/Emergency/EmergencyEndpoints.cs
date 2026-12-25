@@ -11,7 +11,8 @@ public static class EmergencyEndpoints
 {
     public static void MapEmergencies(this IEndpointRouteBuilder api)
     {
-        var emergencies = api.MapGroup("/patients/{patientId:guid}/emergencies");
+        // Mesmo com a confirmação de e-mail exigida: quem já é membro não fica sem pedir socorro.
+        var emergencies = api.MapGroup("/patients/{patientId:guid}/emergencies").AllowUnconfirmedEmail();
         // Sem o filtro de rota: quem foi removido ainda envia o que disparou antes.
         WakeDelivery(emergencies.MapPost("", TriggerAsync));
         emergencies.MapGet("/active", GetActiveAsync).Requires(Permission.View);
@@ -27,7 +28,8 @@ public static class EmergencyEndpoints
             EmergencyRules.CloseAsync(
                 database, principal.UserId(), patientId, id, request, clock.GetUtcNow(), cancellationToken))
             .Requires(Permission.TriggerEmergency));
-        api.MapGet("/patients/{patientId:guid}/emergency-sheet", GetSheetAsync).Requires(Permission.View);
+        api.MapGet("/patients/{patientId:guid}/emergency-sheet", GetSheetAsync).Requires(Permission.View)
+            .AllowUnconfirmedEmail();
     }
 
     /// <summary>Os envios da emergência saem logo depois do commit, sem esperar a volta do envio.</summary>

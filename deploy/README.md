@@ -12,7 +12,7 @@ Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 | Domínio, com o registro A apontando para o servidor. **Sem AAAA por enquanto** (ver seção 2) | HTTPS automático | não publica |
 | Destino das cópias, fora do servidor (um armazenamento de objetos ou outra máquina), guardando 30 dias | cópia diária | a cópia fica só na máquina, por 7 dias |
 | Chave do Claude | assistente, leitura de receita, texto dos relatórios | respondem indisponível |
-| Fornecedor de e-mail | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; a confirmação de e-mail não chega, mas a conta não fica presa (a confirmação não bloqueia o uso) |
+| Fornecedor de e-mail | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; a confirmação de e-mail não chega, e por isso `REQUIRE_CONFIRMED_EMAIL` fica `false` (a conta funciona sem confirmar); quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
 | Fornecedor de SMS | emergência sem resposta em 2 min | **o SMS não sai** |
 | Push (Firebase) | avisos no celular | só a Caixa de entrada dentro do app |
 | Transcrição de voz | ditado | o texto ditado vem com um aviso de simulação: esconder o botão ou trocar o falso |
@@ -111,7 +111,8 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 - [ ] Site aberto no navegador com o console limpo (a política de conteúdo, CSP, bloqueia o que não for do próprio site ou a fonte do Google).
 - [ ] O APK do Android compilado com `VITE_API_URL=https://SEU-DOMINIO`.
 - [ ] Licença do QuestPDF (gera o PDF dos relatórios): a Community só vale abaixo do limite de faturamento anual da licença; confira o limite atual e, acima dele, compre a licença.
-- [ ] Confirmação de e-mail: sem fornecedor ela não chega. A conta funciona sem confirmar; decida se isso basta para abrir.
+- [ ] Confirmação de e-mail: sem fornecedor ela não chega, e `REQUIRE_CONFIRMED_EMAIL` tem de ficar `false` (com `true` e o e-mail simulado a API não sobe, de propósito: trancaria todas as contas). **Ligado o fornecedor, mude para `true`**: a conta sem e-mail confirmado, nova ou antiga, entra e cai na tela "Confirme seu e-mail" até abrir o link. **Contas antigas ao ligar:** quem já cuida de alguém perde o acesso ao resto do app no pedido seguinte, até confirmar, mas continua podendo chamar, responder e encerrar a emergência (o botão fica na própria tela de confirmação); o que estava na fila do aparelho espera a confirmação e sai depois. Avise as pessoas antes de ligar, e confira que o e-mail de confirmação está chegando.
+- [ ] Verificação em duas etapas: quem perde o celular e os dez códigos de recuperação fica sem a conta. Não há recuperação por e-mail (não há fornecedor) nem por atendimento. Decida o procedimento (ver `docs/backend/11-integracao.md`, "Segundo fator e e-mail confirmado") antes de divulgar o recurso.
 - [ ] Registro AAAA só depois de conferir o `client_ip` no log do Caddy (seção 2).
 
 ## 8. O que vigiar
@@ -132,6 +133,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 - Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
 - A fonte (Manrope) vem do Google: o navegador de cada pessoa entrega o IP ao Google e a fonte não carrega sem internet. Hospedar a fonte no próprio site é mudança do front, para depois; aí a CSP perde as duas exceções.
 - Segredos só no `.env` (fora do git, `chmod 600`). Um teste do projeto varre o repositório atrás de chaves.
+- Verificação em duas etapas opcional por conta (código de aplicativo autenticador). O segredo de cada conta fica no banco cifrado com as chaves de `/data/keys`: **perder essa pasta deixa todos os segredos ilegíveis**, e cada pessoa só entra com um código de recuperação. A pasta vai nas cópias; restaure-a junto com o banco.
 - As chaves de sessão ficam em `/data/keys`, **sem cifra em disco** (o aviso `No XML encryptor configured` no log é isso). Vão cifradas nas cópias.
 
 ## 10. O que foi e o que não foi testado

@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225165630_SignInFailures";
+    public override string LastMigrationId => "20261225193309_TwoFactorAndConfirmationResend";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -398,11 +398,51 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SignInFailures");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Auth.TwoFactor", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ChallengeExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ChallengeHash")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("EnabledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("LastStep")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("PendingUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<string[]>("RecoveryCodeHashes")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<byte[]>("Secret")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.HasKey("UserId");
+
+                b.HasIndex("ChallengeHash")
+                    .IsUnique();
+
+                b.ToTable("TwoFactors");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Auth.User", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
+
+                b.PrimitiveCollection<DateTimeOffset[]>("ConfirmationsSentAt")
+                    .IsRequired()
+                    .HasColumnType("timestamp with time zone[]");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -2092,6 +2132,15 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Auth.TwoFactor", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithOne()
+                    .HasForeignKey("Zelar.Api.Modules.Auth.TwoFactor", "UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -16,7 +14,7 @@ public static class AuthEndpoints
 
     // Quem pede sem parar não enche a caixa de entrada de outra pessoa.
     private static readonly TimeSpan ResetInterval = TimeSpan.FromMinutes(1);
-    private static readonly PasswordHasher<User> Hasher = new();
+    internal static readonly PasswordHasher<User> Hasher = new();
 
     // Verificado quando o e-mail não existe, para a resposta demorar o mesmo.
     private static readonly string UnknownUserHash = Hasher.HashPassword(null!, Sessions.NewSecret());
@@ -30,14 +28,12 @@ public static class AuthEndpoints
         auth.MapPost("/sign-out", SignOutAsync).AllowAnonymous();
         auth.MapPost("/password-reset", RequestReset).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/password-reset/confirm", ResetPasswordAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
-        auth.MapPost("/confirm-email", ConfirmEmailAsync).AllowAnonymous();
         auth.MapGet("/me", MeAsync);
     }
 
     private static async Task<IResult> SignUpAsync(
         SignUpRequest request, HttpContext http, ZelarDbContext database, Sessions sessions, TimeProvider clock,
-        IDataProtectionProvider protection, EmailQueue emails, IConfiguration configuration,
-        CancellationToken cancellationToken)
+        EmailConfirmation confirmation, CancellationToken cancellationToken)
     {
         var address = Normalize(request.Email);
         if (await database.Users.AnyAsync(user => user.Email == address, cancellationToken))
@@ -52,6 +48,7 @@ public static class AuthEndpoints
             Email = address,
             Phone = new string([.. request.Phone.Where(char.IsAsciiDigit)]),
             TermsAcceptedAt = now,
+            ConfirmationsSentAt = [now],
             CreatedAt = now,
         };
         user.PasswordHash = Hasher.HashPassword(user, request.Password);
@@ -69,24 +66,26 @@ public static class AuthEndpoints
             throw EmailTaken();
         }
 
-        if (request.InviteCode is { } inviteCode)
+        // Exigida a confirmação do e-mail, o convite espera por ela: a pessoa o aceita depois, já confirmada.
+        if (request.InviteCode is { } inviteCode && !confirmation.IsRequired)
         {
             await InvitationEndpoints.JoinAsync(database, user.Id, inviteCode, now, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
-        var token = ConfirmationProtector(protection).Protect(user.Id.ToString());
-        emails.Enqueue(new Email(
-            user.Email, "Confirme seu e-mail no Zelar",
-            $"{configuration["App:WebUrl"]}/confirmar-email#token={token}"));
+        confirmation.Send(user.Id, user.Email);
         return Results.Json(
             http.Deliver(session, refresh.ExpiresAt),
             statusCode: StatusCodes.Status201Created);
     }
 
-    private static async Task<Session> SignInAsync(
+    /// <summary>
+    /// Com segundo fator, a senha certa não abre sessão nem zera a contagem de erros: quem a tem não ganha, a cada
+    /// login, novas tentativas de adivinhar o código.
+    /// </summary>
+    private static async Task<IResult> SignInAsync(
         SignInRequest request, HttpContext http, ZelarDbContext database, Sessions sessions, SignInLock signInLock,
-        TimeProvider clock, CancellationToken cancellationToken)
+        TwoFactorCodes codes, TimeProvider clock, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var address = Normalize(request.Email);
@@ -107,11 +106,22 @@ public static class AuthEndpoints
             user.PasswordHash = Hasher.HashPassword(user, request.Password);
         }
 
+        var twoFactor = await database.TwoFactors.SingleOrDefaultAsync(
+            entity => entity.UserId == user.Id && entity.EnabledAt != null, cancellationToken);
+        if (twoFactor is not null)
+        {
+            var challenge = codes.NewChallenge(twoFactor);
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Json(new TwoFactorChallenge(challenge), statusCode: StatusCodes.Status202Accepted);
+        }
+
         await signInLock.ClearAsync(address, cancellationToken);
         var (session, refresh) = sessions.Issue(user, clock.GetUtcNow() + Sessions.Lifetime);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return http.Deliver(session, refresh.ExpiresAt);
+        return Results.Ok(http.Deliver(session, refresh.ExpiresAt));
     }
 
     /// <summary>Quem manda o token no corpo recebe o novo no corpo; o do cookie volta só no cookie.</summary>
@@ -222,8 +232,8 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> ResetPasswordAsync(
-        NewPasswordRequest request, ZelarDbContext database, SignInLock signInLock, TimeProvider clock,
-        CancellationToken cancellationToken)
+        NewPasswordRequest request, ZelarDbContext database, Sessions sessions, SignInLock signInLock,
+        TimeProvider clock, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var hash = Sessions.Hash(request.Token);
@@ -249,32 +259,8 @@ public static class AuthEndpoints
         await database.PasswordResets
             .Where(reset => reset.UserId == userId && reset.UsedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(reset => reset.UsedAt, now), cancellationToken);
-        await database.RefreshTokens
-            .Where(token => token.UserId == userId && token.RevokedAt == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(token => token.RevokedAt, now), cancellationToken);
-        // As sessões caíram: os aparelhos delas também deixam de receber avisos.
-        await database.Devices.Where(device => device.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await sessions.RevokeAllAsync(user.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Results.NoContent();
-    }
-
-    private static async Task<IResult> ConfirmEmailAsync(
-        ConfirmEmailRequest request, ZelarDbContext database, TimeProvider clock, IDataProtectionProvider protection,
-        CancellationToken cancellationToken)
-    {
-        Guid userId;
-        try
-        {
-            userId = Guid.Parse(ConfirmationProtector(protection).Unprotect(request.Token));
-        }
-        catch (CryptographicException)
-        {
-            throw InvalidConfirmation();
-        }
-
-        var user = await database.Users.FindAsync([userId], cancellationToken) ?? throw InvalidConfirmation();
-        user.EmailConfirmedAt ??= clock.GetUtcNow();
-        await database.SaveChangesAsync(cancellationToken);
         return Results.NoContent();
     }
 
@@ -303,14 +289,11 @@ public static class AuthEndpoints
         return (user, await database.RefreshTokens.SingleAsync(token => token.TokenHash == hash, cancellationToken));
     }
 
-    private static async Task<User> LockUserAsync(
+    internal static async Task<User> LockUserAsync(
         ZelarDbContext database, Guid userId, CancellationToken cancellationToken) =>
         (await database.Users
             .FromSql($"""SELECT * FROM "Users" WHERE "Id" = {userId} FOR NO KEY UPDATE""")
             .ToListAsync(cancellationToken)).Single();
-
-    private static IDataProtector ConfirmationProtector(IDataProtectionProvider protection) =>
-        protection.CreateProtector("confirm-email");
 
     private static string Normalize(string email) => email.Trim().ToLowerInvariant();
 
@@ -319,12 +302,10 @@ public static class AuthEndpoints
 
     private static ApiError WrongCredentials() => new(401, "unauthenticated", "E-mail ou senha incorretos.");
 
-    private static ApiError InvalidSession() => new(401, "unauthenticated", "Entre novamente para continuar.");
+    internal static ApiError InvalidSession() => new(401, "unauthenticated", "Entre novamente para continuar.");
 
     private static ApiError InvalidReset() =>
         new(400, "reset_invalid", "Este link não vale mais. Peça um novo.");
-
-    private static ApiError InvalidConfirmation() => new(400, "token_invalid", "Este link não é válido.");
 }
 
 /// <summary>Cadastro, login e nova senha: o bloqueio por conta não segura quem troca de e-mail a cada tentativa.</summary>

@@ -27,8 +27,12 @@ export type SignUpData = Pick<User, 'name' | 'email' | 'phone'> & {
   inviteCode?: string
 }
 
+// Devolve o pedido do segundo passo, se a conta tem verificação em duas etapas.
 export const signIn = (email: string, password: string) =>
   openSession('/auth/sign-in', { email, password })
+
+export const signInWithCode = (challenge: string, code: string) =>
+  openSession('/auth/sign-in/two-factor', { challenge, code })
 
 export const signUp = ({ inviteCode, ...data }: SignUpData) =>
   openSession('/auth/sign-up', {
@@ -73,6 +77,13 @@ export async function requestPasswordReset(email: string) {
   // Rota sem sessão: não passa pela renovação do token.
   await send('/auth/password-reset', jsonInit('POST', { email }))
 }
+
+export async function confirmEmail(token: string) {
+  await send('/auth/confirm-email', jsonInit('POST', { token }))
+}
+
+export const resendConfirmation = () =>
+  api('/auth/confirm-email/resend', { method: 'POST' })
 
 export const firstName = ({ name }: Pick<User, 'name'>) => name.split(' ')[0]
 

@@ -1,4 +1,5 @@
 import { Mail } from 'lucide-react'
+import { useState } from 'react'
 import {
   Link,
   type Location,
@@ -13,6 +14,7 @@ import PasswordField from '../../components/PasswordField.tsx'
 import TextField from '../../components/TextField.tsx'
 import { useFormSubmit } from '../../hooks/useFormSubmit.ts'
 import styles from './auth.module.css'
+import SignInCode from './SignInCode.tsx'
 
 export default function SignIn() {
   const navigate = useNavigate()
@@ -28,10 +30,33 @@ export default function SignIn() {
       ? from
       : home
 
+  const enter = () => navigate(destination, { replace: true })
+  // A senha certa de quem tem verificação em duas etapas: falta o código.
+  const [challenge, setChallenge] = useState<string | null>(null)
+  const [expired, setExpired] = useState('')
+
   const { handleSubmit, error, pending } = useFormSubmit(async (form) => {
-    await signIn(String(form.get('email')), String(form.get('password')))
-    navigate(destination, { replace: true })
+    setExpired('')
+    const pendingCode = await signIn(
+      String(form.get('email')),
+      String(form.get('password')),
+    )
+    if (pendingCode) setChallenge(pendingCode)
+    else enter()
   })
+
+  if (challenge) {
+    return (
+      <SignInCode
+        challenge={challenge}
+        onSignedIn={enter}
+        onBack={(reason = '') => {
+          setChallenge(null)
+          setExpired(reason)
+        }}
+      />
+    )
+  }
 
   return (
     <>
@@ -61,7 +86,7 @@ export default function SignIn() {
             Esqueci a senha
           </Link>
         </div>
-        <FormError message={error} />
+        <FormError message={error || expired} />
         <button className="button" disabled={pending}>
           {pending ? 'Entrando…' : 'Entrar'}
         </button>

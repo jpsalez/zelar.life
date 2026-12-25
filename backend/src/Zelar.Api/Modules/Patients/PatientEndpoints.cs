@@ -17,7 +17,8 @@ public static class PatientEndpoints
     public static void MapPatients(this IEndpointRouteBuilder api)
     {
         var patients = api.MapGroup("/patients");
-        patients.MapGet("", ListAsync);
+        // A lista é o que diz ao aparelho por quem dá para chamar a emergência.
+        patients.MapGet("", ListAsync).AllowUnconfirmedEmail();
         patients.MapPost("", CreateAsync);
         patients.MapGet("/{patientId:guid}/profile", GetProfileAsync).Requires(Permission.View);
         patients.MapPatch("/{patientId:guid}/profile", UpdateProfileAsync).Requires(Permission.Edit);

@@ -24,6 +24,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<SignInFailure> SignInFailures => Set<SignInFailure>();
+    public DbSet<TwoFactor> TwoFactors => Set<TwoFactor>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<CoverageWindow> CoverageWindows => Set<CoverageWindow>();
     public DbSet<Consent> Consents => Set<Consent>();
@@ -60,6 +61,12 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
             refresh.HasIndex(token => token.TokenHash).IsUnique();
         });
         modelBuilder.Entity<SignInFailure>().HasKey(failure => failure.EmailHash);
+        modelBuilder.Entity<TwoFactor>(twoFactor =>
+        {
+            twoFactor.HasKey(entity => entity.UserId);
+            twoFactor.HasOne<User>().WithOne().HasForeignKey<TwoFactor>(entity => entity.UserId);
+            twoFactor.HasIndex(entity => entity.ChallengeHash).IsUnique();
+        });
         modelBuilder.Entity<PasswordReset>(reset =>
         {
             reset.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
