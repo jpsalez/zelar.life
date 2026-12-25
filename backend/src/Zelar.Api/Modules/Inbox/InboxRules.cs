@@ -16,6 +16,8 @@ public enum InboxAction
     Volunteer,
     StartShift,
     ConfirmFollowing,
+    Buy,
+    Arrived,
 }
 
 /// <summary>Os assuntos dos itens: o que, resolvido, os tira da caixa.</summary>
@@ -37,6 +39,7 @@ public static class SubjectTypes
     public const string DailySummary = "daily_summary";
     public const string Emergency = "emergency";
     public const string Account = "account";
+    public const string Supply = "supply";
 }
 
 /// <summary>O que cada tipo de aviso é: pede ação de quem, é alerta, aonde leva.</summary>
@@ -98,6 +101,7 @@ public static class InboxRules
             InboxKind.Question => [InboxAction.Reply],
             InboxKind.MedicationChanged => [InboxAction.ConfirmChange, InboxAction.View],
             InboxKind.CareSignal => [InboxAction.MarkImportant, InboxAction.Dismiss],
+            InboxKind.SupplyItem => [InboxAction.Buy, InboxAction.Arrived],
             _ => [InboxAction.View],
         };
     }
@@ -112,6 +116,7 @@ public static class InboxRules
             or SubjectTypes.ShiftRequest or SubjectTypes.ShiftStart or SubjectTypes.ShiftVacancy => "/escala",
         SubjectTypes.PlanVersion => "/plano",
         SubjectTypes.Invitation or SubjectTypes.Membership => "/familia",
+        SubjectTypes.Supply => "/reposicao",
         _ => "/caixa-de-entrada",
     };
 }

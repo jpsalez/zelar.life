@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Shopping;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Assistant;
@@ -53,9 +54,60 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
 
     private Task RevertAsync(
         AgentAction action, Guid userId, Role[] roles, DateTimeOffset now, CancellationToken cancellationToken) =>
-        action.EntityType == nameof(Account)
-            ? UndoAccountAsync(action, userId, now, cancellationToken)
-            : RemoveRecordAsync(action, userId, roles, now, cancellationToken);
+        action.EntityType switch
+        {
+            nameof(Account) => UndoAccountAsync(action, userId, now, cancellationToken),
+            nameof(ShoppingItem) => UndoSupplyAsync(action, userId, roles, now, cancellationToken),
+            _ => RemoveRecordAsync(action, userId, roles, now, cancellationToken),
+        };
+
+    /// <summary>
+    /// Cada passo volta só se o item ainda está como o assistente o deixou; o prazo é o da ação, já conferido.
+    /// </summary>
+    private async Task UndoSupplyAsync(
+        AgentAction action, Guid userId, Role[] roles, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var item = await ShoppingRules.FindAsync(database, action.PatientId, action.EntityId, cancellationToken);
+        var before = ShoppingWriter.Snapshot(item);
+        switch (action.Tool)
+        {
+            case ClaimSupplyTool.ToolName:
+                await ShoppingRules.UndoClaimAsync(database, item, userId, now, null, cancellationToken);
+                break;
+            case CompleteSupplyTool.ToolName:
+                await ShoppingRules.UndoCompleteAsync(database, item, userId, now, null, cancellationToken);
+                break;
+            default:
+                if (!await UndoAddAsync(action, item, userId, roles, now, cancellationToken))
+                {
+                    return;
+                }
+
+                break;
+        }
+
+        database.AddAudit(
+            action.PatientId, userId, "undo", nameof(ShoppingItem), item.Id, now, before,
+            ShoppingWriter.Snapshot(item), AuditVia.Assistant);
+    }
+
+    /// <summary>Tira o item que o assistente pôs, se ninguém mexeu nele depois.</summary>
+    /// <returns>Falso se ele já tinha sido tirado.</returns>
+    private Task<bool> UndoAddAsync(
+        AgentAction action, ShoppingItem item, Guid userId, Role[] roles, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // O que foi juntado a um item que já estava na lista não se separa mais dele.
+        if (item.Id != action.Id)
+        {
+            throw new ApiError(409, "conflict", "O item já estava na lista. Para mudá-lo, use a Reposição.");
+        }
+
+        // Assumido ou já chegado: tirar apagaria o que outra pessoa fez.
+        return item.Status is ShoppingStatus.Open or ShoppingStatus.Removed
+            ? ShoppingRules.RemoveAsync(database, item, userId, roles, now, cancellationToken)
+            : throw new ApiError(409, "conflict", "O item já mudou. Para tirá-lo, use a Reposição.");
+    }
 
     private async Task RemoveRecordAsync(
         AgentAction action, Guid userId, Role[] roles, DateTimeOffset now, CancellationToken cancellationToken)

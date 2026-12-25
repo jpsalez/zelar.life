@@ -92,14 +92,25 @@ public static partial class EmergencyRules
     /// A aberta não se encerra por quem não sabia do último toque, nem vira engano de quem só disparou quando outra
     /// pessoa também pediu ajuda.
     /// </summary>
+    /// <param name="ownResend">
+    /// O reenvio de quem disparou: o "Foi engano" dele, dado antes de o primeiro envio chegar, é anterior ao toque
+    /// do servidor e vale assim mesmo, se ninguém pediu ajuda de novo desde a chegada.
+    /// </param>
     private static async Task<bool> StaysOpenAsync(
         ZelarDbContext database, Emergency closing, Guid userId, Role[] roles, CloseEmergencyRequest request,
-        CancellationToken cancellationToken) =>
-        closing.MergedIntoId is null
-        && (request.At < closing.RangAt
-            || (request.Outcome == EmergencyOutcome.Mistake
-                && !MayClose(closing, userId, roles, EmergencyOutcome.Resolved)
-                && await EmergencyQueries.OthersJoinedAsync(database, closing.Id, userId, cancellationToken)));
+        CancellationToken cancellationToken, bool ownResend = false)
+    {
+        if (closing.MergedIntoId is not null)
+        {
+            return false;
+        }
+
+        var mistake = request.Outcome == EmergencyOutcome.Mistake;
+        var ownMistake = ownResend && mistake && closing.RangAt == closing.ReceivedAt;
+        return (request.At < closing.RangAt && !ownMistake)
+            || (mistake && !MayClose(closing, userId, roles, EmergencyOutcome.Resolved)
+                && await EmergencyQueries.OthersJoinedAsync(database, closing.Id, userId, cancellationToken));
+    }
 
     /// <returns>A emergência do id pedido e a que vale por ela, se foi juntada.</returns>
     private static async Task<(Emergency Addressed, Emergency Target, Role[] Roles)> LockAndFindAsync(

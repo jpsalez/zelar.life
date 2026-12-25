@@ -474,23 +474,28 @@ Só o código do app na web (`frontend/`). Nenhum APK foi gerado, nada de Androi
 
 **O que funciona sem internet**
 
-- Abrir o app (depois de uma visita com rede) e ver o que foi guardado: pacientes, plano, ficha de emergência, faixas de sinais vitais, tarefas e registros avulsos dos dias vistos, passagem a receber, escala e agenda vistas, turno ativo. Ao abrir e ao reconectar, o app baixa de cada paciente o plano e a ficha de emergência (`/sync/changes`) e as tarefas, os avulsos e as faixas de hoje. A faixa mostra "Sem internet. Dados de hoje, HH:mm. O plano pode estar desatualizado."
-- Registrar cuidado (Fiz, Não fiz, outro registro, sinais vitais): aparece na hora como "aguardando envio", com a hora do toque. Corrigir e desfazer o que ainda não foi enviado mexe só na fila (a criação e a correção saem fundidas).
+- Abrir o app (depois de uma visita com rede) e ver o que foi guardado: pacientes, plano, ficha de emergência, faixas de sinais vitais, tarefas e registros avulsos dos dias vistos, passagem a receber, escala e agenda vistas, turno ativo. Ao abrir e ao reconectar, o app baixa de cada paciente o plano e a ficha de emergência (`/sync/changes`) e as tarefas, os avulsos e as faixas de hoje. Baixa hoje e amanhã (no fuso do paciente), para o plantão que vira o dia. A faixa mostra "Sem internet. Dados de hoje, HH:mm. O plano pode estar desatualizado.", com a hora da leitura mais antiga exibida desde que a rede caiu (no celular, sem a última frase)
+- Registrar cuidado (Fiz, Não fiz, outro registro, sinais vitais): aparece na hora como "aguardando envio", com a hora do toque. Corrigir e desfazer o que nunca saiu do aparelho mexe só na fila (a criação e a correção saem fundidas). O item que já teve um pedido enviado fica marcado (`tried`): o servidor pode ter gravado sem a resposta chegar, então desfazer pergunta a ele (404: não chegou, sai da fila; sucesso: desfeito lá e sai da fila; sem rede: "Precisa de internet."), com o envio parado em todas as abas. Corrigir um item assim, se já gravado, tira-o da fila e pede para abrir de novo (a correção de registro gravado exige motivo).
 - Emergência: 192, SMS pronto e ficha na hora; o aviso da família sai quando a rede volta, antes dos registros, por `POST /emergencies` com o mesmo id e a hora do toque. Sinal vital crítico e termo grave escrito ao assistente disparam no aparelho (o id da emergência é o da mensagem).
 - Mensagem ao assistente: fica guardada e só é enviada se a pessoa confirmar depois ("Você escreveu às HH:mm. Ainda é para enviar?").
 - O resto responde "Precisa de internet." à ação.
 
 **A fila**
 
-- Gravada antes de qualquer envio. Sai ao abrir o app, ao voltar a ele, ao reconectar e por nova tentativa (5 s, 15 s, 60 s, 5 min). Uma aba envia por vez (`navigator.locks`); as outras acompanham.
+- Gravada antes de qualquer envio, na ordem do lançamento. Sai ao abrir o app, ao voltar a ele, ao reconectar e por nova tentativa (5 s, 15 s, 60 s, 5 min); o que entra durante um envio sai em seguida. Sem rede (pelo navegador) não há tentativa. Uma aba envia por vez (`navigator.locks`); as outras acompanham. Cada pedido de envio tem limite de 30 s.
+- A conta é guardada no começo do envio e conferida antes de cada pedido e de cada regravação.
+- Depois de um lote aceito, as leituras guardadas de tarefas e registros dos pacientes do lote são apagadas e baixadas de novo.
+- A emergência encerrada no aparelho ("Foi engano") durante o envio não espera: o reenvio com o mesmo id leva o encerramento.
 - Emergência primeiro, por POST direto; o resto em lotes de 100 por `/sync/outbox`, na ordem de criação.
-- `internal_error` é tentado de novo até 5 vezes. Outra recusa não some: fica em `/envios` com o motivo, "Tentar de novo" e "Descartar". Em `conflict`, a folha mostra o que ficou gravado.
+- `internal_error` nunca vira recusa: o item segue na fila, com a espera crescente. Outra recusa não some: fica em `/envios` com o motivo, "Tentar de novo" e "Descartar". Em `conflict`, a folha mostra o que ficou gravado.
 - Com rede e fila vazia a escrita vai direto à API; só entra na fila sem rede, com falha de rede ou com fila pendente (para não passar na frente).
 
 **Dado guardado**
 
-- Só as leituras da lista em `reads.ts` (conversa, avisos, equipe e relatórios não ficam) e a fila. Leitura com mais de 8 dias é apagada.
-- Tudo é apagado ao sair da conta (com aviso se houver fila: "Sair e apagar") e quando outra conta entra no mesmo aparelho. Sessão derrubada sem sair: os dados ficam para a mesma conta voltar e enviar; ninguém os lê sem entrar.
+- Só as leituras da lista em `reads.ts` (conversa, avisos, equipe e relatórios não ficam) e a fila. Leitura com mais de 8 dias é apagada, com ou sem sessão.
+- Tudo é apagado ao sair da conta, antes mesmo de o servidor responder (com aviso se houver fila, em qualquer tela que saia: "Sair e apagar"). Se a limpeza falhar, fica marcada e é refeita na próxima abertura.
+- Quando outra conta entra no mesmo aparelho, tudo da anterior é apagado, **inclusive a fila, sem aviso**.
+- Sessão derrubada sem sair: os dados ficam para a mesma conta voltar e enviar; ninguém os lê pela tela sem entrar (o IndexedDB é legível por quem abrir as ferramentas do navegador: na web não há cifra).
 - Paciente que saiu da lista de `/patients`: a fila é enviada antes (o servidor aceita o que foi feito antes da remoção) e depois leituras e itens dele são apagados, com aviso.
 
 **Limites**
@@ -500,12 +505,18 @@ Só o código do app na web (`frontend/`). Nenhum APK foi gerado, nada de Androi
 - A fonte (Google Fonts) vem da rede: sem internet na primeira vez, vale a fonte do sistema.
 - `sw.js` precisa ser servido sem cache longo, senão a versão nova demora a aparecer (para a 7.3).
 - Aba aberta só percebe versão nova ao voltar ao app ou ao reconectar.
+- Com Wi-Fi sem internet (o navegador diz que há rede), o envio é tentado e o item fica marcado como tentado: desfazer ou corrigir esse item passa a exigir o servidor.
+
+**Para o dono decidir**
+
+- **Emergência velha.** A rede que volta horas depois envia a emergência e toca a família como nova, como a spec manda. Quem disparou offline só tem "Foi engano", não "Resolvida".
 
 **Faltas da API**
 
-- Não existe `/app/version` nem a recusa `app_outdated` por `X-App-Version`. O app já mostra "Atualize o app para enviar." se o código vier, mas não envia a versão.
+- Não existe `/app/version` nem a recusa `app_outdated` por `X-App-Version` (só importa no APK). O app já mostra "Atualize o app para enviar." se o código vier, mas não envia a versão.
 - O item recusado de `/sync/outbox` não traz `current`; em `conflict` o app busca o registro por `GET`.
-- Apagar um item do plano não faz a fila recusar o registro dele (o servidor aceita).
+- Emergência encerrada no aparelho ("Foi engano") enquanto o primeiro envio estava pendurado: se esse envio chega ao servidor, o reenvio com `closed` não a encerra (`closed.at` é anterior ao `RangAt`, que é a hora da chegada). Ela segue aberta para a família; a tela volta a mostrá-la e um novo "Foi engano", já com rede, encerra.
+- Registro de item do plano alterado ou apagado depois da `planVersion` enviada deveria ser aceito e **marcado** para o responsável conferir (contrato 10.5); hoje o servidor aceita sem marcar.
 
 **Ficou de fora**
 
@@ -523,3 +534,153 @@ Só o código do app na web (`frontend/`). Nenhum APK foi gerado, nada de Androi
 5. **Versão.** Criar `/app/version` e a recusa `app_outdated` no servidor; enviar `X-App-Version`; página `/app` com o download.
 6. **Assinatura.** Gerar uma chave (`keytool`), guardá-la com cópia fora do repositório, configurar `signingConfigs` no Gradle e gerar com `./gradlew assembleRelease` (ou `bundleRelease`). A mesma chave em toda versão, senão o aparelho recusa a atualização. Registrar o desenvolvedor no Google antes de lançar (contrato 11.2).
 7. **Teste em aparelho real** com o roteiro "Pronto quando" da spec 15: modo avião com fechar e reabrir, atualização do APK com fila, lembrete que não toca duas vezes.
+
+## Ajustes do front vindos da 8.1 (Reposição: `api/supplies.ts`, tela `/reposicao`, "Está acabando", Caixa e fila)
+
+Regras e decisões em `08-reposicao.md` (seção 8 é o que ficou). Aqui, só o que a tela precisa.
+
+### Rotas
+
+Base `/api/v1/patients/{patientId}/supplies`. Todas respondem o `Supply` abaixo, salvo o `GET` (lista) e o `DELETE` (204).
+
+| Função do front | Método e rota | Corpo |
+|---|---|---|
+| `getSupplies(patientId)` | `GET` | |
+| `saveSupply(patientId, draft)` novo | `POST` | `{id, title, quantity?, notes?, urgent, medicationId?, createdAt?}` |
+| `saveSupply(patientId, draft)` edição | `PUT /{id}` | `{title, quantity?, notes?, urgent, version}` |
+| `claimSupply(patientId, id)` | `POST /{id}/claim` | vazio |
+| `completeSupply(patientId, id)` | `POST /{id}/complete` | vazio |
+| `undoSupply(patientId, id)` | `POST /{id}/undo` | vazio |
+| `releaseSupply(patientId, id)` (nova: "Não vou conseguir") | `POST /{id}/release` | vazio |
+| `removeSupply(patientId, id)` | `DELETE /{id}` | |
+
+- As funções de um item passam a receber `patientId` (a spec 13 só tinha o `id`).
+- `id` do item novo é criado no aparelho (UUID v7), como nos registros. `createdAt` é a hora do toque; sem ele vale a do servidor.
+- `POST` responde **201** no item novo e **200** quando o `id` já tinha sido enviado ou o nome já estava na lista. Neste último vem `alreadyListed: true` e o item devolvido é o que **já existia** (outro `id`): mostrar "Fralda G já está na lista." e trocar o item local pelo devolvido. O que foi digitado entra só nos campos que estavam vazios; marcar Urgente torna o existente urgente.
+- "Está acabando" (no remédio do Plano): o mesmo `POST`, com `medicationId` (id do item do plano) e `title` com o nome do remédio. 200 com `alreadyListed` → "Já está na Reposição.".
+- Limites: `title` 1 a 80, `quantity` até 40, `notes` até 500. Campo vazio ou só com espaços conta como não informado.
+
+### `Supply`
+
+```ts
+type Claim = { id: string; name: string; at: string }
+type Supply = {
+  id: string
+  patientId: string
+  title: string
+  quantity?: string
+  notes?: string
+  urgent: boolean
+  medicationId?: string
+  status: 'open' | 'claimed' | 'done' | 'removed'
+  claimedBy?: Claim              // quem assumiu; continua depois de "Chegou"
+  doneBy?: Claim                 // quem marcou "Chegou"
+  createdBy: { id: string; name: string; via: 'form' | 'assistant' }
+  createdAt: string
+  version: number                // devolver no PUT
+  alreadyListed?: boolean        // só na resposta do POST
+}
+```
+
+`GET` traz os abertos, os assumidos e os concluídos dos últimos 7 dias, já na ordem da tela: os que faltam primeiro (urgentes antes, depois os mais antigos), concluídos por último. Removido nunca vem na lista.
+
+### Permissões (conferidas no servidor)
+
+| Ação | Responsável | Cuidador | Familiar |
+|---|---|---|---|
+| Ver a lista | sim | sim | sim |
+| Adicionar, "Está acabando" | sim | sim | sim |
+| "Eu compro", "Chegou" | sim | sim | sim |
+| Soltar ("Não vou conseguir") | só quem assumiu | só quem assumiu | só quem assumiu |
+| Desfazer | só quem fez o passo, até 1 min | idem | idem |
+| Editar, Remover | sempre | só o item que pediu | só o item que pediu |
+
+Na tela: mostrar **Editar** e "Remover" quando `createdBy.id` é a pessoa ou ela é responsável; "Não vou conseguir" quando `claimedBy.id` é a pessoa e o item está `claimed`. Não há exigência de turno. Quem não é membro (ou saiu) recebe 404 em tudo.
+
+### Estados do item
+
+`open` → `claimed` ("Eu compro") → `done` ("Chegou"). "Chegou" vale também direto de `open`. `claimed` → `open` ao soltar ou desfazer. `open`/`claimed` → `removed` (sai da lista). Depois de `done` ou `removed`, o mesmo nome cria item novo.
+
+Desfazer volta **o último passo da própria pessoa**: de `done` para `claimed` (se alguém tinha assumido) ou `open`; de `claimed` para `open`. O servidor aceita até 1 minuto depois do toque; a tela mostra o botão por 8 s. Não repetir o pedido de desfazer sozinho depois de falha de rede: um segundo pedido pode desfazer também o passo anterior.
+
+### Erros (`code`)
+
+| HTTP | `code` | Quando | O que mostrar |
+|---|---|---|---|
+| 400 | `validation` | nome vazio, texto longo, `medicationId` que não é remédio do plano | a mensagem do servidor |
+| 403 | `forbidden` | editar ou remover item de outro; soltar o que outro assumiu | a mensagem |
+| 404 | `not_found` | item ou paciente inexistente; sem acesso | "Não consegui carregar a lista." |
+| 409 | `already_claimed` | outra pessoa assumiu antes | a mensagem ("Carla já assumiu.") e recarregar |
+| 409 | `item_closed` | o item já chegou ou foi removido | a mensagem e recarregar |
+| 409 | `item_already_listed` | no `PUT`, o novo nome é o de outro item aberto | a mensagem ("Luvas já está na lista.") |
+| 409 | `conflict` | `PUT` com `version` antiga, ou `POST` com um `id` já enviado e outro nome (o item gravado vem em `current`); nada a desfazer; desfazer "Chegou" quando o nome já foi pedido de novo | recarregar; no `PUT`, reabrir o formulário com `current` |
+| 409 | `undo_expired` | passou 1 minuto | "O prazo para desfazer acabou." |
+| 409 | `consent_required` | paciente sem consentimento ativo (a lista continua visível) | a mensagem |
+| 409 | `id_in_use` | o `id` já foi usado por outra pessoa ou paciente | gerar outro `id` e tentar de novo |
+
+Repetir "Eu compro" já dado pela própria pessoa (em item removido, `item_closed`), "Chegou" já dado por qualquer um, soltar item aberto e remover item removido respondem sucesso sem mudar nada.
+
+### Caixa de entrada
+
+- Aviso `kind: "supply_item"`, título "Reposição urgente", detalhe com o nome do item, `link: "/reposicao"`, `pending: false`, `alert: false`, `subjectId` com o id do item. Sai para todos os membros, menos quem pediu ou marcou urgente. Item sem urgência não gera aviso: entra como uma linha do resumo das 20 h ("Itens novos na Reposição: 2.").
+- `actions: ["buy", "arrived"]` ("Eu compro" e "Chegou"), pelo `POST /inbox/{id}/actions` de sempre. A resposta traz `outcome` ("Você assumiu às 10:02" ou "Você marcou que chegou às 10:05") e o aviso sai da lista de abertos de quem tocou. `buy` pode responder 409 `already_claimed`.
+- O aviso sai sozinho com "Chegou" ou remoção, e volta se o "Chegou" for desfeito. Não há desfazer pela Caixa (`/inbox/{id}/undo` responde `action_not_available`): desfazer é na tela da Reposição.
+- Push: "Item urgente na Reposição: {apelido}", sem o nome do item.
+
+### Offline (fila `/sync/outbox`)
+
+Entram na fila: **adicionar** (inclusive "Está acabando"), **"Eu compro"** e **"Chegou"**. Editar, soltar, desfazer e remover pedem internet ("Precisa de internet."); desfazer o que ainda não foi enviado é tirar o item da fila.
+
+| O quê | `kind` | `operation` | `payload` |
+|---|---|---|---|
+| Adicionar | `supply` | `create` | o corpo do `POST`, com `createdAt` (hora do toque) |
+| "Eu compro" | `supply` | `update` | `{id, action: "claim", at}` |
+| "Chegou" | `supply` | `update` | `{id, action: "complete", at}` |
+
+- `at` é a hora do toque e vira `claimedBy.at` ou `doneBy.at`. Hora à frente da do servidor vale como a do servidor; hora anterior à criação do item vale como a da criação.
+- "Eu compro" ou "Chegou" sobre um item criado offline usa o mesmo `id` do `create` e `dependsOn` apontando para ele. Se o nome já estava na lista do servidor, o `create` volta `accepted` se juntou algo (quantidade, observação, urgente) e `duplicate` se não trouxe novidade; nos dois casos os passos seguintes caem no item que existia; depois do envio, recarregar a lista (`/sync/changes`) e trocar o item local pelo do servidor.
+- Resultado por item: `accepted`, `duplicate` (reenvio; tratar como enviado) ou `rejected` com `code` e `message` (os da tabela de erros; os mais comuns são `already_claimed`, `item_closed` e `consent_required`; em `conflict` vem também `current`, o item gravado). O recusado fica em `/envios` com o motivo, como os registros.
+- Quem foi removido do cuidado ainda envia o item novo e o "Chegou" que tocou **antes** da remoção; o que tocou depois volta `rejected` com `forbidden`. O "Eu compro" de quem foi removido não vale: volta `duplicate` e o item segue aberto.
+- `GET /sync/changes` ganhou `supplies`: sempre a lista inteira (a mesma do `GET`), com ou sem `cursor`. Substituir a lista guardada; o que não veio saiu (removido ou concluído há mais de 7 dias). Com `accessRemoved: true` vem vazia.
+
+### Assistente
+
+- Cartão `saved` com `kind: "supply"`: `title` é o nome do item; `detail` começa por "Pedido na Reposição", "Você vai comprar", "Chegou" ou "Já estava na Reposição; juntei o que você disse", seguido de quantidade, observação e "urgente". Marcar "via assistente" como nos registros; **Desfazer** é o `POST .../messages/{id}/undo` de sempre (prazo de 24 h; pode responder `conflict` se o item mudou depois, ou se era um item que já existia).
+- Remover pelo assistente chega como cartão `kind: "confirm"` (`tool: "propose_supply_removal"`, título "Remover da Reposição", antes com o item, depois "Fora da lista"), confirmado ou cancelado pelos endpoints de proposta; sem permissão, `kind: "no-permission"`.
+- Fonte das consultas: `{label: "Reposição", to: "/reposicao"}`.
+- Depois de um cartão `supply` ou de uma confirmação de remoção, recarregar a lista se a tela estiver aberta.
+
+### Exportação
+
+`GET /patients/{id}/export` ganhou `supplies` (todos os itens, inclusive concluídos e removidos).
+
+## Front ligado às faltas fechadas, como ficou
+
+O front passou a usar o que a seção "Faltas da API fechadas depois da 7.2" descreve (commit `333e977`).
+
+**O que mudou**
+
+- **Id do aparelho na criação** (`api/intent.ts`, `createOnce`): item do plano, contato, turno ou série, convite e paciente mandam `id`. A intenção é o conteúdo do formulário: salvar de novo o mesmo conteúdo depois de uma queda repete o id; mudar o conteúdo gera outro. `id_in_use` num reenvio vira "Isso já tinha sido salvo e foi apagado depois. Confira antes de salvar de novo."; a tentativa seguinte usa outro id.
+- **Convite:** a criação reenviada que volta sem código chama `resend` e mostra o link dele. Se o convite já foi cancelado ou respondido, o `resend` recusa ("Este convite não vale mais.") e a tela não mostra convite pronto; criar de novo faz outro.
+- **Registro com outro conteúdo:** no `409 conflict` de um lançamento, a folha reabre com o que ficou gravado, em modo de correção (pede o motivo), com a mensagem do servidor. Se o gravado foi desfeito, avisa e pede para abrir de novo. Em `/envios`, o item recusado por `conflict` mostra o gravado e "Corrigir com o que você registrou" (um `PUT` com o motivo; depois o item sai da fila).
+- **Cartão "sem permissão":** nada mudou na tela; `resolved: "sent"` vem do servidor.
+- **"Sem cuidador fixo":** quarta opção de "Precisa de companhia" na Ficha. Grava `noCoverage: true` com `coverage: []`; as outras opções gravam `noCoverage: false`.
+- **Convite aberto por quem já entrou:** `declined` tem título próprio ("Você recusou este convite"). `alreadyMember` vem da API: a leitura vai com o token e, sem o campo na resposta, renova a sessão e repete. O contorno por nome saiu.
+- **Série:** "Confirmar" num dia de série, na Escala, pergunta "Só este turno" ou "Este e os próximos" (`scope` no corpo). Na Caixa, `confirm_following` aparece como "Confirmar este e os seguintes".
+- **`hadShift`:** o familiar que já cuidou vê "Passagem de turno" no menu; a lista de pacientes é lida de novo quando ele inicia um turno.
+- Lista de relatórios e mensagem de `consent_required`: nada a mudar; conferidos contra a API.
+
+**Ainda falta**
+
+- Com "Sem cuidador fixo", o painel da Escala diz "Todos os horários têm alguém." (a Escala não lê a ficha).
+- `POST /patients` não manda `noCoverage`: o cadastro não tem o campo; fica para a Ficha.
+- O reenvio de um item do plano excluído ou de um turno cancelado, com o mesmo conteúdo e na mesma sessão, recebe 201 com o que foi apagado: a tela fecha como se tivesse criado.
+- Em `/envios`, "Tentar de novo" continua no item recusado por `conflict`, onde só repete a recusa.
+
+## Pendências do offline fechadas
+
+Três faltas da API anotadas na 7.2 foram fechadas no servidor. O que muda no front:
+
+- **"Foi engano" antes de o primeiro envio completar.** O reenvio do disparo (mesmo `id`, mesmo autor) com `closed: {outcome: "mistake", at}` agora encerra a emergência, mesmo que o primeiro pedido já a tenha aberto no servidor. A resposta traz `closed`, com `at` na hora do servidor, e a família recebe o "encerrada" de sempre. O front só precisa reenviar o disparo com `closed` e confiar na resposta: se vier com `closed`, tirar a tela de emergência aberta; se vier sem (outra pessoa pediu ajuda depois, ou o alarme tocou de novo), a emergência segue aberta e a tela a mostra. O "Foi engano" repetido com rede deixa de ser necessário.
+- **Registro de item do plano que mudou.** Registro enviado com `planVersion` anterior a uma alteração, suspensão ou exclusão do item já em vigor quando ele chega é aceito e volta com `flags: ["planChanged"]`: na fila, `outcome: "flagged"`; na rota direta, no próprio registro. Vale também para a dose dada antes da mudança. O front precisa mandar `planVersion` (a do `CarePlan` que estava no aparelho) em todo registro de tarefa do plano e mostrar "Para conferir: o plano mudou" no item marcado. O responsável recebe o aviso "Registro com plano antigo".
+- **`current` no item recusado da fila.** O resultado `rejected` com `code: "conflict"` traz `current`, o que está gravado (registro ou item da Reposição), como a rota direta. O `GET` que o app fazia para buscar o registro pode sair; nos outros códigos o campo não vem.

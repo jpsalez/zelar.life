@@ -125,5 +125,8 @@ public sealed partial class PatientTests
 
         Assert.Equal("rejected", Text(result, "outcome"));
         Assert.Equal("conflict", Text(result, "code"));
+        // Como na rota direta, a recusa traz o que está gravado.
+        Assert.Equal(Id(draft), Id(result["current"]!));
+        Assert.Null(result["current"]!["note"]);
     }
 }

@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225070354_ApiGapsAfterIntegration";
+    public override string LastMigrationId => "20261225081609_ShoppingItems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1776,6 +1776,100 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ShiftSeries");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Shopping.ShoppingItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ClaimedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ClaimedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("CreatedVia")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("DoneAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("DoneByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("MedicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("MergedIntoId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("NormalizedTitle")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Quantity")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<bool>("Urgent")
+                    .HasColumnType("boolean");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClaimedByUserId");
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("DoneByUserId");
+
+                b.HasIndex("MedicationId");
+
+                b.HasIndex("MergedIntoId");
+
+                b.HasIndex("PatientId", "Status", "Urgent", "CreatedAt")
+                    .IsDescending(false, false, true, false);
+
+                b.HasIndex(new[] { "PatientId", "NormalizedTitle" }, "IX_ShoppingItems_Listed")
+                    .IsUnique()
+                    .HasFilter("\"Status\" IN ('Open', 'Claimed')");
+
+                b.ToTable("ShoppingItems");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Team.Invitation", b =>
             {
                 b.Property<Guid>("Id")
@@ -2313,6 +2407,39 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CaregiverUserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Shopping.ShoppingItem", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("ClaimedByUserId");
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("DoneByUserId");
+
+                b.HasOne("Zelar.Api.Modules.Plan.PlanItem", null)
+                    .WithMany()
+                    .HasForeignKey("MedicationId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("Zelar.Api.Modules.Shopping.ShoppingItem", null)
+                    .WithMany()
+                    .HasForeignKey("MergedIntoId")
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
                     .WithMany()

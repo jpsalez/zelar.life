@@ -27,7 +27,10 @@ public static class AssistantEndpoints
         services.AddScoped<UndoSaved>();
         services.AddScoped<Proposer>();
         services.AddScoped<ProposalAnswers>();
+        services.AddScoped<IAssistantTool, AddSupplyTool>();
         services.AddScoped<IAssistantTool, AskChoiceTool>();
+        services.AddScoped<IAssistantTool, ClaimSupplyTool>();
+        services.AddScoped<IAssistantTool, CompleteSupplyTool>();
         services.AddScoped<IAssistantTool, DayTasksTool>();
         services.AddScoped<IAssistantTool, DeleteAccountTool>();
         services.AddScoped<IAssistantTool, MyAccountsTool>();
@@ -44,8 +47,10 @@ public static class AssistantEndpoints
         services.AddScoped<IAssistantTool, ProposePlanChangeTool>();
         services.AddScoped<IAssistantTool, ProposeReportTool>();
         services.AddScoped<IAssistantTool, ProposeScheduleChangeTool>();
+        services.AddScoped<IAssistantTool, ProposeSupplyRemovalTool>();
         services.AddScoped<IAssistantTool, RecordsTool>();
         services.AddScoped<IAssistantTool, ScheduleTool>();
+        services.AddScoped<IAssistantTool, SuppliesTool>();
     }
 
     public static void MapAssistant(this IEndpointRouteBuilder api)

@@ -45,6 +45,11 @@ public static class ToolInput
     public static Guid Id(this ToolCall call, string name) =>
         Guid.TryParse(call.Text(name), out var id) ? id : throw RecordRules.Invalid();
 
+    public static bool Flag(this ToolCall call, string name) =>
+        call.Input.TryGetValue(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
+            : throw RecordRules.Invalid();
+
     /// <returns>Nulo se vazio, que é o "não informado".</returns>
     public static string? Optional(this ToolCall call, string name) =>
         call.Text(name).Trim() is { Length: > 0 } text ? text : null;

@@ -5,6 +5,7 @@ using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 
 namespace Zelar.Api.Modules.Team;
 
@@ -104,6 +105,8 @@ public static class MemberWriter
             database, membership.PatientId, membership.UserId, now, cancellationToken);
         var vacated = await ShiftRules.RemoveCaregiverAsync(
             database, patient, membership.UserId, actorId, now, cancellationToken);
+        await ShoppingRules.ReleaseAllAsync(
+            database, membership.PatientId, membership.UserId, actorId, now, cancellationToken);
         await ReportLinks.RevokeLostAsync(
             database, membership.PatientId, membership.UserId, [], actorId, now, cancellationToken);
         database.AddAudit(

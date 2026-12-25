@@ -4,6 +4,7 @@ using Zelar.Api.Data;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -38,18 +39,18 @@ public class Outbox(
         database.ChangeTracker.Clear();
         try
         {
-            // A tarefa dona de "supply" entra aqui.
             return item.Kind switch
             {
                 "record" => await ApplyRecordAsync(item, cancellationToken),
                 "shift" => await ApplyShiftAsync(item, cancellationToken),
                 "handoff" => await ApplyHandoffAsync(item, cancellationToken),
+                "supply" => await ApplySupplyAsync(item, cancellationToken),
                 _ => Rejected(item, "unsupported_kind", "Este tipo de envio não é aceito."),
             };
         }
         catch (ApiError error)
         {
-            return Rejected(item, error.Code, error.Message);
+            return Rejected(item, error.Code, error.Message, error.Code == "conflict" ? error.Current : null);
         }
         // Um item com defeito não pode travar a fila. A exceção não vai para o log: pode trazer dado de saúde.
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -119,6 +120,26 @@ public class Outbox(
         }
     }
 
+    /// <summary>Item novo é <c>create</c>; "Eu compro" e "Chegou", <c>update</c>.</summary>
+    private async Task<OutboxResult> ApplySupplyAsync(OutboxItem item, CancellationToken cancellationToken)
+    {
+        switch (item.Operation)
+        {
+            case "create":
+                var (_, action) = await ShoppingWriter.AddAsync(
+                    database, userId, item.PatientId, Read<SupplyDraft>(item), fromOutbox: true, now,
+                    cancellationToken);
+                return Applied(item, action is not null, []);
+            case "update":
+                var (_, changed) = await ShoppingWriter.ActAsync(
+                    database, userId, item.PatientId, Read<QueuedSupplyAction>(item), fromOutbox: true, now,
+                    cancellationToken);
+                return Applied(item, changed, []);
+            default:
+                throw RecordRules.Invalid();
+        }
+    }
+
     private T Read<T>(OutboxItem item)
     {
         try
@@ -137,6 +158,7 @@ public class Outbox(
         : flags.Length > 0 ? new(item.Id, OutboxOutcome.Flagged, flags)
         : new(item.Id, OutboxOutcome.Accepted);
 
-    private static OutboxResult Rejected(OutboxItem item, string code, string message) =>
-        new(item.Id, OutboxOutcome.Rejected, Code: code, Message: message);
+    /// <param name="current">O que está gravado, quando o envio foi recusado por divergir dele.</param>
+    private static OutboxResult Rejected(OutboxItem item, string code, string message, object? current = null) =>
+        new(item.Id, OutboxOutcome.Rejected, Code: code, Message: message, Current: current);
 }

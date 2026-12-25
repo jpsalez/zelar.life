@@ -52,7 +52,7 @@ public sealed partial class PatientTests
                 "invitations", "members", "memory", "notices", "photos", "plan", "planChangesSeen", "profile",
                 "proposals", "questions", "records", "reports",
                 "shiftRequests",
-                "shifts", "shiftSeries",
+                "shifts", "shiftSeries", "supplies",
             ],
             export.AsObject().Select(field => field.Key).Order());
         Assert.Equal("Dona Maria", export["profile"]!["nickname"]!.GetValue<string>());

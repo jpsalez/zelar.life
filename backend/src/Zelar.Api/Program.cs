@@ -13,6 +13,7 @@ using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 using Zelar.Api.Modules.Team;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -81,6 +82,7 @@ api.MapSync();
 api.MapShifts();
 api.MapSchedule();
 api.MapHandoffs();
+api.MapShopping();
 api.MapInbox();
 api.MapDevices();
 api.MapEmergencies();

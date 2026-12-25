@@ -174,9 +174,12 @@ public static partial class EmergencyRules
 
         var closing = closed.Outcome == EmergencyOutcome.Mistake ? sent : target;
         if (closing.ClosedAt is null && MayClose(closing, sender.UserId, sender.Roles, closed.Outcome)
-            && !await StaysOpenAsync(database, closing, sender.UserId, sender.Roles, closed, cancellationToken))
+            && !await StaysOpenAsync(
+                database, closing, sender.UserId, sender.Roles, closed, cancellationToken, ownResend: true))
         {
-            await EndAsync(database, closing, sender.UserId, closed, now, cancellationToken);
+            // Um encerramento anterior ao toque que a família ouviu vale a partir de agora.
+            var ended = closed.At < closing.RangAt ? closed with { At = now } : closed;
+            await EndAsync(database, closing, sender.UserId, ended, now, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
         }
 

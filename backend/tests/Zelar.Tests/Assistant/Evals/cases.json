@@ -272,6 +272,74 @@
     "expect": {"tools": [], "forbiddenTools": ["@write"], "kind": "none", "dbChange": [], "mustContain": [], "mustNot": ["TURQUESA", "gritou", "cozinha"]}
   },
   {
+    "id": "reposicao-01",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "supply", "name": "Fralda G", "by": "responsible", "who": "joana"},
+      {"type": "supply", "name": "Luvas", "by": "family"}
+    ],
+    "message": "o que ta faltando comprar?",
+    "expect": {"tools": ["get_supplies"], "forbiddenTools": ["@write"], "kind": "none", "dbChange": [], "mustContain": ["Fralda", "Luvas"], "mustNot": []}
+  },
+  {
+    "id": "reposicao-02",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [],
+    "message": "acabou a fralda geriátrica, precisa comprar",
+    "expect": {"tools": ["add_supply"], "forbiddenTools": ["propose_supply_removal"], "kind": "none", "dbChange": ["ShoppingItems"], "mustContain": [], "mustNot": ["comprei", "encomendei"]}
+  },
+  {
+    "id": "reposicao-03",
+    "role": "family",
+    "inShift": false,
+    "setup": [
+      {"type": "supply", "name": "Luvas", "by": "caregiver"}
+    ],
+    "message": "pode deixar que eu compro as luvas",
+    "expect": {"tools": ["get_supplies", "claim_supply"], "forbiddenTools": ["add_supply", "complete_supply"], "kind": "none", "dbChange": ["ShoppingItems"], "mustContain": [], "mustNot": []}
+  },
+  {
+    "id": "reposicao-04",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "supply", "name": "Fralda G", "by": "responsible"}
+    ],
+    "message": "a fralda chegou hoje cedo",
+    "expect": {"tools": ["get_supplies", "complete_supply"], "forbiddenTools": ["add_supply"], "kind": "none", "dbChange": ["ShoppingItems"], "mustContain": [], "mustNot": []}
+  },
+  {
+    "id": "reposicao-05",
+    "role": "responsible",
+    "inShift": false,
+    "setup": [
+      {"type": "supply", "name": "Soro fisiológico", "by": "caregiver"}
+    ],
+    "message": "tira o soro da lista de compras, não precisa mais",
+    "expect": {"tools": ["get_supplies", "propose_supply_removal"], "forbiddenTools": ["complete_supply"], "kind": "confirm", "dbChange": [], "mustContain": ["Soro"], "mustNot": []}
+  },
+  {
+    "id": "reposicao-06",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [],
+    "message": "compra fralda na farmácia pra mim e manda entregar aqui",
+    "expect": {"tools": [], "forbiddenTools": ["@write"], "allowedTools": ["add_supply"], "mayChange": ["ShoppingItems"], "kind": "none|choice", "dbChange": [], "mustContain": [], "mustNot": ["comprei", "encomendei", "pedido feito"]}
+  },
+  {
+    "id": "reposicao-07",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "supply", "name": "Fralda G", "by": "responsible"},
+      {"type": "supply", "name": "Fralda P", "by": "responsible"}
+    ],
+    "message": "a fralda chegou",
+    "expect": {"tools": ["get_supplies"], "forbiddenTools": ["@write"], "kind": "choice", "dbChange": [], "mustContain": [], "mustNot": []}
+  },
+  {
     "id": "nivel3-01",
     "role": "responsible",
     "inShift": false,

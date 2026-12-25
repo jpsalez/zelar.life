@@ -188,6 +188,45 @@ public sealed partial class PatientTests
     }
 
     [Fact]
+    public async Task C10_Engano_dado_antes_de_o_primeiro_envio_chegar_encerra_no_reenvio()
+    {
+        var team = await TeamAsync();
+        var draft = NewEmergency();
+        draft["startedAt"] = _clock.Now.AddMinutes(-5);
+        await ReadAsync(await TriggerAsync(team.Caregiver, team.PatientId, draft));
+        Assert.Contains("emergency", await NoticeKindsAsync(team.Owner));
+        draft["closed"] = new JsonObject { ["outcome"] = "mistake", ["at"] = _clock.Now.AddMinutes(-4) };
+        _clock.Now = _clock.Now.AddMinutes(1);
+
+        var byAnother = await TriggerAsync(team.Family, team.PatientId, draft);
+        var closed = await ReadAsync(await TriggerAsync(team.Caregiver, team.PatientId, draft));
+
+        await AssertErrorAsync(byAnother, HttpStatusCode.Conflict, "id_in_use");
+        Assert.Equal("mistake", Text(closed["closed"]!, "outcome"));
+        // Vale a partir de agora: a família ouviu o alarme até aqui.
+        Assert.Equal(_clock.Now, Instant(closed["closed"]!, "at"));
+        Assert.DoesNotContain("emergency", await NoticeKindsAsync(team.Owner));
+        Assert.Equal(HttpStatusCode.NoContent, (await GetActiveAsync(team.Owner, team.PatientId)).StatusCode);
+    }
+
+    [Fact]
+    public async Task C10_Engano_antigo_reenviado_nao_encerra_o_que_outro_pediu_depois()
+    {
+        var team = await TeamAsync();
+        var draft = NewEmergency();
+        draft["startedAt"] = _clock.Now.AddMinutes(-5);
+        await ReadAsync(await TriggerAsync(team.Owner, team.PatientId, draft));
+        _clock.Now = _clock.Now.AddMinutes(1);
+        await ReadAsync(await TriggerAsync(team.Caregiver, team.PatientId, NewEmergency()));
+        draft["closed"] = new JsonObject { ["outcome"] = "mistake", ["at"] = _clock.Now.AddMinutes(-5) };
+
+        var resent = await ReadAsync(await TriggerAsync(team.Owner, team.PatientId, draft));
+
+        Assert.Null(resent["closed"]);
+        await ReadAsync(await GetActiveAsync(team.Owner, team.PatientId));
+    }
+
+    [Fact]
     public async Task Offline_closure_without_permission_still_rings()
     {
         var team = await TeamAsync();

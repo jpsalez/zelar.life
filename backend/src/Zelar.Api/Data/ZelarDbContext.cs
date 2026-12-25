@@ -246,6 +246,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
         ConfigureEmergency(modelBuilder);
         ConfigureAssistant(modelBuilder);
         ConfigureReports(modelBuilder);
+        ConfigureShopping(modelBuilder);
         modelBuilder.Entity<AuditEntry>(audit =>
         {
             audit.HasOne<Patient>().WithMany().HasForeignKey(entry => entry.PatientId);

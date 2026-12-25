@@ -11,6 +11,7 @@ using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -202,7 +203,7 @@ public record PatientExport(
     ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
     CareSignal[] CareSignals, ExportedInboxItem[] Notices, ExportedEmergency[] Emergencies,
     Message[] Conversation, ExportedProposal[] Proposals, string Memory, AccountResponse[] Accounts,
-    ExportedReport[] Reports, AgentActionResponse[] AssistantActions,
+    ExportedReport[] Reports, SupplyResponse[] Supplies, AgentActionResponse[] AssistantActions,
     AuditItem[] Audit);
 
 public record ExportedConsent(

@@ -14,7 +14,10 @@ public sealed partial class PatientTests
 {
     private async Task AddPlanRowsAsync(HttpClient client, Guid patientId)
     {
-        await AddItemAsync(client, patientId, "medications", NewMedication());
+        var medication = await AddItemAsync(client, patientId, "medications", NewMedication());
+        // O item do remédio e a linha de um repetido, que aponta para ele.
+        await ReadAsync(await PostSupplyAsync(client, patientId, RunningOut(medication)));
+        await ReadAsync(await PostSupplyAsync(client, patientId, RunningOut(medication)));
         await ReadAsync(await client.PostAsJsonAsync(Route(patientId, "contacts"), NewContact(), Cancellation));
         await AddCareNoteAsync(patientId);
         await UsingDatabaseAsync(async database =>
@@ -160,6 +163,7 @@ public sealed partial class PatientTests
                     && database.PlanItems.Any(item => item.Id == version.PlanItemId && item.PatientId != patientId)),
                 Cancellation),
             await database.Accounts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.ShoppingItems.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.AgentActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.PendingActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Reports.CountAsync(entity => entity.PatientId == patientId, Cancellation),

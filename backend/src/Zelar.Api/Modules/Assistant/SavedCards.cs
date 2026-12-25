@@ -5,6 +5,7 @@ using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Shopping;
 
 namespace Zelar.Api.Modules.Assistant;
 
@@ -15,9 +16,26 @@ public static class SavedCards
         ZelarDbContext database, AgentAction action, string timeZone, CancellationToken cancellationToken)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
-        return action.EntityType == nameof(Account)
-            ? Of((await database.Accounts.FindAsync([action.EntityId], cancellationToken))!, action.Tool, zone)
-            : Of((await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!, zone);
+        return action.EntityType switch
+        {
+            nameof(Account) =>
+                Of((await database.Accounts.FindAsync([action.EntityId], cancellationToken))!, action.Tool, zone),
+            nameof(ShoppingItem) =>
+                Of((await database.ShoppingItems.FindAsync([action.EntityId], cancellationToken))!, action),
+            _ => Of((await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!, zone),
+        };
+    }
+
+    /// <summary>O item pedido de novo não é do assistente: a ação aponta para o que já estava na lista.</summary>
+    private static Saved Of(ShoppingItem item, AgentAction action)
+    {
+        var done = action.Tool switch
+        {
+            ClaimSupplyTool.ToolName => "Você vai comprar",
+            CompleteSupplyTool.ToolName => "Chegou",
+            _ => item.Id == action.Id ? "Pedido na Reposição" : "Já estava na Reposição; juntei o que você disse",
+        };
+        return new("supply", item.Title, Join([done, item.Quantity, item.Notes, item.Urgent ? "urgente" : null]));
     }
 
     private static Saved Of(CareRecord record, TimeZoneInfo zone)

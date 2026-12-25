@@ -15,7 +15,9 @@ namespace Zelar.Api.Modules.Assistant;
 public record Writing(Guid NewId, Patient Patient, Role[] Roles, DateTimeOffset Now);
 
 /// <summary>O que foi gravado. <paramref name="After"/> nunca leva texto de relato.</summary>
-public record Change(string AuditAction, string EntityType, Guid EntityId, JsonNode? After = null);
+/// <param name="Before">Como estava o que já existia, só para a auditoria.</param>
+public record Change(
+    string AuditAction, string EntityType, Guid EntityId, JsonNode? After = null, JsonNode? Before = null);
 
 /// <summary>As gravações do assistente: a mudança, a auditoria e a ação na mesma transação, uma vez só.</summary>
 public class AgentWrites(ZelarDbContext database, TimeProvider clock)
@@ -90,7 +92,7 @@ public class AgentWrites(ZelarDbContext database, TimeProvider clock)
         database.Add(action);
         database.AddAudit(
             call.PatientId, call.UserId, change.AuditAction, change.EntityType, change.EntityId, writing.Now,
-            after: change.After, via: AuditVia.Assistant);
+            change.Before, change.After, AuditVia.Assistant);
         return action;
     }
 

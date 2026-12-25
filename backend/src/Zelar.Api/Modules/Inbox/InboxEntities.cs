@@ -31,6 +31,7 @@ public enum InboxKind
     DailySummary,
     Emergency,
     PrivateNote,
+    SupplyItem,
 }
 
 /// <summary>Uma linha por destinatário.</summary>

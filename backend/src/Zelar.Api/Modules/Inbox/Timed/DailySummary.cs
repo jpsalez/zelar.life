@@ -37,6 +37,7 @@ public static class DailySummary
             Tasks(facts.State, dayStart, at),
             Incidents(facts.State, dayStart),
             Vacancies(facts),
+            Supplies(facts.State, at),
         ];
         var detail = string.Join('\n', lines.OfType<string>());
         return detail.Length > 0 ? detail : "Nada previsto nem registrado hoje.";
@@ -61,6 +62,13 @@ public static class DailySummary
     {
         var count = state.Records.Count(record => record.Type == RecordType.Incident && record.At >= dayStart);
         return count == 0 ? null : $"Ocorrências: {count}.";
+    }
+
+    /// <summary>Os urgentes já foram avisados na hora; os demais, pedidos desde o resumo anterior, entram aqui.</summary>
+    private static string? Supplies(PatientState state, DateTimeOffset at)
+    {
+        var count = state.NewSupplies.Count(item => item.ReceivedAt > at.AddDays(-1) && item.ReceivedAt <= at);
+        return count == 0 ? null : $"Itens novos na Reposição: {count}.";
     }
 
     private static string? Vacancies(TimedFacts facts) => facts.Vacancies.Count == 0

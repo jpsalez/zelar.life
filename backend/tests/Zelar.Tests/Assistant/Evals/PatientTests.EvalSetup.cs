@@ -77,6 +77,7 @@ public sealed partial class PatientTests
         "conversation" => AddConversationAsync(scene, step),
         "question" => AskResponsibleAsync(scene, step),
         "otherPatient" => AddOtherPatientAsync(step.Name!),
+        "supply" => AskSupplyAsync(scene, step),
         _ => throw new InvalidOperationException($"Passo desconhecido: {step.Type}"),
     };
 
@@ -173,6 +174,17 @@ public sealed partial class PatientTests
     private static async Task AskResponsibleAsync(Scene scene, EvalSetup step) => await ReadAsync(
         await scene.Client(step.By!).PostAsJsonAsync(
             Route(scene.PatientId, "questions"), new { id = Guid.CreateVersion7(), text = step.Text }, Cancellation));
+
+    /// <summary>Um item pedido por <c>by</c>; com <c>who</c>, já assumido por essa pessoa.</summary>
+    private static async Task AskSupplyAsync(Scene scene, EvalSetup step)
+    {
+        var supply = await ReadAsync(
+            await PostSupplyAsync(scene.Client(step.By!), scene.PatientId, NewSupply(step.Name!)));
+        if (step.Who is not null)
+        {
+            await ReadAsync(await SupplyStepAsync(scene.Client(step.Who), scene.PatientId, supply, "claim"));
+        }
+    }
 
     private async Task AddOtherPatientAsync(string remedy)
     {

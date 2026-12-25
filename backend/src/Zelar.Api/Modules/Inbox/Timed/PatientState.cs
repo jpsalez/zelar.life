@@ -4,6 +4,7 @@ using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Inbox;
@@ -11,7 +12,8 @@ namespace Zelar.Api.Modules.Inbox;
 /// <summary>O que os avisos por horário precisam saber de um paciente.</summary>
 public record PatientState(
     Patient Patient, bool HasConsent, Membership[] Members, PlanItem[] Items, CareRecord[] Records,
-    Shift[] Shifts, CoverageWindow[] Windows, IReadOnlySet<Guid> UnansweredSeries, InboxItem[] Open)
+    Shift[] Shifts, CoverageWindow[] Windows, IReadOnlySet<Guid> UnansweredSeries, InboxItem[] Open,
+    ShoppingItem[] NewSupplies)
 {
     /// <summary>Sem consentimento ou em exclusão, nada novo é avisado.</summary>
     public bool IsActive => HasConsent && Patient.DeleteAt is null;
@@ -63,14 +65,26 @@ public record PatientState(
             .ToListAsync(cancellationToken);
         var shifts = (await RelevantShifts(database, ids, open, now).ToListAsync(cancellationToken))
             .ToLookup(shift => shift.PatientId);
+        var supplies = (await RecentSupplies(database, ids, now).ToListAsync(cancellationToken))
+            .ToLookup(item => item.PatientId);
         var openByPatient = open.ToLookup(item => item.PatientId);
         return
         [
             .. patients.Select(patient => new PatientState(
                 patient, consented.Contains(patient.Id), [.. members[patient.Id]], [.. items[patient.Id]],
                 [.. records[patient.Id]], [.. shifts[patient.Id]], [.. windows[patient.Id]], series,
-                [.. openByPatient[patient.Id]])),
+                [.. openByPatient[patient.Id]], [.. supplies[patient.Id]])),
         ];
+    }
+
+    /// <summary>Os itens sem urgência que ainda faltam, pedidos desde o resumo anterior, com folga.</summary>
+    private static IQueryable<ShoppingItem> RecentSupplies(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now)
+    {
+        var since = now.AddDays(-2);
+        return database.ShoppingItems.AsNoTracking().Where(item => patientIds.Contains(item.PatientId)
+            && !item.Urgent && item.ReceivedAt >= since
+            && (item.Status == ShoppingStatus.Open || item.Status == ShoppingStatus.Claimed));
     }
 
     /// <summary>Os das doses que ainda podem pedir aviso e os de hoje, para o resumo.</summary>

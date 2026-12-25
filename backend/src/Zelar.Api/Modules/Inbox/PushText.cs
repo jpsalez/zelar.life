@@ -33,6 +33,7 @@ public static class PushText
         InboxKind.ShiftUnconfirmed => "Plantão sem confirmação",
         InboxKind.LateShiftStart => "Plantão não iniciado",
         InboxKind.ShiftVacant => "Turno vago",
+        InboxKind.SupplyItem => "Item urgente na Reposição",
         // A que chega já encerrada só informa.
         InboxKind.Emergency => pending ? "Emergência" : "Emergência encerrada",
         // O resumo fica só na Caixa, e o grupo de atrasos só existe na leitura.

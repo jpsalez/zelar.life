@@ -36,10 +36,14 @@ public static class RecordMarks
         }
     }
 
-    /// <summary>O item mudou depois da versão que o aparelho tinha, e a mudança já valia na hora do fato.</summary>
+    /// <summary>
+    /// O item mudou depois da versão que o aparelho tinha, e a mudança já valia quando o registro chegou: quem
+    /// lançou sem internet não a viu, mesmo que o fato seja anterior a ela.
+    /// </summary>
     private static void MarkPlanChanged(CareRecord record, Dose? dose)
     {
-        if (dose is not null && PlanRules.InForce(dose.Item.Versions, record.At)?.PlanVersion > record.PlanVersion)
+        var seenBy = record.At > record.ReceivedAt ? record.At : record.ReceivedAt;
+        if (dose is not null && PlanRules.InForce(dose.Item.Versions, seenBy)?.PlanVersion > record.PlanVersion)
         {
             AddFlag(record, RecordFlag.PlanChanged);
         }

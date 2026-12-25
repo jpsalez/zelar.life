@@ -12,6 +12,7 @@ public sealed partial class PatientTests
     {
         var team = await TeamAsync();
         var item = await AddItemAsync(team.Owner, team.PatientId, "medications", NewMedication());
+        var supply = await ReadAsync(await PostSupplyAsync(team.Owner, team.PatientId, NewSupply()));
         // Três dias com registro, para o relatório não sair recusado por falta deles.
         foreach (var at in new[] { _clock.Now.AddDays(-2), _clock.Now.AddDays(-1), _clock.Now })
         {
@@ -27,6 +28,7 @@ public sealed partial class PatientTests
             ["propose_report"] = new { type = "family", from = "2029-12-30", to = "2030-01-01" },
             ["propose_plan_change"] = PlanInput("update", item["id"]!.GetValue<string>(), new { strength = "100 mg" }),
             ["propose_schedule_change"] = ScheduleInput("assign", memberId: team.CaregiverId.ToString(), day: 3),
+            ["propose_supply_removal"] = new { itemId = Id(supply) },
         };
         using var scope = _api.Services.CreateScope();
         var proposals = scope.ServiceProvider.GetServices<IAssistantTool>()

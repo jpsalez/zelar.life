@@ -10,6 +10,7 @@ using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -52,7 +53,7 @@ public static class SyncEndpoints
         var next = (now - CursorSlack).UtcDateTime;
         if (await PatientAccess.WasRemovedAsync(database, principal.UserId(), patientId, cancellationToken))
         {
-            return new(next, AccessRemoved: true, [], [], [], [], null, null);
+            return new(next, AccessRemoved: true, [], [], [], [], [], null, null);
         }
 
         var patient = await database.Patients.SingleAsync(patient => patient.Id == patientId, cancellationToken);
@@ -72,6 +73,8 @@ public static class SyncEndpoints
             [.. photos.Select(PhotoResponse.From)],
             await ShiftQueries.ChangedAsync(database, viewerId, patient, cursor, now, cancellationToken),
             await HandoffQueries.ChangedAsync(database, viewerId, patient.Id, cursor, now, cancellationToken),
+            // A lista é curta e vem inteira: o que saiu dela some no aparelho.
+            await ShoppingQueries.ListAsync(database, patient.Id, now, cancellationToken),
             await PlanQueries.CurrentAsync(database, patient, viewerId, now, cancellationToken),
             await EmergencyQueries.SheetAsync(database, patient, now, cancellationToken));
     }

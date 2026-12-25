@@ -3,6 +3,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Shifts;
+using Zelar.Api.Modules.Shopping;
 
 namespace Zelar.Api.Modules.Inbox;
 
@@ -80,6 +81,8 @@ public static class InboxActions
         InboxAction.MarkImportant => "marcou como importante",
         InboxAction.Dismiss => "dispensou",
         InboxAction.Volunteer => "se prontificou",
+        InboxAction.Buy => "assumiu",
+        InboxAction.Arrived => "marcou que chegou",
         _ => throw NotAvailable(),
     };
 
@@ -117,6 +120,12 @@ public static class InboxActions
                 database, userId, patientId, subjectId, CareSignalDecision.Important, now, cancellationToken),
             InboxAction.Dismiss => CareSignalRules.DecideAsync(
                 database, userId, patientId, subjectId, CareSignalDecision.Dismissed, now, cancellationToken),
+            InboxAction.Buy => ShoppingWriter.ActAsync(
+                database, userId, patientId, new(subjectId, SupplyAction.Claim, now), fromOutbox: false, now,
+                cancellationToken),
+            InboxAction.Arrived => ShoppingWriter.ActAsync(
+                database, userId, patientId, new(subjectId, SupplyAction.Complete, now), fromOutbox: false, now,
+                cancellationToken),
             _ => throw NotAvailable(),
         };
     }

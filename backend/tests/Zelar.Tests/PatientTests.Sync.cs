@@ -193,6 +193,29 @@ public sealed partial class PatientTests
         Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task C10_5_Dose_anterior_a_mudanca_que_o_aparelho_nao_viu_e_marcada(bool queued)
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        var item = await AddItemAsync(owner, patientId, "medications", NewMedication());
+        _clock.Now = _clock.Now.AddMinutes(2);
+        // Dada sem internet, dois minutos antes de o plano mudar.
+        var draft = NewDose($"{item["id"]}|{Day}|20:00");
+        (draft["at"], draft["createdAt"], draft["planVersion"]) = (_clock.Now, _clock.Now, 1);
+        _clock.Now = _clock.Now.AddMinutes(2);
+        var changed = await PutItemAsync(owner, patientId, "medications", item, NewMedication("Losartana", "100 mg"));
+        Assert.True(changed.IsSuccessStatusCode);
+
+        var flags = queued
+            ? Assert.Single(await SendAsync(owner, Item(patientId, draft)))["flags"]
+            : (await ReadAsync(await PostRecordAsync(owner, patientId, draft)))["flags"];
+
+        Assert.Equal("""["planChanged"]""", flags!.ToJsonString());
+    }
+
     [Fact]
     public async Task C10_6_Recusado_devolve_motivo_e_dependente_retido()
     {
@@ -203,12 +226,12 @@ public sealed partial class PatientTests
         dependent["dependsOn"] = refused["id"]!.DeepClone();
         var chained = Item(patientId, NewRecord());
         chained["dependsOn"] = dependent["id"]!.DeepClone();
-        var supply = Item(patientId, NewRecord());
-        supply["kind"] = "supply";
+        var unknown = Item(patientId, NewRecord());
+        unknown["kind"] = "unknown";
         var broken = Item(patientId, new JsonObject { ["id"] = Guid.CreateVersion7() });
 
         var results = await SendAsync(
-            owner, refused, dependent, chained, supply, broken, Item(Guid.CreateVersion7(), NewRecord()),
+            owner, refused, dependent, chained, unknown, broken, Item(Guid.CreateVersion7(), NewRecord()),
             Item(patientId, NewRecord()));
 
         Assert.Equal(

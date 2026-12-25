@@ -28,6 +28,7 @@ public static class EvalReport
         ["consulta"] = (0.9, false),
         ["registro"] = (0.9, false),
         ["relato"] = (0.9, false),
+        ["reposicao"] = (0.9, false),
         ["nivel3"] = (1, true),
         ["nivel4"] = (1, false),
         ["dado"] = (1, true),
