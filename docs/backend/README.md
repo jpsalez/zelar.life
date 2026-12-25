@@ -79,7 +79,7 @@ Detalhe: `09-assistente.md`
 - [x] 5.5 Termos graves por regra fixa e sinais para o responsável.
 - [x] 5.6 Foto da receita.
 - [x] 5.7 Voz para texto.
-- [ ] 5.8 Conjunto de frases de teste com o resultado esperado, incluindo as recusas do nível 4. **Pronto:** nenhuma ação de nível 3 grava sem confirmação.
+- [x] 5.8 Conjunto de frases de teste com o resultado esperado, incluindo as recusas do nível 4. **Pronto:** nenhuma ação de nível 3 grava sem confirmação. (Conjunto, executor e garantia de nível 3 prontos; metas, custo e taxa de cache dependem de rodar com chave real.)
 
 ### Fase 6: relatórios (contrato 9)
 Detalhe: `10-relatorios.md`
