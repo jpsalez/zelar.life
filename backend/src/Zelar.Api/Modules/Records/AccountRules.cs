@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
+using Zelar.Api.Modules.Reports;
 
 namespace Zelar.Api.Modules.Records;
 
@@ -58,7 +59,9 @@ public static class AccountRules
 
     public static AccountText TextOf(Account account) => new(account.What, account.OccurredAt, account.Involved);
 
-    public static void Update(Account account, AccountText text, DateTimeOffset now)
+    public static async Task UpdateAsync(
+        ZelarDbContext database, Account account, AccountText text, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         if (account.DeletedAt is not null)
         {
@@ -67,11 +70,12 @@ public static class AccountRules
 
         Check(text, now);
         account.Previous = JsonSerializer.Serialize(TextOf(account), ApiJson.Options);
-        Write(account, text, now);
+        await WriteAsync(database, account, text, now, cancellationToken);
     }
 
     /// <summary>Volta ao texto de antes da última correção; só há um passo guardado.</summary>
-    public static void Revert(Account account, DateTimeOffset now)
+    public static async Task RevertAsync(
+        ZelarDbContext database, Account account, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (account.DeletedAt is not null)
         {
@@ -80,7 +84,8 @@ public static class AccountRules
 
         var previous = account.Previous
             ?? throw new ApiError(409, "conflict", "Não dá mais para desfazer. Peça para corrigir o relato.");
-        Write(account, JsonSerializer.Deserialize<AccountText>(previous, ApiJson.Options)!, now);
+        var text = JsonSerializer.Deserialize<AccountText>(previous, ApiJson.Options)!;
+        await WriteAsync(database, account, text, now, cancellationToken);
         account.Previous = null;
     }
 
@@ -93,6 +98,7 @@ public static class AccountRules
         }
 
         (account.DeletedAt, account.UpdatedAt, account.Previous) = (now, now, null);
+        await ReportQuotes.UnmarkAsync(database, account, cancellationToken);
         await Notifier.RetractAsync(
             database, SubjectTypes.Account, account.Id.ToString(), InboxKind.PrivateNote, cancellationToken);
     }
@@ -144,12 +150,15 @@ public static class AccountRules
                 cancellationToken);
     }
 
-    private static void Write(Account account, AccountText text, DateTimeOffset now)
+    private static Task WriteAsync(
+        ZelarDbContext database, Account account, AccountText text, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         account.What = text.What;
         account.OccurredAt = text.OccurredAt.ToUniversalTime();
         account.Involved = text.Involved;
         account.UpdatedAt = now;
+        return ReportQuotes.UnmarkAsync(database, account, cancellationToken);
     }
 
     private static void Check(AccountText text, DateTimeOffset now)

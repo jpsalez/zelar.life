@@ -42,6 +42,7 @@ public static class AssistantEndpoints
         services.AddScoped<IAssistantTool, ProposeMemoryChangeTool>();
         services.AddScoped<IAssistantTool, ProposeMessageTool>();
         services.AddScoped<IAssistantTool, ProposePlanChangeTool>();
+        services.AddScoped<IAssistantTool, ProposeReportTool>();
         services.AddScoped<IAssistantTool, ProposeScheduleChangeTool>();
         services.AddScoped<IAssistantTool, RecordsTool>();
         services.AddScoped<IAssistantTool, ScheduleTool>();

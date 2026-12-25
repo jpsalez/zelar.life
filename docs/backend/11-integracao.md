@@ -262,3 +262,43 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - Salvar cada item é o POST normal do plano, que pode responder `allergy_match`.
 - Conferir o tamanho (5 MB) **antes** de enviar: acima do limite do corpo o servidor corta o envio, e o app pode ver só erro de conexão no lugar de `photo_too_large` (visto com 6 MB).
 - O POST do plano recusa `form`, `route`, `days`, `condition` e `duration` vazios, mas aceita `strength: ""`: a exigência da força é só do formulário.
+
+## Ajustes do front vindos da 6.1 (para a 7.2)
+
+- `generateReport`: POST `/patients/{patientId}/reports` com `{ id, type, from, to, withoutAi, allowIncomplete }` (`id` gerado no aparelho: o reenvio não cria outro); `type` é `doctor`, `family`, `care` ou `incidents`. Até a 6.2, com consentimento de IA é preciso mandar `withoutAi: true` (senão 503 `ai_unavailable`: oferecer "Gerar só com os dados").
+- `no_records` e `few_records` (409) e `rate_limited` (429) mostram a `message`; em `few_records`, "Gerar mesmo assim" repete com `allowIncomplete: true`.
+- Lista (GET, mesmo caminho): `{ id, type, from, to, generatedBy, generatedAt }`. Um: GET `/reports/{id}`, com `header { name, age, conditions, allergies }`, `blocks[]`, `questions[]`, `noteIds[]`, `withoutAi`, `incomplete`, `version`.
+- Cada bloco tem `key`, `title`, `facts { label, value, sources }`, `items { at, text, by, sources }`, `charts { measure, label, normal, points { at, value, outOfRange, sources } }` (é uma lista, um por sinal), `quotes { at, text, involved, by, sources }` e `sentences` (vazio até a 6.2). Os ids das fontes são Guids.
+- `getSources`: POST `/reports/{id}/sources` com `{ ids }` (até 10 000), devolve `{ id, at, by, description }`.
+- `setQuestions` (só médico) e `setNotes` (só família): PUT `/reports/{id}/questions` `{ questions, version }` e `/accounts` `{ accountIds, version }`; `conflict` traz `current`. "Escolher": GET `/reports/{id}/selectable-accounts`.
+- Familiar que não é responsável só vê os próprios relatórios; cuidador não tem o menu.
+- A resposta do `/confirm` de um `propose_report` (e a mensagem no histórico) traz `reportId`: abrir o relatório.
+- Relato apagado ou corrigido sai dos relatórios ainda não conferidos: recarregar o relatório ao voltar do chat.
+- Fuso do paciente: `timeZone` (IANA, ex.: `America/Sao_Paulo`) em cada item de GET `/patients` e em GET `/patients/{id}/profile`; usar nele o "hoje" e as horas, não o do aparelho.
+
+## 7.1, como ficou
+
+**O que entrou.** `frontend/src/api/` chama a API real. `http.ts` é o cliente (com `errors.ts` e `transport.ts`), `session.ts` guarda o token (acesso na memória, renovação no navegador, uma renovação por vez), `intent.ts` guarda o id das escritas reenviáveis. O Vite repassa `/api` para `http://localhost:5080`. `recordsSeed.ts` e `useSpeechRecognition.ts` saíram.
+
+**Decisões tomadas na construção**
+
+- Os papéis somam: só quem é apenas cuidador tem a Escala montada de `/me/agenda`; o cuidador que não é responsável vê também os próprios pedidos (`/me/requests`).
+- "Precisa de companhia" vira janelas de cobertura: o dia todo (nenhuma janela), 12 h ou horário comercial. "Sem cuidador fixo" saiu, por não ter como ser gravado. "Refeições" na ficha é só leitura (vem do plano).
+- Sem ninguém com o papel de cuidador, "Novo turno" e "Quem cobre?" explicam o que fazer.
+- `allergy_match` e `dose_already_recorded` viram um segundo toque ("Salvar mesmo assim", "Registrar mesmo assim").
+- Corrigir um registro pede o motivo; ocorrência pede o tipo.
+- O ditado usa um só caminho, `POST /transcriptions` (pergunta 17 do README). Enquanto não houver fornecedor, o texto devolvido é simulado.
+- O id de uma escrita nasce uma vez por intenção (formulário aberto, toque em "Fiz", toque de emergência) e é repetido no reenvio. Se a pessoa mudar o formulário depois de uma resposta perdida, o servidor mantém o que chegou primeiro.
+- Em `conflict`, a tela busca o que está gravado, avisa "Isso mudou enquanto você editava." e reabre os campos com o atual. Na Escala, em que editar cria outro turno, reabre o que ficou no lugar quando há um só candidato.
+- Outra conta no mesmo navegador (inclusive por outra aba) zera o token de acesso e tudo o que estava na memória.
+- "Hoje", as horas e a Escala seguem o fuso do paciente (`timeZone`), convertido só em `utils/date.ts`; sem o campo, o do aparelho.
+
+**Ficou de fora**
+
+- Alarme sonoro da emergência (`ringing`): o app não toca som. Um toque novo (`rangAt`) só reabre a tela.
+- Regra de termos graves repetida no aparelho (`isEmergencyText`): só vale sem internet, então é da 7.4. Online, quem dispara é o servidor ao receber a mensagem.
+- Lembrar que o cartão "Só o familiar responsável" já foi enviado: a API não guarda; ao recarregar, o botão volta (o reenvio não duplica a pergunta).
+- Item do plano, turno, contato, convite e paciente são criados sem id do aparelho: reenviar depois de uma resposta perdida pode duplicar (o convite repetido o servidor recusa).
+- Atalho para "Privacidade e dados" nos erros de consentimento, redução da foto antes do envio, marca de "mudança vista" (`unseenChangeId`) e escolha de "amanhã" ao reativar.
+- Carga de dados de desenvolvimento no back-end.
+- Telas da 7.2: os turnos aparecem como "Aguardando confirmação" e o responsável ainda não vê os pedidos de "Me prontifico".

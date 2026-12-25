@@ -10,6 +10,7 @@ using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
@@ -119,6 +120,7 @@ public static class PatientDataEndpoints
         var proposals = await AssistantQueries.ExportProposalsAsync(database, patientId, userId, cancellationToken);
         var memory = await MemoryRules.ReadAsync(database, patientId, cancellationToken);
         var accounts = await AccountRules.ListAsync(database, patientId, null, null, null, cancellationToken);
+        var reports = await ReportQueries.ExportAsync(database, patientId, cancellationToken);
         var actions = await AssistantQueries.ActionsAsync(database, patientId, null, null, cancellationToken);
         var audit = await PatientEndpoints.ReadAuditAsync(
             database, database.AuditEntries.Where(entry => entry.PatientId == patientId), null, cancellationToken);
@@ -129,7 +131,7 @@ public static class PatientDataEndpoints
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
             plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, questions,
-            careSignals, notices, emergencies, conversation, proposals, memory.Text, accounts, actions, audit);
+            careSignals, notices, emergencies, conversation, proposals, memory.Text, accounts, reports, actions, audit);
         // Dado de saúde não fica em cache.
         response.Headers.CacheControl = "private, no-store";
         return Results.File(

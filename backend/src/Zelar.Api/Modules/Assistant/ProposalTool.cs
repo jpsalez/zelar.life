@@ -12,7 +12,8 @@ public record ProposalContext(Guid UserId, Patient Patient, DateTimeOffset Now);
 /// <summary>O que a confirmação gravou.</summary>
 /// <param name="InvitationCode">Só de um convite; não é guardado.</param>
 /// <param name="Title">O do rastro, quando o do cartão tem um dado que não vai para ele.</param>
-public record Applied(string EntityType, Guid EntityId, string? InvitationCode = null, string? Title = null);
+public record Applied(
+    string EntityType, Guid EntityId, string? InvitationCode = null, string? Title = null, Guid? ReportId = null);
 
 /// <summary>
 /// Uma ferramenta de nível 3: monta o comando, mostra o que ele muda e, só na confirmação da pessoa, o grava pela

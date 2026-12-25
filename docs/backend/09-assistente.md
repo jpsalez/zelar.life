@@ -376,7 +376,7 @@ O custo por mensagem e a taxa de cache **medidos** ainda não existem: preencher
   - No `propose_plan_change`, horário (`times`, `everyHours`, `startsAt`) junto de campo de "se necessário" (`asNeededReason`, `minIntervalHours`, `maxPerDay`) é erro da ferramenta, para o modelo perguntar qual vale. Informar só os campos do outro tipo troca o tipo, e o cartão mostra o antes e o depois.
   - `propose_plan_change` não cria rotina de sinais vitais nem grava item que bate com alergia (isso se faz na tela, onde há o aviso para aceitar).
   - A exportação leva as propostas abertas de quem exporta.
-  - `propose_supply_removal` (8.1) e `propose_report` (6.1) não existem ainda.
+  - `propose_supply_removal` (8.1) não existe ainda; `propose_report` veio na 6.1 (`10-relatorios.md`).
   - A `suggestion` pode passar do limite de 2000 do endpoint de dúvidas (a mensagem vai até 4000): tratar no front (7.1).
 - 5.3, como ficou:
   - `record_care`: remédio exige `taskId` (avulso não guardaria o nome nem seria conferido); o item precisa estar ativo na hora da dose; `statedDose` bate com a quantidade (`1 comprimido`) ou com o total dela na força (2 de 50 mg = `100 mg`), e na dúvida volta como erro. A dose não dada inteira vai como `partial`, com o quanto no motivo. O `data` tem só os campos, todos texto; a dose é o `statedDose`.

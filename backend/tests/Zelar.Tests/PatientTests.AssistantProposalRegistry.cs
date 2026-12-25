@@ -12,12 +12,19 @@ public sealed partial class PatientTests
     {
         var team = await TeamAsync();
         var item = await AddItemAsync(team.Owner, team.PatientId, "medications", NewMedication());
+        // Três dias com registro, para o relatório não sair recusado por falta deles.
+        foreach (var at in new[] { _clock.Now.AddDays(-2), _clock.Now.AddDays(-1), _clock.Now })
+        {
+            await ReadAsync(await PostRecordAsync(team.Owner, team.PatientId, NewRecord(at: at)));
+        }
+
         // Uma entrada válida de cada uma: ferramenta de proposta nova sem a sua aqui reprova o teste.
         var inputs = new Dictionary<string, object>
         {
             ["propose_access_change"] = AccessInput("invite"),
             ["propose_memory_change"] = new { newText = "Gosta de chá." },
             ["propose_message"] = MessageInput("question", "a fralda ta acabando", "A fralda está acabando."),
+            ["propose_report"] = new { type = "family", from = "2029-12-30", to = "2030-01-01" },
             ["propose_plan_change"] = PlanInput("update", item["id"]!.GetValue<string>(), new { strength = "100 mg" }),
             ["propose_schedule_change"] = ScheduleInput("assign", memberId: team.CaregiverId.ToString(), day: 3),
         };

@@ -11,6 +11,7 @@ using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
@@ -40,6 +41,7 @@ builder.Services.AddSingleton<IPushSender, FakePushSender>();
 builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
 builder.Services.AddSingleton<ITranscriber, FakeTranscriber>();
 builder.Services.AddSingleton<DeliveryBell>();
+builder.Services.AddSingleton<ReportLimiter>();
 builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();
@@ -78,5 +80,6 @@ api.MapDevices();
 api.MapEmergencies();
 api.MapAssistant();
 api.MapMemory();
+api.MapReports();
 
 app.Run();

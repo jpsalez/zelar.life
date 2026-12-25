@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224162542_PendingActions";
+    public override string LastMigrationId => "20261225032943_ReportTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1434,6 +1434,131 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("RecordEdits");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Reports.Report", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AccountIds")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("AiDraft")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Blocks")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<bool>("ByResponsible")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("date");
+
+                b.Property<string>("Header")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<bool>("Incomplete")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("KnowledgeVersion")
+                    .HasColumnType("text");
+
+                b.Property<string>("Model")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Questions")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("ReviewedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Snapshot")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Sources")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateOnly>("To")
+                    .HasColumnType("date");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<bool>("WithoutAi")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("ExpiresAt");
+
+                b.HasIndex("PatientId", "CreatedAt")
+                    .IsDescending(false, true);
+
+                b.ToTable("Reports");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Reports.ReportLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("ReportId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedByUserId");
+
+                b.HasIndex("ReportId")
+                    .IsUnique()
+                    .HasFilter("\"RevokedAt\" IS NULL");
+
+                b.ToTable("ReportLinks");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Shifts.Shift", b =>
             {
                 b.Property<Guid>("Id")
@@ -2099,6 +2224,36 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Records.CareRecord", null)
                     .WithMany("Edits")
                     .HasForeignKey("RecordId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Reports.Report", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Reports.ReportLink", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Auth.User", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Zelar.Api.Modules.Reports.Report", null)
+                    .WithMany()
+                    .HasForeignKey("ReportId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

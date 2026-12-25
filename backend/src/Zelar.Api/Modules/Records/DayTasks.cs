@@ -22,10 +22,7 @@ public static class DayTasks
         RecordContext context, DateOnly date, string timeZone, DateTimeOffset now)
     {
         var active = records.Where(record => record.DeletedAt is null).ToArray();
-        // O registro principal vem primeiro; os duplicados, na ordem em que chegaram.
-        var doses = active
-            .Where(record => record.ScheduledDate == date && record.ScheduledTime is not null)
-            .OrderBy(record => record.IsDuplicate).ThenBy(record => record.ReceivedAt)
+        var doses = MainFirst(active.Where(record => record.ScheduledDate == date && record.ScheduledTime is not null))
             .ToLookup(record => (ItemId: record.PlanItemId!.Value, Time: record.ScheduledTime!.Value));
         var planned = items.SelectMany(item => Planned(item, date, timeZone)).ToList();
         var plannedDoses = planned.Select(slot => (slot.Item.Id, slot.Time!.Value)).ToHashSet();
@@ -58,9 +55,7 @@ public static class DayTasks
             var responses = dose
                 .Select(record => CareRecordResponse.From(record, context))
                 .ToArray();
-            var status = dose.Any(record => record.Status == RecordStatus.Done)
-                ? RecordStatus.Done
-                : dose.FirstOrDefault()?.Status;
+            var status = StatusOf(dose);
             return new(
                 CareRecordResponse.TaskIdOf(item.Id, date, time),
                 medication is null ? TaskKind.Routine
@@ -76,6 +71,17 @@ public static class DayTasks
                 responses.FirstOrDefault(), [.. responses.Skip(1)], null);
         }
     }
+
+    /// <summary>O registro principal vem primeiro; os duplicados, na ordem em que chegaram.</summary>
+    public static IEnumerable<CareRecord> MainFirst(IEnumerable<CareRecord> records) =>
+        records.OrderBy(record => record.IsDuplicate).ThenBy(record => record.ReceivedAt);
+
+    /// <summary>A situação de uma dose pelos registros dela, o principal primeiro; nula sem nenhum.</summary>
+    public static RecordStatus? StatusOf(IReadOnlyCollection<CareRecord> dose) => Deciding(dose)?.Status;
+
+    /// <summary>O registro que dá a situação: um feito, se houver, senão o principal.</summary>
+    public static CareRecord? Deciding(IReadOnlyCollection<CareRecord> dose) =>
+        dose.FirstOrDefault(record => record.Status == RecordStatus.Done) ?? dose.FirstOrDefault();
 
     /// <summary>As doses previstas num intervalo, inclusive nas pontas, em ordem.</summary>
     public static IEnumerable<PlannedDose> Doses(

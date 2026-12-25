@@ -50,7 +50,7 @@ public sealed partial class PatientTests
             [
                 "accounts", "assistantActions", "audit", "careSignals", "consents", "conversation", "emergencies", "exportedAt", "handoffs",
                 "invitations", "members", "memory", "notices", "photos", "plan", "planChangesSeen", "profile",
-                "proposals", "questions", "records",
+                "proposals", "questions", "records", "reports",
                 "shiftRequests",
                 "shifts", "shiftSeries",
             ],

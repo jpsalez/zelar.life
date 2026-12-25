@@ -9,6 +9,7 @@ using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
@@ -147,7 +148,7 @@ public record ProfileChanges
 public record ProfileResponse(
     string FullName, string Nickname, DateOnly BirthDate, AddressData Address, HealthPlanData? HealthPlan,
     string[] Conditions, string[] Allergies, string Mobility, string Personality, CoverageData[] Coverage,
-    RoutineData Routine, uint Version)
+    RoutineData Routine, string TimeZone, uint Version)
 {
     public static ProfileResponse From(Patient patient, IEnumerable<CoverageWindow> coverage, string meals) => new(
         patient.FullName, patient.Nickname, patient.BirthDate,
@@ -157,16 +158,16 @@ public record ProfileResponse(
         [.. coverage.Select(window => new CoverageData(
             window.Days, TimeText.Format(window.From), TimeText.Format(window.To)))],
         new(TimeText.Format(patient.WakeUp), meals, TimeText.Format(patient.Bedtime)),
-        patient.Version);
+        patient.TimeZone, patient.Version);
 }
 
 public record PatientListItem(
     Guid Id, string Name, DateOnly BirthDate, Role[] Roles, bool HasAllergy, bool AssistantOff, bool ConsentRevoked,
-    DateTimeOffset? DeleteAt)
+    DateTimeOffset? DeleteAt, string TimeZone)
 {
     public static PatientListItem From(Patient patient, Membership membership, Consent? consent) => new(
         patient.Id, patient.Nickname, patient.BirthDate, membership.Roles, patient.Allergies.Length > 0,
-        consent is not { AiProcessing: true }, consent is null, patient.DeleteAt);
+        consent is not { AiProcessing: true }, consent is null, patient.DeleteAt, patient.TimeZone);
 }
 
 public record ConsentResponse(
@@ -196,7 +197,7 @@ public record PatientExport(
     ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
     CareSignal[] CareSignals, ExportedInboxItem[] Notices, ExportedEmergency[] Emergencies,
     Message[] Conversation, ExportedProposal[] Proposals, string Memory, AccountResponse[] Accounts,
-    AgentActionResponse[] AssistantActions,
+    ExportedReport[] Reports, AgentActionResponse[] AssistantActions,
     AuditItem[] Audit);
 
 public record ExportedConsent(

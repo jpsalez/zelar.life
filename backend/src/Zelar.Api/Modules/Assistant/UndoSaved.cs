@@ -117,7 +117,7 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
         switch (tool)
         {
             case UpdateAccountTool.ToolName:
-                AccountRules.Revert(account, now);
+                await AccountRules.RevertAsync(database, account, now, cancellationToken);
                 return "update";
             case DeleteAccountTool.ToolName:
                 await AccountRules.RestoreAsync(database, account, now, cancellationToken);

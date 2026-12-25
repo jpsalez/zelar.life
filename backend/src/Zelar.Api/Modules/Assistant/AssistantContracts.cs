@@ -94,6 +94,10 @@ public record ReplyBody
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Tool { get; init; }
 
+    /// <summary>O relatório que a confirmação gerou, para a tela abrir.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ReportId { get; init; }
+
     public string ToJson() => JsonSerializer.Serialize(this, ApiJson.Options);
 
     public static ReplyBody Parse(string json) => JsonSerializer.Deserialize<ReplyBody>(json, ApiJson.Options)!;

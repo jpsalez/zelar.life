@@ -47,7 +47,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 
 ### 3.2 Pacientes, ficha e consentimento (1.2)
 
-`PatientListItem` = `{id, name, birthDate, roles, hasAllergy, assistantOff, consentRevoked, deleteAt?}`. `Profile` = os campos de `PatientProfile` do front mais `version`, com `coverage` em janelas `{days, from, to}[]` (lista vazia = o dia todo). É o único caminho de escrita da cobertura.
+`PatientListItem` = `{id, name, birthDate, roles, hasAllergy, assistantOff, consentRevoked, deleteAt?, timeZone}`. `Profile` = os campos de `PatientProfile` do front mais `timeZone` (IANA) e `version`, com `coverage` em janelas `{days, from, to}[]` (lista vazia = o dia todo). É o único caminho de escrita da cobertura.
 
 | Método e rota | Permissão | Corpo | Resposta | Erros |
 |---|---|---|---|---|

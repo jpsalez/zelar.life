@@ -30,12 +30,12 @@ public class UpdateAccountTool(ZelarDbContext database, AgentWrites writes) : IA
                     database, call.UserId, call.PatientId, call.Id("accountId"), "correction_window_closed",
                     writing.Now, token);
                 var current = AccountRules.TextOf(account);
-                AccountRules.Update(
-                    account,
+                await AccountRules.UpdateAsync(
+                    database, account,
                     new(call.Optional("what") ?? current.What,
                         call.Moment("occurredAt", writing.Patient.TimeZone) ?? current.OccurredAt,
                         call.Optional("involved") ?? current.Involved),
-                    writing.Now);
+                    writing.Now, token);
                 return new("update", nameof(Account), account.Id);
             },
             cancellationToken);

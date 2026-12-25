@@ -40,7 +40,7 @@ public class ProposalAnswers(ZelarDbContext database, IEnumerable<IAssistantTool
         var applied = await ApplyAsync(pending, card, context, cancellationToken);
         database.Remove(pending);
         var resolved = card.Kind == ReplyKind.Rewrite ? Sent : Confirmed;
-        reply.Reply = (card with { Resolved = resolved }).ToJson();
+        reply.Reply = (card with { Resolved = resolved, ReportId = applied.ReportId }).ToJson();
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Message.Of(reply) with { InvitationCode = applied.InvitationCode };

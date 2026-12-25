@@ -14,7 +14,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 | Entidade | Campos | Índices e restrições |
 |---|---|---|
-| `Report` | `Id`, `PatientId`, `Type` doctor\|family\|care\|incidents, `From`, `To` (datas locais), `CreatedByUserId`, `CreatedAt`, `Blocks` jsonb (fatos, gráficos, listas, frases), `AiDraft` jsonb? (texto do agente, intocado), `Questions` jsonb, `AccountIds` jsonb, `Snapshot` jsonb? (congelado na revisão), `WithoutAi`, `Incomplete`, `KnowledgeVersion`?, `Model`?, `ReviewedByUserId`?, `ReviewedAt`?, `ExpiresAt` (`CreatedAt` + 12 meses) | índice (`PatientId`, `CreatedAt` desc); índice `ExpiresAt`; `xmin` como versão |
+| `Report` | `Id`, `PatientId`, `Type` doctor\|family\|care\|incidents, `From`, `To` (datas locais), `CreatedByUserId`, `ByResponsible`, `CreatedAt`, `Header` jsonb, `Blocks` jsonb (fatos, gráficos, listas, citações, frases), `Sources` jsonb (descrição de cada registro citado, como era), `AiDraft` jsonb? (texto do agente, intocado), `Questions` jsonb, `AccountIds` jsonb, `Snapshot` jsonb? (congelado na revisão), `WithoutAi`, `Incomplete`, `KnowledgeVersion`?, `Model`?, `ReviewedByUserId`?, `ReviewedAt`?, `ExpiresAt` (`CreatedAt` + 12 meses) | índice (`PatientId`, `CreatedAt` desc); índice `ExpiresAt`; `xmin` como versão |
 | `ReportLink` | `Id`, `ReportId`, `CreatedByUserId`, `CreatedAt`, `ExpiresAt` (+7 dias), `RevokedAt`? | único parcial `ReportId` onde `RevokedAt` é nulo |
 
 O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL pode ser remontada para "Copiar link" e um vazamento do banco não a revela.
@@ -25,10 +25,10 @@ O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL 
 
 | Método e rota | Permissão | Corpo | Resposta | Erros (`code`) |
 |---|---|---|---|---|
-| POST `/patients/{patientId}/reports` | gerar | `{ type, from, to, withoutAi, allowIncomplete }` | 201 `Report` | `validation`, `forbidden`, `no_records`, `few_records`, `ai_unavailable` |
+| POST `/patients/{patientId}/reports` | gerar | `{ id?, type, from, to, withoutAi, allowIncomplete }` | 201 `Report` | `validation`, `forbidden`, `no_records`, `few_records`, `ai_unavailable`, `id_in_use` |
 | GET `/patients/{patientId}/reports` | gerar | | resumo: id, tipo, período, quem, quando | `forbidden` |
 | GET `/reports/{id}` | gerar (dono ou responsável) | | `Report` | `not_found` |
-| GET `/reports/{id}/sources?ids=` | idem | | `SourceRecord[]` (só ids citados) | `not_found` |
+| POST `/reports/{id}/sources` | idem | `{ ids }` (até 10 000) | `SourceRecord[]` (só ids citados) | `not_found`, `validation` |
 | GET `/reports/{id}/selectable-accounts` | idem, tipo família | | relatos visíveis do período, com texto, autor, data | `validation` |
 | PUT `/reports/{id}/sentences/{sentenceId}` | idem | `{ text?, removed?, version }` | `Report` | `conflict`, `validation` |
 | PUT `/reports/{id}/questions` | idem, tipo médico | `{ questions[], version }` | `Report` | `conflict` |
@@ -66,7 +66,7 @@ O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL 
 |---|---|---|
 | `doctor` | Medicação; Sinais vitais; Sintomas; Perguntas para o médico | por remédio: previstas, feitas, parciais, não feitas, não observadas, sem registro; usos de "se necessário"; mudanças no período; por sinal: n, mínimo, máximo, média, fora da faixa; gráfico com faixa |
 | `family` | Humor; Comportamento; Rotina; Ocorrências; Assuntos delicados | contagem de humor por dia; refeições por aceitação; líquidos; sono (média de horas e despertares); banhos; exercícios; ocorrências por gravidade |
-| `care` | Turnos; Tarefas; Passagens | turnos realizados e horas; horários sem ninguém (regra 19 de `04-turnos.md`); tarefas por estado com motivos; passagens (quem pode ver) |
+| `care` | Turnos; Tarefas; Passagens | turnos realizados e horas; horários sem ninguém (cobertura menos o trabalhado); tarefas por estado com motivos; passagens (quem pode ver) |
 | `incidents` | Quedas; Emergências; Outros episódios (pela `category` da ocorrência) | lista por data: quando, o quê, gravidade, o que foi feito, quem registrou; emergências com desfecho |
 
 14. Percentual de adesão = feitas ÷ previstas; parciais, não observadas e sem registro aparecem à parte (ver dúvida 3).
@@ -109,7 +109,7 @@ O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL 
 |---|---|
 | `generateReport(patientId, type, from, to)` | POST `.../reports`; ganha `{ withoutAi, allowIncomplete }` |
 | `listReports(patientId)` | GET `.../reports` |
-| `getReport(id)` / `getSources(id, ids)` | GET `/reports/{id}` / `.../sources` |
+| `getReport(id)` / `getSources(id, ids)` | GET `/reports/{id}` / POST `.../sources` |
 | `editSentence` / `setSentenceRemoved` | PUT `.../sentences/{sentenceId}`; ganham `version` |
 | `setQuestions` / `setNotes` | PUT `.../questions` / `.../accounts` |
 | (lista da folha "Escolher") | GET `.../selectable-accounts` (`listReportNotes`, nova) |
@@ -150,3 +150,27 @@ Testes: `C9_2_Sem_revisao_nao_baixa`, mudança desmarca revisão, `C9_2_Link_7_d
 10. O rodapé da spec atribui a conferência a uma pessoa; nos relatórios sem IA, **recomendo** "Conferido por [nome] em [data]. Fontes: registros do Zelar."
 11. `generateReport` é síncrono na spec. **Recomendo** manter (tempo limite de 90 s; Cancelar aborta o pedido); se a medição passar disso, virar trabalho em segundo plano.
 12. O relatório de um familiar, com relatos dele, é visto pelo responsável: está coerente com 9.3a. O inverso (familiar citado) não vê: confirmar.
+
+## 8. 6.1, como ficou
+
+- **Construído:** `Report` e `ReportLink` (a tabela do link já existe, sem rota), POST, GET da lista e de um, `sources`, `selectable-accounts`, PUT `questions` e `accounts`, `propose_report`, exportação e exclusão. Ficam para a 6.2 a edição e a remoção de frase (`sentences`); para a 6.3, `review`, PDF, link, `/r/{token}`, cancelamento de link e expurgo (`ExpiresAt` já é gravado, mas nada o lê).
+- **Sem IA por enquanto:** todo relatório sai com `withoutAi: true`. Pedir com IA (`withoutAi: false`) havendo consentimento responde 503 `ai_unavailable` e não grava; sem consentimento (ou revogado), gera só com os dados.
+- **Imutável:** cabeçalho, blocos e fontes são guardados na geração. `POST .../sources` devolve dessas cópias, e só o que o relatório cita. Os ids vão no corpo porque um fato pode citar milhares (um remédio de meia em meia hora, por 90 dias, são 4320 doses); o teto é 10 000 por pedido. A exceção à imutabilidade são os relatos (abaixo).
+- **Recusas:** `no_records` quando nenhum registro (ou turno, passagem, emergência) do tipo entra; `few_records` quando há menos de 3 dias com qualquer registro no período. Períodos de 1 a 90 dias, as duas pontas contando.
+- **Limite:** 20 gerações por pessoa a cada 10 minutos pelo POST (429 `rate_limited`). A confirmação do assistente não passa por ele (já exige um toque por relatório).
+- **Acesso:** `ByResponsible` separa o que a pessoa gerou como responsável; quem deixa de ser responsável não alcança esses.
+- **Adesão:** dose prevista pela versão do plano de cada dia; sem registro só conta depois de vencido o prazo. "Se necessário" fica fora do denominador e aparece como "usos". O zero de uma situação cita o plano.
+- **Turnos:** só os iniciados e encerrados, pelo dia em que começaram (`C5_4`). "Sem ninguém" é a cobertura menos o tempo trabalhado (turnos não cancelados já iniciados; o aberto vale até agora), da criação do paciente até agora. A regra 19 de `04-turnos.md`, que conta o turno marcado, continua valendo para a escala por vir.
+- **Relatos:** o relatório de um familiar só leva relatos dele, mesmo editado pelo responsável. PUT `questions` (até 20, de 300 caracteres) exige consentimento, por gravar texto de saúde novo.
+- **Propor:** `propose_report` gera só com os dados e sem `allowIncomplete`. A resposta do `/confirm` leva `reportId`.
+- **Uma vez por tarefa:** o que mais de uma pessoa registrou da mesma tarefa conta uma vez, pelo registro que decide a situação dela no dia. Sinais vitais são exceção: são duas medidas.
+- **Reenvio:** com `id` do aparelho, repetir o pedido devolve o relatório já gerado.
+- **Relato apagado ou corrigido:** sai dos relatórios ainda não conferidos (citação, fonte e `noteIds`); o corrigido pode ser marcado de novo, com o texto novo. Desfazer o apagamento não remarca. **Para a 6.3 e o advogado:** o conferido fica congelado, então relato apagado depois da conferência continua no PDF.
+- **Adesão arredondada:** 100% só com todas feitas e 0% só com nenhuma.
+
+### Anotado para depois
+
+- A cobertura necessária não tem histórico: um período passado cuja cobertura mudou usa a atual.
+- O que uma pessoa excluída da plataforma contou segue no relatório já gerado até ele expirar.
+- Familiar que também era cuidador e perde esse papel continua vendo as passagens nos relatórios "do cuidado" que já gerou.
+- "Caminhada" não conta como exercício; turno ainda aberto não entra nos turnos realizados.

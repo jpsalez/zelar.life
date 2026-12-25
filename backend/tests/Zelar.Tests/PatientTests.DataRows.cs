@@ -4,6 +4,7 @@ using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Tests;
@@ -25,6 +26,7 @@ public sealed partial class PatientTests
             database.Add(PendingRequest(patientId, patient.CreatedByUserId));
             database.Add(DailySeries(patientId, patient.CreatedByUserId));
             AddAssistantWrites(database, patientId, patient.CreatedByUserId);
+            AddReportRows(database, patientId, patient.CreatedByUserId);
             await database.SaveChangesAsync(Cancellation);
         });
     }
@@ -63,6 +65,34 @@ public sealed partial class PatientTests
             Tool = "propose_memory_change",
             Command = "{}",
             ExpiresAt = _clock.Now.AddDays(30),
+        });
+    }
+
+    private void AddReportRows(ZelarDbContext database, Guid patientId, Guid userId)
+    {
+        var report = new Report
+        {
+            PatientId = patientId,
+            Type = ReportType.Care,
+            From = new(2030, 1, 1),
+            To = new(2030, 1, 1),
+            CreatedByUserId = userId,
+            ByResponsible = true,
+            CreatedAt = _clock.Now,
+            ExpiresAt = _clock.Now.AddMonths(12),
+            Header = new("Maria", 87, [], []),
+            Blocks = [],
+            Sources = [],
+            WithoutAi = true,
+            Incomplete = false,
+        };
+        database.Add(report);
+        database.Add(new ReportLink
+        {
+            ReportId = report.Id,
+            CreatedByUserId = userId,
+            CreatedAt = _clock.Now,
+            ExpiresAt = _clock.Now.AddDays(7),
         });
     }
 
@@ -132,6 +162,12 @@ public sealed partial class PatientTests
             await database.Accounts.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.AgentActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.PendingActions.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.Reports.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            // Sem PatientId: contam também os links órfãos.
+            await database.ReportLinks.CountAsync(
+                link => !database.Reports.Any(
+                    report => report.Id == link.ReportId && report.PatientId != patientId),
+                Cancellation),
         ]);
         return counts;
     }
