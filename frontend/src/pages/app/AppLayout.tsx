@@ -17,7 +17,6 @@ import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
 import { setTimeZone, toISODate } from '../../utils/date.ts'
 import AccountMenu from './AccountMenu.tsx'
 import styles from './AppLayout.module.css'
-import EndShiftConfirm from './EndShiftConfirm.tsx'
 import EmergencyBanner from './emergency/EmergencyBanner.tsx'
 import EmergencyButton from './emergency/EmergencyButton.tsx'
 import EmergencyConfirm from './emergency/EmergencyConfirm.tsx'
@@ -26,11 +25,13 @@ import { useEmergency } from './emergency/useEmergency.ts'
 import Hotbar from './Hotbar.tsx'
 import NoPatient from './NoPatient.tsx'
 import PatientSwitcher from './PatientSwitcher.tsx'
-import { NAV_BY_ROLE } from './navigation.ts'
+import { NAV_BY_ROLE, SCREENS } from './navigation.ts'
+import ReadHandoffBanner from './ReadHandoffBanner.tsx'
 import ShiftControl from './ShiftControl.tsx'
 import SideNav from './SideNav.tsx'
 import type { AppContext, NewPatientContext } from './useAppContext.ts'
 import { useMenuDrag } from './useMenuDrag.ts'
+import { usePendingCount } from './usePendingCount.ts'
 import { useShifts } from './useShifts.ts'
 import { useTodayTasks } from './useTodayTasks.ts'
 
@@ -73,15 +74,17 @@ function AppShell() {
     startShift,
     startShiftFor,
     startError,
-    confirmingEnd,
-    requestEndShift,
-    cancelEndShift,
-    endShift,
-    ending,
-    endError,
     refreshShift,
-  } = useShifts(patientId)
+  } = useShifts(patientId, openHandoff)
   const emergency = useEmergency(patientId)
+
+  // Onde o turno começa e termina.
+  function openHandoff(id: string) {
+    document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
+    setMenuOpen(false)
+    setPatientId(id)
+    navigate('/passagem-de-turno')
+  }
 
   function closeMenu() {
     setMenuOpen(false)
@@ -89,6 +92,10 @@ function AppShell() {
   }
 
   const signedIn = user !== null
+  const { pendingCount, refreshPendingCount } = usePendingCount(
+    signedIn,
+    location.pathname,
+  )
   useEffect(() => {
     if (signedIn) void loadPatients()
   }, [signedIn])
@@ -143,7 +150,15 @@ function AppShell() {
 
   const shiftElsewhere =
     patients.find(({ id }) => id === elsewherePatientId)?.name ?? null
-  const shiftPatient = patients.find(({ id }) => id === activeShift?.patientId)
+  // A passagem não é do familiar que não está cuidando.
+  const screens = NAV_BY_ROLE[patient.role].filter(
+    (screen) =>
+      screen !== SCREENS.handoff || patient.role !== 'family' || shift !== null,
+  )
+
+  function requestEndShift() {
+    if (activeShift) openHandoff(activeShift.patientId)
+  }
 
   const context: AppContext = {
     user,
@@ -159,7 +174,11 @@ function AppShell() {
     startShiftFor,
     requestEndShift,
     refreshShift,
-    refreshSummary,
+    refreshSummary: () => {
+      refreshSummary()
+      refreshPendingCount()
+    },
+    pendingCount,
     callEmergency: emergency.open,
     checkEmergency: emergency.refresh,
   }
@@ -167,7 +186,8 @@ function AppShell() {
   return (
     <div className={styles.app} {...drag.handlers}>
       <SideNav
-        screens={NAV_BY_ROLE[patient.role]}
+        screens={screens}
+        pendingCount={pendingCount}
         open={menuOpen}
         bodyRef={drag.body}
         onNavigate={closeMenu}
@@ -216,6 +236,8 @@ function AppShell() {
             />
           </header>
 
+          {shift && <ReadHandoffBanner patientId={patient.id} />}
+
           <main className={styles.main}>
             <InlineNotice message={startError} />
             <Outlet key={patient.id} context={context} />
@@ -233,6 +255,7 @@ function AppShell() {
 
       <Hotbar
         menuOpen={menuOpen}
+        pendingCount={pendingCount}
         menuButton={menuButton}
         onToggleMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
         onNavigate={() => setMenuOpen(false)}
@@ -242,15 +265,6 @@ function AppShell() {
         }}
       />
 
-      <EndShiftConfirm
-        open={confirmingEnd}
-        patientName={shiftPatient?.name ?? ''}
-        startedAt={activeShift?.startedAt ?? ''}
-        pending={ending}
-        error={endError}
-        onConfirm={endShift}
-        onCancel={cancelEndShift}
-      />
       <EmergencyConfirm
         open={emergency.confirming}
         pending={emergency.trigger.pending}

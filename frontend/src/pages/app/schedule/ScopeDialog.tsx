@@ -3,8 +3,16 @@ import Sheet from '../../../components/Sheet.tsx'
 import { periodLabel } from './dates.ts'
 import styles from './ScopeDialog.module.css'
 
+export type ScopeAction = 'edit' | 'cancel' | 'decline'
+
+const WORDS: Record<ScopeAction, { verb: string; title: string }> = {
+  edit: { verb: 'Mudar', title: 'Mudar turno' },
+  cancel: { verb: 'Cancelar', title: 'Cancelar turno' },
+  decline: { verb: 'Recusar', title: 'Avisar que não pode?' },
+}
+
 type ScopeDialogProps = {
-  action: 'edit' | 'cancel'
+  action: ScopeAction
   shift: Shift | null
   open: boolean
   onChoose: (scope: Scope) => void
@@ -20,16 +28,18 @@ export default function ScopeDialog({
   onChoose,
   onClose,
 }: ScopeDialogProps) {
-  const verb = action === 'edit' ? 'Mudar' : 'Cancelar'
+  const { verb, title } = WORDS[action]
+  const single = action === 'decline' ? 'Não posso' : `${verb} turno`
 
   return (
-    <Sheet open={open} size="dialog" title={`${verb} turno`} onClose={onClose}>
+    <Sheet open={open} size="dialog" title={title} onClose={onClose}>
       {shift && (
         <div className={styles.body}>
           <p className={styles.text}>
             {shift.seriesId
               ? `Este turno se repete (${shift.caregiver.name}, ${periodLabel(shift)}). ${verb} só este ou também os próximos?`
               : `${verb} o turno de ${shift.caregiver.name}, ${periodLabel(shift)}?`}
+            {action === 'decline' && ' O horário fica sem ninguém.'}
           </p>
           <div className={styles.actions}>
             {shift.seriesId ? (
@@ -63,7 +73,7 @@ export default function ScopeDialog({
                   className="button"
                   onClick={() => onChoose('this')}
                 >
-                  {verb} turno
+                  {single}
                 </button>
               </>
             )}

@@ -9,6 +9,9 @@ type ShiftDetailProps = {
   // Só o responsável, e só em turno que ainda não terminou.
   onEdit?: () => void
   onCancel?: () => void
+  // Só quem foi escalado.
+  onConfirm?: () => void
+  onDecline?: () => void
 }
 
 // O miolo do cartão do turno (o título é o nome de quem cuida).
@@ -16,6 +19,8 @@ export default function ShiftDetail({
   shift,
   onEdit,
   onCancel,
+  onConfirm,
+  onDecline,
 }: ShiftDetailProps) {
   const StatusIcon = STATUS_ICONS[shift.status]
 
@@ -28,6 +33,16 @@ export default function ShiftDetail({
       </p>
       {shift.repeat.kind !== 'none' && (
         <p className={styles.subtitle}>Repete: {repeatLabel(shift.repeat)}</p>
+      )}
+      {onConfirm && (
+        <button type="button" className="button" onClick={onConfirm}>
+          Confirmar
+        </button>
+      )}
+      {onDecline && (
+        <button type="button" className={styles.link} onClick={onDecline}>
+          Não posso
+        </button>
       )}
       {onEdit && (
         <ul className={styles.actions}>

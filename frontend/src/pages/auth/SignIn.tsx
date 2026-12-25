@@ -6,7 +6,7 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router'
-import { acceptInvite, signIn } from '../../api/auth.ts'
+import { signIn } from '../../api/auth.ts'
 import { useHomePath } from '../../hooks/useHomePath.ts'
 import FormError from '../../components/FormError.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
@@ -19,13 +19,17 @@ export default function SignIn() {
   const home = useHomePath()
   const from: Location | undefined = useLocation().state?.from
   // Quem chegou por um link direto volta para ele.
-  const destination = from && from.pathname !== '/' ? from : home
   const [searchParams] = useSearchParams()
   const inviteCode = searchParams.get('convite')
+  // Quem veio de um convite volta a ele, para aceitar ou recusar.
+  const destination = inviteCode
+    ? `/convite/${inviteCode}`
+    : from && from.pathname !== '/'
+      ? from
+      : home
 
   const { handleSubmit, error, pending } = useFormSubmit(async (form) => {
     await signIn(String(form.get('email')), String(form.get('password')))
-    if (inviteCode) await acceptInvite(inviteCode)
     navigate(destination, { replace: true })
   })
 

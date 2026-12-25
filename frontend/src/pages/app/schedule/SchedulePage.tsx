@@ -3,6 +3,8 @@ import {
   cancelShift,
   cancelShiftRequest,
   type Caregiver,
+  confirmShift,
+  declineShift,
   type Gap,
   type Scope,
   type Shift,
@@ -34,11 +36,12 @@ import {
   valuesFromShift,
 } from './formValues.ts'
 import GapsPanel from './GapsPanel.tsx'
+import PendingAnswers from './PendingAnswers.tsx'
 import ScheduleBody from './ScheduleBody.tsx'
 import ScheduleCard from './ScheduleCard.tsx'
 import ScheduleHeader from './ScheduleHeader.tsx'
 import styles from './SchedulePage.module.css'
-import ScopeDialog from './ScopeDialog.tsx'
+import ScopeDialog, { type ScopeAction } from './ScopeDialog.tsx'
 import ShiftCardContent from './ShiftCardContent.tsx'
 import ShiftForm from './ShiftForm.tsx'
 import { useCaregivers } from './useCaregivers.ts'
@@ -61,11 +64,11 @@ type Panel = { anchor: HTMLElement | null } & (
       scope?: Scope
       notice?: string // o turno mudou enquanto se editava
     }
-  | { kind: 'scope'; action: 'edit' | 'cancel'; shift: Shift }
+  | { kind: 'scope'; action: ScopeAction; shift: Shift }
 )
 
 export default function SchedulePage() {
-  const { patient, today } = useAppContext()
+  const { patient, today, user, refreshSummary } = useAppContext()
   const isDesktop = useIsDesktop()
   const [view, setView] = useState<View>('week')
   const [date, setDate] = useState(today)
@@ -92,6 +95,7 @@ export default function SchedulePage() {
     } finally {
       // Também na recusa: a escala mostra como ficou.
       await reload()
+      refreshSummary()
     }
   })
 
@@ -176,7 +180,12 @@ export default function SchedulePage() {
     )
   }
 
-  function askScope(action: 'edit' | 'cancel', shift: Shift) {
+  function confirm(shift: Shift) {
+    setPanel(null)
+    mutation.run(() => confirmShift(patient.id, shift.id))
+  }
+
+  function askScope(action: ScopeAction, shift: Shift) {
     if (action === 'edit' && !shift.seriesId) return edit(shift)
     setPanel({ kind: 'scope', action, shift, anchor })
   }
@@ -186,7 +195,8 @@ export default function SchedulePage() {
     const { action, shift } = panel
     if (action === 'edit') return edit(shift, scope)
     setPanel(null)
-    mutation.run(() => cancelShift(patient.id, shift.id, scope))
+    const change = action === 'cancel' ? cancelShift : declineShift
+    mutation.run(() => change(patient.id, shift.id, scope))
   }
 
   async function submit(input: ShiftInput) {
@@ -225,6 +235,13 @@ export default function SchedulePage() {
     ['scheduled', 'awaiting_confirmation', 'not_started'].includes(
       card.shift.status,
     )
+  // Quem foi escalado responde pelo próprio turno enquanto ele não começa.
+  const ownShift =
+    card?.kind === 'shift' &&
+    card.shift.caregiver.id === user.id &&
+    ['scheduled', 'awaiting_confirmation', 'not_started'].includes(
+      card.shift.status,
+    )
   const coverGap = canEdit || canVolunteer ? openGap : undefined
 
   return (
@@ -239,6 +256,7 @@ export default function SchedulePage() {
           onAdd={canEdit ? createShift : undefined}
         />
         <FormError message={mutation.error} />
+        <PendingAnswers schedule={schedule} onChanged={reload} />
         <div className={styles.body}>
           <ScheduleBody
             schedule={schedule}
@@ -295,6 +313,14 @@ export default function SchedulePage() {
             onEdit={canChange ? (shift) => askScope('edit', shift) : undefined}
             onCancel={
               canChange ? (shift) => askScope('cancel', shift) : undefined
+            }
+            onConfirm={
+              ownShift && card.shift.status === 'awaiting_confirmation'
+                ? confirm
+                : undefined
+            }
+            onDecline={
+              ownShift ? (shift) => askScope('decline', shift) : undefined
             }
           />
         )}

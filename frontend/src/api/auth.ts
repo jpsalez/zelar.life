@@ -59,6 +59,12 @@ export async function acceptInvite(code: string) {
   await loadPatients()
 }
 
+export const declineInvite = (code: string, note?: string) =>
+  api(`/invitations/${encodeURIComponent(code)}/decline`, {
+    method: 'POST',
+    body: { note },
+  })
+
 export async function requestPasswordReset(email: string) {
   await post('/auth/password-reset', { email })
 }

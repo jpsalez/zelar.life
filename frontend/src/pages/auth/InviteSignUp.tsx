@@ -1,15 +1,28 @@
 import { MailX } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router'
-import { getInvite, type Invite } from '../../api/auth.ts'
+import {
+  getCurrentUser,
+  getInvite,
+  type Invite,
+  subscribeSession,
+} from '../../api/auth.ts'
 import { ROLE_LABELS } from '../../api/care.ts'
 import { errorMessage } from '../../api/http.ts'
 import StatusMessage from '../../components/StatusMessage.tsx'
+import InviteAnswer from './InviteAnswer.tsx'
 import SignUpForm from './SignUpForm.tsx'
 import styles from './auth.module.css'
 
+const CLOSED_TITLES: Record<Exclude<Invite['status'], 'pending'>, string> = {
+  used: 'Este convite já foi usado',
+  expired: 'Este convite venceu',
+  canceled: 'Este convite foi cancelado',
+}
+
 export default function InviteSignUp() {
   const { code = '' } = useParams()
+  const user = useSyncExternalStore(subscribeSession, getCurrentUser)
   // undefined enquanto carrega; null quando o convite não existe.
   const [invite, setInvite] = useState<Invite | null>()
 
@@ -40,18 +53,20 @@ export default function InviteSignUp() {
   if (invite?.status !== 'pending') {
     const askFor = invite
       ? `Peça um novo para ${invite.invitedBy}.`
-      : 'Peça um novo à família.'
+      : 'Confira o link ou peça um novo à família.'
     return (
       <>
         <span className={styles.statusIcon}>
           <MailX aria-hidden size={28} />
         </span>
         <div className={styles.heading}>
-          <h1>Este convite não vale mais</h1>
+          <h1>
+            {invite ? CLOSED_TITLES[invite.status] : 'Convite não encontrado'}
+          </h1>
           <p className={styles.muted}>{askFor}</p>
         </div>
-        <Link to="/entrar" className="button">
-          Entrar
+        <Link to={user ? '/' : '/entrar'} className="button">
+          {user ? 'Abrir o app' : 'Entrar'}
         </Link>
       </>
     )
@@ -73,15 +88,23 @@ export default function InviteSignUp() {
       </div>
       <div className={styles.heading}>
         <h1>Cuide de {invite.patientName} com a família</h1>
-        <p className={styles.muted}>Crie sua conta para aceitar o convite.</p>
+        {!user && (
+          <p className={styles.muted}>Crie sua conta para aceitar o convite.</p>
+        )}
       </div>
-      <SignUpForm inviteCode={code} />
-      <p className={styles.footer}>
-        Já tem conta?{' '}
-        <Link to={`/entrar?convite=${code}`} className="link">
-          Entrar e aceitar
-        </Link>
-      </p>
+      {user ? (
+        <InviteAnswer code={code} invite={invite} user={user} />
+      ) : (
+        <>
+          <SignUpForm inviteCode={code} />
+          <p className={styles.footer}>
+            Já tem conta?{' '}
+            <Link to={`/entrar?convite=${code}`} className="link">
+              Entrar e responder
+            </Link>
+          </p>
+        </>
+      )}
     </>
   )
 }

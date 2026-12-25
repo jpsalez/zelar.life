@@ -28,11 +28,6 @@ export default function ChoosePatient() {
     navigate('/ficha')
   }
 
-  function attend(patient: Patient) {
-    startShiftFor(patient.id)
-    see(patient)
-  }
-
   return (
     <section className={styles.page} data-choose-patient>
       <h1>Escolher paciente</h1>
@@ -101,7 +96,7 @@ export default function ChoosePatient() {
                       <button
                         type="button"
                         className="button"
-                        onClick={() => attend(patient)}
+                        onClick={() => startShiftFor(patient.id)}
                       >
                         Vou cuidar agora
                       </button>

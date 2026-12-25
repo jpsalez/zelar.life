@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router'
 import AppLayout from './pages/app/AppLayout.tsx'
 import DayLayout from './pages/app/day/DayLayout.tsx'
+import HandoffPage from './pages/app/handoff/HandoffPage.tsx'
+import InboxPage from './pages/app/inbox/InboxPage.tsx'
 import Tasks from './pages/app/tasks/Tasks.tsx'
 import PlanPage from './pages/app/plan/PlanPage.tsx'
 import AssistantGate from './pages/app/AssistantGate.tsx'
@@ -32,6 +34,8 @@ export default function App() {
           <Route path="/plano" element={<PlanPage />} />
         </Route>
         <Route path="/escala" element={<SchedulePage />} />
+        <Route path="/caixa-de-entrada" element={<InboxPage />} />
+        <Route path="/passagem-de-turno" element={<HandoffPage />} />
         <Route path="/pacientes" element={<ChoosePatient />} />
         <Route path="/pacientes/novo" element={<NewPatient />} />
         <Route path="/ficha" element={<FilePage />} />

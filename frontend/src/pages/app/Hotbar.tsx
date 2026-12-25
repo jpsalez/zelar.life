@@ -8,6 +8,7 @@ import { HOTBAR_SCREENS, SCREENS } from './navigation.ts'
 
 type HotbarProps = {
   menuOpen: boolean
+  pendingCount: number // a Caixa de entrada fica no menu
   menuButton: Ref<HTMLButtonElement>
   onToggleMenu: () => void
   onNavigate: () => void
@@ -17,6 +18,7 @@ type HotbarProps = {
 // Celular e tablet: a barra fixa de baixo, com o menu no meio.
 export default function Hotbar({
   menuOpen,
+  pendingCount,
   menuButton,
   onToggleMenu,
   onNavigate,
@@ -38,13 +40,14 @@ export default function Hotbar({
         type="button"
         className={styles.menu}
         aria-expanded={menuOpen}
-        aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
+        aria-label={`${menuOpen ? 'Fechar menu' : 'Abrir menu'}${pendingCount ? `, ${pendingCount} para responder` : ''}`}
         data-active={inMenu || menuOpen}
         onClick={onToggleMenu}
       >
         <span>
           <Menu size={26} aria-hidden />
           <X size={26} aria-hidden />
+          {pendingCount > 0 && !menuOpen && <small>{pendingCount}</small>}
         </span>
         Menu
       </button>

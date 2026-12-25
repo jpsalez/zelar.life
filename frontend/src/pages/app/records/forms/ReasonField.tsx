@@ -8,21 +8,29 @@ import styles from './ReasonField.module.css'
 type ReasonFieldProps = {
   value: string
   onChange: Dispatch<SetStateAction<string>>
+  label?: string
+  placeholder?: string
+  maxLength?: number
 }
-
-const MAX_LENGTH = 500
 
 const clock = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
-// A caixa do motivo: escrita sempre disponível, com o botão de ditar.
-export default function ReasonField({ value, onChange }: ReasonFieldProps) {
+// Uma caixa de texto curta (o motivo, o recado): escrita sempre disponível, com
+// o botão de ditar.
+export default function ReasonField({
+  value,
+  onChange,
+  label = 'Motivo',
+  placeholder = 'Escreva o motivo',
+  maxLength = 500,
+}: ReasonFieldProps) {
   const { patient } = useAppContext()
   const { state, seconds, error, start, stop } = useDictation(
     patient.id,
     (text) =>
       onChange((current) =>
-        (current ? `${current} ${text}` : text).slice(0, MAX_LENGTH),
+        (current ? `${current} ${text}` : text).slice(0, maxLength),
       ),
   )
   const recording = state === 'recording'
@@ -32,10 +40,10 @@ export default function ReasonField({ value, onChange }: ReasonFieldProps) {
       <div className={styles.box}>
         <textarea
           className={styles.text}
-          aria-label="Motivo"
-          placeholder="Escreva o motivo"
+          aria-label={label}
+          placeholder={placeholder}
           rows={2}
-          maxLength={MAX_LENGTH}
+          maxLength={maxLength}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -1,0 +1,57 @@
+.page {
+  max-width: 44rem;
+}
+
+.title {
+  margin-top: var(--space-6);
+}
+
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.note {
+  padding: var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--rose);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+
+.change {
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+}
+
+.warning {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.unsent {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.unsent .note {
+  justify-self: stretch;
+}

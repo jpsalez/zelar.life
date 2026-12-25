@@ -277,3 +277,19 @@
 .back {
   margin-top: var(--space-4);
 }
+
+.memory {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.textArea {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--field-border);
+  border-radius: var(--radius-large);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}

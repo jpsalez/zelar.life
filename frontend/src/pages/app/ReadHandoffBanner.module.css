@@ -1,0 +1,8 @@
+.banner {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: center;
+  padding: var(--space-3) var(--space-4);
+  background: var(--rose);
+  font-weight: 600;
+}

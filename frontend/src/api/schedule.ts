@@ -32,6 +32,7 @@ export type Shift = {
   until: string | null // última data da série; null = nunca
   note?: string
   agreementOnFile: boolean // acordo escrito arquivado (12x36)
+  unscheduled: boolean // fora da escala: sem fim previsto
   version: number
 }
 
@@ -62,11 +63,14 @@ type Agenda = {
   open: (Gap & { patientId: string })[]
 }
 
-type ShiftRequest = Gap & {
+export type ShiftRequest = Gap & {
   id: string
   patientId: string
   from: Caregiver
 }
+
+export type ShiftWarning =
+  'short_rest' | 'rotation_without_agreement' | 'over_44h' | 'overlap'
 
 export type ActiveShift = { id: string; patientId: string; startedAt: string }
 
@@ -89,6 +93,7 @@ const requestAsShift = ({ id, from, start, end }: ShiftRequest): Shift => ({
   repeat: { kind: 'none' },
   until: null,
   agreementOnFile: false,
+  unscheduled: false,
   version: 0,
 })
 
@@ -116,12 +121,15 @@ async function getOwnSchedule(
   }
 }
 
+// Os que a pessoa fez e os que ela decide como responsável.
+export const getPendingRequests = () => api<ShiftRequest[]>('/me/requests')
+
 // Os pedidos que o cuidador fez aparecem no lugar do vago.
 async function withOwnRequests(
   patientId: string,
   { shifts, gaps }: Schedule,
 ): Promise<Schedule> {
-  const requests = await api<ShiftRequest[]>('/me/requests')
+  const requests = await getPendingRequests()
   const mine = requests.filter(
     (request) =>
       request.patientId === patientId &&
@@ -187,6 +195,27 @@ export const cancelShift = (patientId: string, shiftId: string, scope: Scope) =>
     method: 'DELETE',
   })
 
+// Os avisos de jornada que aprovar o pedido criaria.
+export const checkRequest = ({ patientId, from, start, end }: ShiftRequest) =>
+  api<ShiftWarning[]>(`${base(patientId)}/shifts/check`, {
+    method: 'POST',
+    body: { caregiverId: from.id, start, end, repeat: { kind: 'none' } },
+  })
+
+export const confirmShift = (patientId: string, shiftId: string) =>
+  api(`${base(patientId)}/shifts/${shiftId}/confirm`, { method: 'POST' })
+
+// "Não posso": o horário volta a ficar vago.
+export const declineShift = (
+  patientId: string,
+  shiftId: string,
+  scope: Scope,
+) =>
+  api(`${base(patientId)}/shifts/${shiftId}/decline?scope=${scope}`, {
+    method: 'POST',
+    body: {},
+  })
+
 type ShiftRequestStatus =
   'pending' | 'accepted' | 'declined' | 'canceled' | 'expired'
 
@@ -235,12 +264,3 @@ export async function startShift(patientId: string) {
   // Reenvio de um início cuja resposta se perdeu, de um turno já encerrado.
   return shift.endedAt ? send() : shift
 }
-
-export const endShift = (patientId: string, shiftId: string) =>
-  withIntent(`end:${shiftId}`, (id, at) =>
-    api(`${base(patientId)}/shifts/${shiftId}/end`, {
-      method: 'POST',
-      body: { endedAt: at, createdAt: at, handoff: { id } },
-      deviceTime: true,
-    }),
-  )

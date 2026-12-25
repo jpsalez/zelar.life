@@ -23,8 +23,8 @@ function wallClock(instant: Date, zone = timeZone) {
 }
 
 // O dia em que o instante cai.
-export function toISODate(instant: Date) {
-  const { year, month, day } = wallClock(instant)
+export function toISODate(instant: Date, zone?: string) {
+  const { year, month, day } = wallClock(instant, zone)
   return `${year}-${month}-${day}`
 }
 
@@ -105,14 +105,15 @@ export function effectiveFromISO(choice: EffectiveChoice) {
 export const formatInstant = (
   iso: string,
   options: Intl.DateTimeFormatOptions,
-) => new Date(iso).toLocaleDateString('pt-BR', { ...options, timeZone })
+  zone = timeZone,
+) => new Date(iso).toLocaleDateString('pt-BR', { ...options, timeZone: zone })
 
 // "hoje, 14:02" ou "18 de dezembro, 09:15"
-export function formatMoment(iso: string) {
+export function formatMoment(iso: string, zone?: string) {
   const moment = new Date(iso)
   const day =
-    toISODate(moment) === todayISO()
+    toISODate(moment, zone) === toISODate(new Date(), zone)
       ? 'hoje'
-      : formatInstant(iso, { day: 'numeric', month: 'long' })
-  return `${day}, ${formatClock(moment)}`
+      : formatInstant(iso, { day: 'numeric', month: 'long' }, zone)
+  return `${day}, ${formatClock(moment, zone)}`
 }

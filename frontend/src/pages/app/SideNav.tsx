@@ -7,6 +7,7 @@ import styles from './SideNav.module.css'
 
 type SideNavProps = {
   screens: Screen[]
+  pendingCount: number
   open: boolean
   bodyRef: Ref<HTMLDivElement> // o conteúdo que o arraste move
   onNavigate: () => void
@@ -20,6 +21,7 @@ const order = (position: number) => ({ '--order': position }) as CSSProperties
 // Celular e tablet: fica atrás da tela, que se desloca para mostrá-lo.
 export default function SideNav({
   screens,
+  pendingCount,
   open,
   bodyRef,
   onNavigate,
@@ -58,7 +60,11 @@ export default function SideNav({
                 style={order(Math.min(2 + drawer.indexOf(screen), 5))}
                 data-menu-motion={inHotbar ? undefined : true}
               >
-                <NavItem screen={screen} onClick={onNavigate} />
+                <NavItem
+                  screen={screen}
+                  badge={screen === SCREENS.inbox ? pendingCount : 0}
+                  onClick={onNavigate}
+                />
               </li>
             )
           })}

@@ -4,7 +4,7 @@ import type { Patient } from '../../api/care.ts'
 import type { Task } from '../../api/records.ts'
 
 export type Shift = { startedAt: string }
-export type ActiveShift = Shift & { patientId: string }
+export type ActiveShift = Shift & { id: string; patientId: string }
 
 export type AppContext = {
   user: User
@@ -18,9 +18,10 @@ export type AppContext = {
   shiftElsewhere: string | null // nome de quem tem o turno, se for outro
   startShiftFor: (patientId: string) => void
   startShift: () => void
-  requestEndShift: () => void // pede confirmação
+  requestEndShift: () => void // leva à passagem, onde se confirma
   refreshShift: () => void
   refreshSummary: () => void
+  pendingCount: number // avisos que precisam de você
   callEmergency: () => void
   checkEmergency: () => void // mostra a que o servidor disparou
 }

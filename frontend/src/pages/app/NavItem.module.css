@@ -23,6 +23,18 @@
   flex-shrink: 0;
 }
 
+.badge {
+  min-width: 1.5rem;
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  text-align: center;
+}
+
 /* Barra de baixo: ícone sobre o texto; a tela atual só ganha traço e texto mais fortes. */
 .hotbar {
   display: flex;
@@ -65,5 +77,11 @@
 
   .side .label {
     display: none;
+  }
+
+  .badge {
+    position: absolute;
+    top: 0;
+    right: 0;
   }
 }

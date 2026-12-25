@@ -12,6 +12,7 @@ import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ContactForm from './ContactForm.tsx'
 import EditForm from './EditForm.tsx'
+import MemorySection from './MemorySection.tsx'
 import PageHead from './PageHead.tsx'
 import { telHref } from './format.ts'
 import styles from './Patient.module.css'
@@ -170,6 +171,8 @@ export default function FilePage() {
           ['Precisa de companhia', describeCoverage(profile.coverage)],
         ])}
       </PlanSection>
+
+      <MemorySection />
 
       <PlanSection
         title="Contatos"

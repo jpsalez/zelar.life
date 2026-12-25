@@ -1,7 +1,9 @@
 import {
   CalendarDays,
+  ArrowRightLeft,
   CircleCheck,
   ClipboardList,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Repeat,
@@ -14,6 +16,12 @@ export type Screen = { to: string; label: string; icon: LucideIcon }
 
 export const SCREENS = {
   assistant: { to: '/', label: 'Assistente', icon: MessageCircle },
+  inbox: { to: '/caixa-de-entrada', label: 'Caixa de entrada', icon: Inbox },
+  handoff: {
+    to: '/passagem-de-turno',
+    label: 'Passagem de turno',
+    icon: ArrowRightLeft,
+  },
   tasks: { to: '/tarefas', label: 'Tarefas', icon: CircleCheck },
   schedule: { to: '/escala', label: 'Escala', icon: CalendarDays },
   plan: { to: '/plano', label: 'Plano de cuidados', icon: ClipboardList },
@@ -32,8 +40,10 @@ export const HOTBAR_SCREENS: Screen[] = [
 // Ordem do menu (seção 5 do planejamento).
 const FAMILY_NAV: Screen[] = [
   SCREENS.assistant,
+  SCREENS.inbox,
   SCREENS.schedule,
   SCREENS.tasks,
+  SCREENS.handoff,
   SCREENS.plan,
   SCREENS.file,
   SCREENS.care,
@@ -42,8 +52,10 @@ const FAMILY_NAV: Screen[] = [
 export const NAV_BY_ROLE: Record<Role, Screen[]> = {
   caregiver: [
     SCREENS.assistant,
+    SCREENS.inbox,
     SCREENS.tasks,
     SCREENS.schedule,
+    SCREENS.handoff,
     SCREENS.file,
     SCREENS.care,
     SCREENS.plan,

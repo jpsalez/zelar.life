@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   type ActiveShift as OngoingShift,
-  endShift,
   getActiveShift,
   startShift,
 } from '../../api/schedule.ts'
@@ -12,9 +11,11 @@ import { formatClock } from '../../utils/date.ts'
 
 // Um turno por vez, para qualquer papel (contrato, seção 5). `shift` é o turno
 // do paciente atual.
-export function useShifts(patientId: string) {
+export function useShifts(
+  patientId: string,
+  onStarted: (patientId: string) => void,
+) {
   const [current, setCurrent] = useState<OngoingShift | null>(null)
-  const [confirmingEnd, setConfirmingEnd] = useState(false)
 
   // Sem resposta, fica o que já se sabia.
   const refreshShift = useCallback(
@@ -28,29 +29,20 @@ export function useShifts(patientId: string) {
   const start = useAction(async (id: string) => {
     try {
       setCurrent(await startShift(id))
+      onStarted(id)
     } catch (error) {
       if (hasCode(error, 'shift_already_active')) refreshShift()
       throw error
     }
   })
 
-  const end = useAction(async () => {
-    if (!current) return
-    try {
-      await endShift(current.patientId, current.id)
-    } catch (error) {
-      // Já foi encerrado em outro lugar.
-      if (!hasCode(error, 'shift_not_active')) throw error
-    }
-    setCurrent(null)
-    setConfirmingEnd(false)
-  })
-
   function startShiftFor(id: string) {
-    if (!current) start.run(id) // nunca troca de turno sem aviso
+    if (current?.patientId === id) return onStarted(id)
+    start.run(id) // com turno em outro paciente, o servidor recusa e diz por quê
   }
 
   const activeShift = current && {
+    id: current.id,
     patientId: current.patientId,
     // O turno pode ser de outro paciente, em outro fuso.
     startedAt: formatClock(
@@ -68,15 +60,6 @@ export function useShifts(patientId: string) {
     startShift: () => startShiftFor(patientId),
     startShiftFor,
     startError: start.error,
-    confirmingEnd,
-    requestEndShift: () => setConfirmingEnd(true),
-    cancelEndShift: () => {
-      end.reset()
-      setConfirmingEnd(false)
-    },
-    endShift: end.run,
-    ending: end.pending,
-    endError: end.error,
     refreshShift,
   }
 }
