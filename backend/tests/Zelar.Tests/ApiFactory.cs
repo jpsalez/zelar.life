@@ -6,7 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit.Sdk;
 using Xunit.v3;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Hosting;
 using Zelar.Api.Jobs;
 using Zelar.Tests;
 
@@ -66,14 +68,19 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Também para os testes que sobem como Production.
         builder.UseSetting("Reports:LinkKey", "chave-dos-links-so-dos-testes-0123456789");
         builder.UseSetting("App:WebUrl", "http://localhost:5173");
+        // Todos os testes chegam do mesmo endereço.
+        builder.UseSetting("Auth:RequestsPerMinute", int.MaxValue.ToString());
         // Sem comandos do EF nem requisições no resultado dos testes.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         // Os testes rodam os trabalhos agendados à mão, com o relógio falso, sem rodada em paralelo.
-        // O envio de push também é chamado à mão.
+        // O envio de push e de e-mail também é chamado à mão. A conferência da configuração de produção sai
+        // porque o banco dos testes tem a senha de desenvolvimento.
         builder.ConfigureTestServices(services =>
         {
-            foreach (var job in services.Where(service => service.ImplementationType == typeof(ScheduledJobs)
-                || service.ImplementationType == typeof(DeliveryDispatcher)).ToList())
+            Type[] background =
+                [typeof(ScheduledJobs), typeof(DeliveryDispatcher), typeof(EmailDispatcher), typeof(ProductionSettingsCheck)];
+            foreach (var job in services.Where(
+                service => background.Contains(service.ImplementationType)).ToList())
             {
                 services.Remove(job);
             }

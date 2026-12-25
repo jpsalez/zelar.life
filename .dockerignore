@@ -1,0 +1,15 @@
+.git
+.claude
+docs
+prototipos
+deploy
+RETOMAR.md
+**/.env
+**/bin
+**/obj
+**/node_modules
+**/App_Data
+frontend/dist
+backend/tests
+backend/TestResults
+**/appsettings.Development.json

@@ -16,7 +16,10 @@ public static class PlanWriter
     private static readonly TimeSpan PastTolerance = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DeleteWindow = TimeSpan.FromHours(24);
 
-    /// <param name="id">O do aparelho; repetido por quem o criou, devolve o item que já existe.</param>
+    /// <param name="id">
+    /// O do aparelho; repetido por quem o criou, devolve o item que já existe. O excluído não vale: devolvê-lo
+    /// faria o formulário fechar como se tivesse criado.
+    /// </param>
     public static async Task<PlanItem> CreateAsync(
         ZelarDbContext database, Guid userId, Guid patientId, PlanItemKind kind, PlanData data,
         DateTimeOffset? requested, bool confirmAllergy, DateTimeOffset now, CancellationToken cancellationToken,
@@ -28,7 +31,8 @@ public static class PlanWriter
         if (await database.WasCreatedAsync(patientId, userId, nameof(PlanItem), id, cancellationToken))
         {
             return await database.PlanItems.Include(item => item.Versions).SingleOrDefaultAsync(
-                item => item.Id == id && item.PatientId == patientId && item.Kind == kind, cancellationToken)
+                item => item.Id == id && item.PatientId == patientId && item.Kind == kind && item.DeletedAt == null,
+                cancellationToken)
                 ?? throw ClientIds.InUse();
         }
 

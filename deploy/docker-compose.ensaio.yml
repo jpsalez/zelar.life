@@ -1,0 +1,7 @@
+# Ensaio numa máquina de desenvolvimento: portas altas, presas à própria máquina.
+# No .env do ensaio: COMPOSE_FILE=docker-compose.yml:docker-compose.ensaio.yml e ZELAR_DOMAIN=localhost
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${ENSAIO_HTTP_PORT:-18080}:80"
+      - "127.0.0.1:${ENSAIO_HTTPS_PORT:-18443}:443"

@@ -146,4 +146,4 @@ Ajustes na fase 7: enviar `version`; tratar `allergy_match` (o front não tem o 
 ## 8. Faltas da API fechadas depois da 7.2, como ficou
 
 - `POST .../plan/medications`, `.../plan/routines` e `.../contacts` aceitam `id` opcional (regra em `00-arquitetura.md`, Identificadores). O reenvio do mesmo id por quem criou devolve o item ou o contato como está agora, com 201, sem nova versão do plano, aviso ou auditoria. O corpo do reenvio não é comparado com o gravado.
-- O contato apagado e o item excluído continuam "criados" para o id: o reenvio tardio do contato apagado dá 409 `id_in_use`; o do item excluído devolve o item.
+- O contato apagado e o item excluído continuam "criados" para o id: o reenvio tardio do contato apagado dá 409 `id_in_use`, e o do item excluído também (corrigido na 7.3: devolvia 201 com o item como ativo, e o formulário fechava como se tivesse criado). O turno cancelado reenviado volta com `status: "canceled"`, que o front trata.

@@ -32,6 +32,7 @@ backend/
     Program.cs
     Common/                   erros, relógio, acesso ao paciente, auditoria, paginação
     Data/                     ZelarDbContext, migrações
+    Hosting/                  publicação: site em wwwroot, proxy confiável, CORS, chaves guardadas, partida segura
     Jobs/                     laço dos trabalhos agendados e, à parte, o envio de push e SMS
     Modules/<Modulo>/         <Modulo>Endpoints.cs, entidades, regras, DTOs
   tests/Zelar.Tests/
@@ -47,7 +48,7 @@ Um módulo usa outro chamando a classe de regras dele, direto. Nada de eventos e
 - Fora do paciente: `/auth/*`, `/invitations/*`, `/inbox*`, `/devices`, `/reports/{id}*` (resolve o paciente e passa por `PatientAccess`), `/app/version` e as de baixo.
 - `/me/*` (agenda, pedidos, turno ativo): só dados da própria pessoa, juntando os pacientes dela.
 - `/sync/outbox` e `/sync/changes`: o paciente vem no item ou na consulta. **Exceção de ex-membro:** quem já foi membro e foi removido envia o que lançou antes de `RemovedAt` (contrato 10.7) e recebe `accessRemoved: true` em `/sync/changes`, em vez de 404. O mesmo vale para `POST .../emergencies` de um fato anterior à remoção.
-- Sem `/api/v1`: `/health` e `/r/{token}`.
+- Sem `/api/v1`: `/health` e `/r/{token}`. Publicada, a API serve também o site (`wwwroot`): qualquer outro caminho sem extensão abre o `index.html`.
 - Minimal APIs, `record` para pedido e resposta, `CancellationToken` de ponta a ponta.
 - JSON com nomes de campo em camelCase; enumerações como texto, **exatamente com os valores dos tipos de `frontend/src/api/`**, inclusive os em snake_case (`in_progress`, `every_day`, `health_plan`).
 - Instantes em ISO 8601 com deslocamento; data local `AAAA-MM-DD`; hora local `HH:mm`.
@@ -67,7 +68,7 @@ Um módulo usa outro chamando a classe de regras dele, direto. Nada de eventos e
 | 426 | `app_outdated` | versão do app antiga demais (contrato 11.5); a fila do aparelho não é descartada |
 | 429 | `rate_limited`, `too_many_attempts` | limite de uso; login bloqueado |
 | 500 | `internal_error` | falha inesperada do servidor |
-| 503 | `ai_unavailable`, `transcription_failed` | serviço externo indisponível |
+| 503 | `ai_unavailable`, `transcription_failed`, `email_unavailable` | serviço externo indisponível (o último: nova senha pedida com o e-mail ainda simulado, fora de Development) |
 
 ## 4. Padrões transversais
 

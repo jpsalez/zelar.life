@@ -64,6 +64,29 @@ public sealed partial class PatientTests
     }
 
     [Theory]
+    [InlineData("medications")]
+    [InlineData("routines")]
+    public async Task Reenvio_da_criacao_de_item_do_plano_ja_excluido_e_recusado_em_vez_de_devolver_o_item(
+        string kind)
+    {
+        var team = await TeamAsync();
+        var (owner, patientId) = (team.Owner, team.PatientId);
+        var body = new JsonObject
+        {
+            ["id"] = Guid.CreateVersion7(),
+            ["input"] = kind == "medications" ? NewMedication() : NewRoutine("bath"),
+        };
+        var route = Route(patientId, $"plan/{kind}");
+        var item = await ReadAsync(await owner.PostAsJsonAsync(route, body, Cancellation));
+        (await owner.DeleteAsync($"{route}/{item["id"]}?version={item["version"]}", Cancellation))
+            .EnsureSuccessStatusCode();
+
+        var again = await owner.PostAsJsonAsync(route, body.DeepClone(), Cancellation);
+
+        await AssertErrorAsync(again, HttpStatusCode.Conflict, "id_in_use");
+    }
+
+    [Theory]
     [InlineData("medication")]
     [InlineData("contact")]
     [InlineData("shift")]

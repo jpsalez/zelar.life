@@ -1,0 +1,23 @@
+# O certificado sai sozinho (Let's Encrypt) para o domínio; para "localhost", de uma autoridade local.
+{$ZELAR_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Content-Type-Options nosniff
+	header -Server
+
+	# Estes caminhos levam a chave de um link (relatório, convite): não vão para o log de acesso.
+	@secret path /r/* /convite/* /api/v1/invitations/*
+	log_skip @secret
+
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+
+	reverse_proxy app:8080
+}

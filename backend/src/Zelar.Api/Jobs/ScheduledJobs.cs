@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Emergency;
@@ -14,12 +15,46 @@ public class ScheduledJobs(
     ILogger<ScheduledJobs> logger)
     : BackgroundService
 {
+    public const long InstanceLock = 0x5A454C4152;
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
+        await RunAsync(scope.ServiceProvider.GetRequiredService<ZelarDbContext>(), cancellationToken);
+    }
+
+    /// <summary>
+    /// A rodada do laço. Uma segunda instância, no ar por engano, não roda ao mesmo tempo: a trava é da sessão do
+    /// banco e cai com ela. Uma depois da outra, as rodadas já não repetem efeito.
+    /// </summary>
+    /// <returns>Se rodou.</returns>
+    public async Task<bool> RunAloneAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
+        await database.Database.OpenConnectionAsync(cancellationToken);
+        if (!await database.Database
+            .SqlQuery<bool>($"""SELECT pg_try_advisory_lock({InstanceLock}) AS "Value" """)
+            .SingleAsync(cancellationToken))
+        {
+            return false;
+        }
+
+        try
+        {
+            await RunAsync(database, cancellationToken);
+            return true;
+        }
+        finally
+        {
+            await database.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_unlock({InstanceLock})", CancellationToken.None);
+        }
+    }
+
+    private async Task RunAsync(ZelarDbContext database, CancellationToken cancellationToken)
+    {
         // Primeiro: é o único com os minutos contados.
         if (await EmergencyEscalation.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken))
         {
@@ -44,7 +79,10 @@ public class ScheduledJobs(
             // Uma falha passageira (banco fora) não pode derrubar a API; a próxima rodada tenta de novo.
             try
             {
-                await RunAsync(stoppingToken);
+                if (!await RunAloneAsync(stoppingToken))
+                {
+                    logger.LogError("Outra instância rodava as tarefas agendadas nesta hora: publique uma só.");
+                }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using Zelar.Api.Common;
@@ -13,37 +12,18 @@ namespace Zelar.Api.Modules.Reports;
 /// </summary>
 public static class PublicReportEndpoint
 {
-    private const int RequestsPerMinute = 30;
-
     public static void AddReportLinks(this IServiceCollection services)
     {
         services.AddSingleton<ReportLinkTokens>();
         services.AddSingleton<ReportPdfQueue>();
-        // Não é o AddRateLimiter: o limitador dele nunca é descartado, e o relógio dele segura a API inteira.
-        services.AddSingleton(_ => PartitionedRateLimiter.Create<string, string>(address =>
-            RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = RequestsPerMinute,
-                Window = TimeSpan.FromMinutes(1),
-            })));
+        services.AddSingleton<ReportLinkLimit>();
     }
 
     public static void MapPublicReport(this IEndpointRouteBuilder app)
     {
         // Sem a chave a API não sobe, em vez de falhar no primeiro link.
         app.ServiceProvider.GetRequiredService<ReportLinkTokens>();
-        app.MapGet("/r/{token}", GetAsync).AddEndpointFilter(LimitByAddressAsync);
-    }
-
-    private static async ValueTask<object?> LimitByAddressAsync(
-        EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        var http = context.HttpContext;
-        using var lease = http.RequestServices.GetRequiredService<PartitionedRateLimiter<string>>()
-            .AttemptAcquire(http.Connection.RemoteIpAddress?.ToString() ?? "");
-        return lease.IsAcquired
-            ? await next(context)
-            : Results.StatusCode(StatusCodes.Status429TooManyRequests);
+        app.MapGet("/r/{token}", GetAsync).LimitByAddress<ReportLinkLimit>();
     }
 
     private static async Task<IResult> GetAsync(
@@ -119,3 +99,5 @@ public static class PublicReportEndpoint
         return ReportReview.Reviewed(current);
     }
 }
+
+public sealed class ReportLinkLimit() : AddressLimit(requestsPerMinute: 30);

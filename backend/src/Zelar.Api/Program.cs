@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Hosting;
 using Zelar.Api.Jobs;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
@@ -21,6 +22,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 // Em Debug o roteamento também escreve o caminho, que no link de relatório é a chave para abri-lo.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.Matching", LogLevel.Information);
+// O mesmo com os arquivos do site, que olham todo caminho e escrevem uma linha por arquivo servido.
+builder.Logging.AddFilter("Microsoft.AspNetCore.StaticFiles", LogLevel.Warning);
+builder.Services.AddHostedService<ProductionSettingsCheck>();
+builder.Services.AddPersistedKeys();
+builder.Services.AddTrustedProxies();
+builder.Services.AddAppCors();
 builder.Services.AddDbContext<ZelarDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar")));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -38,7 +45,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<Sessions>();
+builder.Services.AddSingleton<AuthLimit>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
+builder.Services.AddSingleton<EmailQueue>();
 builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddSingleton<IPushSender, FakePushSender>();
 builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
@@ -52,10 +61,14 @@ builder.Services.AddReportLinks();
 builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();
+builder.Services.AddHostedService<EmailDispatcher>();
 
 var app = builder.Build();
 app.WarnAboutSimulatedServices();
+app.UseForwardedHeaders();
 app.UseApiErrors();
+app.UseStaticSite();
+app.UseCors();
 // Explícitos para virem depois do tratamento de erros, que dá corpo ao 401.
 app.UseAuthentication();
 app.UseAuthorization();

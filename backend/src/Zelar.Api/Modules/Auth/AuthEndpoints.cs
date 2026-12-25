@@ -15,6 +15,9 @@ public static class AuthEndpoints
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ResetLifetime = TimeSpan.FromHours(1);
+
+    // Quem pede sem parar não enche a caixa de entrada de outra pessoa.
+    private static readonly TimeSpan ResetInterval = TimeSpan.FromMinutes(1);
     private static readonly PasswordHasher<User> Hasher = new();
 
     // Verificado quando o e-mail não existe, para a resposta demorar o mesmo.
@@ -23,19 +26,19 @@ public static class AuthEndpoints
     public static void MapAuth(this IEndpointRouteBuilder api)
     {
         var auth = api.MapGroup("/auth");
-        auth.MapPost("/sign-up", SignUpAsync).AllowAnonymous();
-        auth.MapPost("/sign-in", SignInAsync).AllowAnonymous();
+        auth.MapPost("/sign-up", SignUpAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
+        auth.MapPost("/sign-in", SignInAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/refresh", RefreshAsync).AllowAnonymous();
         auth.MapPost("/sign-out", SignOutAsync);
-        auth.MapPost("/password-reset", RequestResetAsync).AllowAnonymous();
-        auth.MapPost("/password-reset/confirm", ResetPasswordAsync).AllowAnonymous();
+        auth.MapPost("/password-reset", RequestReset).AllowAnonymous().LimitByAddress<AuthLimit>();
+        auth.MapPost("/password-reset/confirm", ResetPasswordAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/confirm-email", ConfirmEmailAsync).AllowAnonymous();
         auth.MapGet("/me", MeAsync);
     }
 
     private static async Task<IResult> SignUpAsync(
         SignUpRequest request, ZelarDbContext database, Sessions sessions, TimeProvider clock,
-        IDataProtectionProvider protection, IEmailSender email, IConfiguration configuration,
+        IDataProtectionProvider protection, EmailQueue emails, IConfiguration configuration,
         CancellationToken cancellationToken)
     {
         var address = Normalize(request.Email);
@@ -75,9 +78,9 @@ public static class AuthEndpoints
 
         await transaction.CommitAsync(cancellationToken);
         var token = ConfirmationProtector(protection).Protect(user.Id.ToString());
-        await email.SendAsync(
+        emails.Enqueue(new Email(
             user.Email, "Confirme seu e-mail no Zelar",
-            $"{configuration["App:WebUrl"]}/confirmar-email#token={token}", cancellationToken);
+            $"{configuration["App:WebUrl"]}/confirmar-email#token={token}"));
         return Results.Json(session, statusCode: StatusCodes.Status201Created);
     }
 
@@ -187,28 +190,49 @@ public static class AuthEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RequestResetAsync(
-        PasswordResetRequest request, ZelarDbContext database, TimeProvider clock, IEmailSender email,
-        IConfiguration configuration, CancellationToken cancellationToken)
+    /// <summary>
+    /// Responde antes de procurar a conta: a busca, a gravação e o envio ficam para a fila, e a demora da resposta
+    /// não diz se a conta existe.
+    /// </summary>
+    private static IResult RequestReset(
+        PasswordResetRequest request, IEmailSender sender, EmailQueue emails, IHostEnvironment environment)
     {
-        var address = Normalize(request.Email);
-        var user = await database.Users.SingleOrDefaultAsync(user => user.Email == address, cancellationToken);
-        if (user is not null)
+        // Publicado sem fornecedor de e-mail, o link iria só para o log: melhor dizer que não dá.
+        if (sender is FakeEmailSender && !environment.IsDevelopment())
         {
-            var secret = Sessions.NewSecret();
-            database.Add(new PasswordReset
-            {
-                UserId = user.Id,
-                TokenHash = Sessions.Hash(secret),
-                ExpiresAt = clock.GetUtcNow() + ResetLifetime,
-            });
-            await database.SaveChangesAsync(cancellationToken);
-            await email.SendAsync(
-                user.Email, "Nova senha no Zelar",
-                $"{configuration["App:WebUrl"]}/nova-senha#token={secret}", cancellationToken);
+            throw new ApiError(503, "email_unavailable", "A recuperação de senha está indisponível no momento.");
         }
 
+        var address = Normalize(request.Email);
+        emails.Enqueue((services, cancellationToken) => CreateResetAsync(services, address, cancellationToken));
         return Results.Accepted();
+    }
+
+    /// <returns>Nulo se a conta não existe ou se já saiu um link para ela neste minuto.</returns>
+    private static async Task<Email?> CreateResetAsync(
+        IServiceProvider services, string address, CancellationToken cancellationToken)
+    {
+        var database = services.GetRequiredService<ZelarDbContext>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        var userId = await database.Users.Where(user => user.Email == address)
+            .Select(user => (Guid?)user.Id).SingleOrDefaultAsync(cancellationToken);
+        var latest = now + ResetLifetime - ResetInterval;
+        if (userId is not { } id || await database.PasswordResets.AnyAsync(
+            reset => reset.UserId == id && reset.ExpiresAt > latest, cancellationToken))
+        {
+            return null;
+        }
+
+        var secret = Sessions.NewSecret();
+        database.Add(new PasswordReset
+        {
+            UserId = id,
+            TokenHash = Sessions.Hash(secret),
+            ExpiresAt = now + ResetLifetime,
+        });
+        await database.SaveChangesAsync(cancellationToken);
+        var site = services.GetRequiredService<IConfiguration>()["App:WebUrl"];
+        return new(address, "Nova senha no Zelar", $"{site}/nova-senha#token={secret}");
     }
 
     private static async Task<IResult> ResetPasswordAsync(
@@ -302,3 +326,7 @@ public static class AuthEndpoints
 
     private static ApiError InvalidConfirmation() => new(400, "token_invalid", "Este link não é válido.");
 }
+
+/// <summary>Cadastro, login e nova senha: o bloqueio por conta não segura quem troca de e-mail a cada tentativa.</summary>
+public sealed class AuthLimit(IConfiguration configuration)
+    : AddressLimit(configuration.GetValue("Auth:RequestsPerMinute", 20));

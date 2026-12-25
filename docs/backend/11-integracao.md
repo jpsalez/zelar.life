@@ -684,3 +684,88 @@ Três faltas da API anotadas na 7.2 foram fechadas no servidor. O que muda no fr
 - **"Foi engano" antes de o primeiro envio completar.** O reenvio do disparo (mesmo `id`, mesmo autor) com `closed: {outcome: "mistake", at}` agora encerra a emergência, mesmo que o primeiro pedido já a tenha aberto no servidor. A resposta traz `closed`, com `at` na hora do servidor, e a família recebe o "encerrada" de sempre. O front só precisa reenviar o disparo com `closed` e confiar na resposta: se vier com `closed`, tirar a tela de emergência aberta; se vier sem (outra pessoa pediu ajuda depois, ou o alarme tocou de novo), a emergência segue aberta e a tela a mostra. O "Foi engano" repetido com rede deixa de ser necessário.
 - **Registro de item do plano que mudou.** Registro enviado com `planVersion` anterior a uma alteração, suspensão ou exclusão do item já em vigor quando ele chega é aceito e volta com `flags: ["planChanged"]`: na fila, `outcome: "flagged"`; na rota direta, no próprio registro. Vale também para a dose dada antes da mudança. O front precisa mandar `planVersion` (a do `CarePlan` que estava no aparelho) em todo registro de tarefa do plano e mostrar "Para conferir: o plano mudou" no item marcado. O responsável recebe o aviso "Registro com plano antigo".
 - **`current` no item recusado da fila.** O resultado `rejected` com `code: "conflict"` traz `current`, o que está gravado (registro ou item da Reposição), como a rota direta. O `GET` que o app fazia para buscar o registro pode sair; nos outros códigos o campo não vem.
+
+## 8.1 (front), como ficou
+
+A tela de Reposição e o que a seção "Ajustes do front vindos da 8.1" pedia, mais as três "Pendências do offline fechadas" e as sobras de "Front ligado às faltas fechadas".
+
+**O que entrou**
+
+- `api/supplies.ts`: `getSupplies`, `addSupply`, `editSupply`, `claimSupply`, `completeSupply`, `undoSupply`, `releaseSupply`, `removeSupply`. A criação usa `createOnce` (id e hora uma vez por intenção); o `PUT` leva `version`.
+- `pages/app/supplies/`: tela `/reposicao`, no menu dos três papéis, depois de Tarefas. Lista do que falta (urgente com ícone e texto), um botão por linha ("Eu compro"; no item assumido, "Chegou"), "Concluídos" recolhidos, "Nada faltando." no vazio. O nome abre o detalhe: campos, quem pediu ("via assistente" quando for o caso), quem vai comprar, "Chegou" no item sem dono, "Não vou conseguir" para quem assumiu, **Editar** e "Remover" para quem pediu e para o responsável.
+- "Eu compro" e "Chegou" mostram **Desfazer** por 8 s; o servidor aceita até 1 minuto e a recusa (`undo_expired`) aparece com a mensagem dele. O pedido de desfazer não é repetido sozinho.
+- Nome repetido: a resposta com `alreadyListed` vira o aviso "Fralda G já está na lista." e a lista mostra o item que existia. Sem rede, o aviso sai quando o nome já está na lista guardada no aparelho (o item novo vai para a fila e o servidor junta os dois). `already_claimed` e `item_closed` mostram a mensagem do servidor e recarregam. `conflict` no `PUT` mantém o formulário aberto, já com o que ficou gravado (`current`).
+- **"Está acabando"**: botão no detalhe do remédio, no Plano, para qualquer membro (`plan/RunningLow.tsx`), depois de "Editar" e "Suspender" do responsável. Cria com `medicationId` e o nome do remédio; se já estava, "Já está na Reposição.". A confirmação usa o `InlineNotice` com `done` (ícone de feito, não o de alerta).
+- **Caixa de entrada**: `supply_item` com as ações `buy` ("Eu compro") e `arrived` ("Chegou"); o corpo do aviso leva a `/reposicao`. `already_claimed` e `item_closed` aparecem como os outros avisos de "já resolvido".
+- **Assistente**: o cartão `saved` de `kind: "supply"` e a proposta `propose_supply_removal` usam os cartões que já existiam; o desfeito da Reposição diz "Desfeito".
+
+**Offline**
+
+- A fila ganhou o tipo `supply`: criar (`create`, com `createdAt`), "Eu compro" e "Chegou" (`update`, `{id, action, at}`). O passo sobre um item criado sem rede leva `dependsOn` com o id do envio da criação. `OutboxItem` passou a ter `operation` e `dependsOn`.
+- A lista fica guardada (`/patients/{id}/supplies`), também pela `supplies` de `/sync/changes` ao abrir o app e ao reconectar. O que espera envio aparece na lista como "aguardando envio"; o item novo de nome repetido não aparece duas vezes.
+- Desfazer um passo que nunca saiu do aparelho só o tira da fila. O passo já tentado e ainda na fila (pedido enviado, resposta perdida) espera o envio e então pede o desfazer ao servidor; sem rede, "Precisa de internet."; com rede e o envio falhando, "Ainda não foi enviado. Tente de novo.". Editar, soltar e remover respondem "Precisa de internet.". O item que ainda espera envio não oferece editar nem remover.
+- Recusa definitiva fica em `/envios`, tipo "Reposição", com o motivo. `dependency_rejected` só é recusa definitiva quando o envio de que o passo depende foi recusado de verdade no mesmo lote: se ele teve `internal_error` (ou ficou sem resposta), os dois continuam na fila e são tentados de novo (`offline/sender.ts`).
+
+**Pendências do offline fechadas**
+
+- **"Foi engano" com o envio pendurado**: o reenvio já levava o encerramento; agora o servidor encerra. A tela deixou de trazer de volta a emergência encerrada no aparelho enquanto o reenvio não sai (`getActiveEmergency`). Quando o envio levou o encerramento, a faixa diz "Emergência das HH:mm encerrada como engano. A família foi avisada.", e não "enviada às". O trecho de "7.4, como ficou" que diz que esse reenvio com `closed` não encerra a emergência (e pede um segundo "Foi engano" com rede) deixou de valer.
+- **`planVersion`**: os registros de tarefa do plano já iam com ela, pela rota e pela fila. O registro que volta com `flags: ["planChanged"]` mostra "para conferir: o plano mudou", junto das outras marcas.
+- **`current` na recusa da fila**: fica guardado no item recusado e `/envios` mostra o gravado a partir dele; o `GET` do registro saiu.
+
+**Sobras fechadas**
+
+- Escala: o painel de horários vagos diz "Nenhum horário vago." (vale com e sem "Sem cuidador fixo"; a Escala continua sem ler a ficha).
+- Cadastro de paciente: "Precisa de companhia" com "O dia todo" e "Sem cuidador fixo"; vai `noCoverage` no `POST /patients`. As faixas continuam só na Ficha.
+- `/envios`: item recusado por `conflict` não oferece "Tentar de novo".
+- Turno: o reenvio que devolve o turno já cancelado mostra "Isso já tinha sido salvo e foi apagado depois. Confira antes de salvar de novo." e mantém o formulário; a tentativa seguinte usa outro id (`createOnce` com `isGone`).
+- `createOnce`: a intenção vale 2 minutos. Dentro da janela, salvar o mesmo conteúdo de novo é reenvio (mesmo id); passada a janela, é outra criação, com id novo. Vale para todas as criações que o usam (paciente, turno, remédio, rotina, contato, convite, Reposição).
+- Convite recusado: a página diz "Este convite foi recusado" (o link abre para qualquer pessoa).
+- O aviso de desfazer (`UndoToast`), no celular, fica abaixo da faixa de estado quando ela está à vista (posicionamento por âncora do CSS; navegador sem suporte mantém a posição antiga).
+
+**Faltas da API**
+
+- `POST /patients/{id}/plan/medications` (e `/routines`) reenviado com o `id` de um item já excluído responde 201 com o item como `status: "active"`, sem `deletedAt` nem outra marca. O front não tem como saber que foi apagado: o formulário ainda fecha como se tivesse criado. Quando a API passar a responder `id_in_use`, as duas telas já mostram a mensagem do item apagado e a tentativa seguinte cria com outro id (conferido com resposta simulada).
+
+**Não exercitado em execução**
+
+- Os cartões `claim_supply` e `complete_supply` do assistente (só o `saved` de criação e a proposta de remoção foram vistos na tela).
+- Na Reposição, os erros `id_in_use`, `consent_required` e `item_already_listed`: aparecem no formulário com a mensagem do servidor, pelo caminho comum de erro (`id_in_use` num reenvio vira a mensagem do item apagado, pelo `createOnce`).
+
+**Ficou de fora**
+
+- "Está acabando" no detalhe da tarefa (pergunta 2 da spec 03, em aberto): só no Plano.
+- A lista não busca sozinha de tempos em tempos: recarrega a cada ação, ao voltar para a aba (`visibilitychange`), ao reconectar e quando a fila muda.
+
+## 7.3, como ficou
+
+Nada foi publicado nem contratado. O roteiro do dono é `deploy/README.md`.
+
+**O que entrou**
+
+- **Site na mesma origem** (`Hosting/StaticSite.cs`): a API serve `wwwroot` (o `dist` do front). Caminho sem extensão, por GET, fora de `/api`, `/r` e `/health`, abre o `index.html`; o resto segue o roteamento, então rota inexistente da API continua 404 em `problem+json`. `assets/` (nome com hash) sai com cache de um ano, imutável; `index.html`, `sw.js` e o resto, `no-cache`. Todo arquivo do site leva `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` e a CSP `default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, sem `unsafe-inline`: o front atual cumpre (conferido num navegador, com login, as telas e o service worker). HSTS fica no Caddy.
+- **CORS** (`Hosting/AppCors.cs`): só `Cors:Origins` (vírgulas; padrão `https://localhost`, a origem do app Android). Expõe `Content-Disposition`.
+- **Proxy** (`Hosting/TrustedProxies.cs`): `X-Forwarded-For` e `X-Forwarded-Proto` só valem vindos de `Proxy:Known` (endereços ou redes) ou da própria máquina. No compose é a rede interna.
+- **Limite por endereço** (`Common/AddressLimit.cs`): o do link público (30 por minuto) virou classe comum e passou a valer também para cadastro, login e nova senha (pedido e confirmação): 20 por minuto, `Auth:RequestsPerMinute`, 429 `rate_limited`.
+- **Partida segura** (`Hosting/ProductionSettingsCheck.cs`): fora de Development a API não sobe sem `ConnectionStrings:Zelar` (ou com a senha `zelar_dev`), sem `App:WebUrl` em https, sem `DataProtection:KeysPath` ou sem `Files:Path`; a mensagem diz o que falta, sem valor. A chave dos links segue conferida em `ReportLinkTokens`. Os testes tiram essa conferência (`ApiFactory`), porque o banco deles tem a senha de desenvolvimento.
+- **Chaves guardadas** (`Hosting/PersistedKeys.cs`): o token de acesso é assinado pelo Data Protection; a "chave de assinatura do token" é a pasta `DataProtection:KeysPath` (volume), sem cifra em disco.
+- **Serviços simulados:** o aviso de subida de e-mail e SMS passou a ser de nível erro. Fora de Development, com o e-mail simulado, `POST /auth/password-reset` responde 503 `email_unavailable` (`00-arquitetura.md`, `01-acesso.md`). O SMS simulado só avisa: a emergência continua tocando no app.
+- **E-mail fora do pedido** (`Common/EmailQueue.cs`): cadastro e nova senha põem o trabalho numa fila em memória e respondem; `EmailDispatcher` envia e, no desligamento, ainda tenta por até 5 s o que ficou. Na nova senha, a busca da conta e a gravação do pedido também vão para a fila: o pedido responde 202 sem tocar no banco. Um link de nova senha por conta por minuto; pedido repetido antes disso responde igual e não gera outro. Não foi para a fila de envios do banco (`Delivery`) porque ela é presa a um item da Caixa e porque o corpo leva o link secreto, que hoje só existe no banco como hash. Falha de envio é registrada (só o tipo) e não é repetida.
+- **Uma instância:** a rodada do laço pega uma trava consultiva do PostgreSQL (`ScheduledJobs.RunAloneAsync`); duas instâncias não rodam a mesma rodada juntas, e a que ficou de fora registra erro. Não impede a segunda instância de existir.
+- **Log:** `appsettings.json`, comum a todo ambiente, para valer também em `Staging` (linha única, sem escopos, ASP.NET e EF em `Warning`; em desenvolvimento isso tira do console os comandos do EF); o middleware de arquivos estáticos fica em `Warning` no código, porque escreve o caminho e uma linha por arquivo servido.
+- **Empacotamento:** `Dockerfile` (front com Node 22, API e pacote de migrações com o SDK 11, imagem final com o runtime, usuário `app`, `/data` para arquivos e chaves), `.dockerignore`, e `deploy/`: `docker-compose.yml` (app, PostgreSQL 17, Caddy; só o Caddy publica porta), `docker-compose.ensaio.yml` (portas presas a `127.0.0.1`), `Caddyfile` (HSTS e `nosniff` em toda resposta; `/r/*`, `/convite/*` e `/api/v1/invitations/*` fora do log de acesso; log sem cabeçalhos), `.env.example`, `migrar.sh` (cópia local do banco e `./migrate`, o `dotnet ef migrations bundle` que vai na imagem), `backup.sh` (gpg por chave pública, comando de envio configurável, 7 dias na máquina e 30 no destino, funciona com a API parada), `restaurar.sh` (pede `RESTAURAR`, recria o esquema antes de restaurar, aceita `.tar.gpg`, `.tar` decifrado e `.dump`), timer do systemd. Contêineres com teto de memória e imagens base com a versão fixada.
+
+**Testes novos:** `StaticSiteTests`, `ProductionSettingsTests`, `TrustedProxiesTests`, `SingleInstanceTests`, `RepositorySecretsTests` (varre os arquivos do git atrás de formatos de chave e de `.env`).
+
+**Ensaiado em execução** (máquina de desenvolvimento, domínio `localhost`): está descrito no fim de `deploy/README.md`, com a lista do que não foi testado.
+
+**Ficou de fora**
+
+- "Reinício no meio do laço não duplica aviso" e "arquivo sobrevive a nova versão" (testes pedidos na 7.3) não ganharam teste novo. Do primeiro, o que há são os testes de "o job rodado duas vezes não repete" de cada tipo de aviso; **não há teste de uma rodada interrompida no meio**. O segundo é o volume `/data`, visto no ensaio de restauração.
+- A fonte vem do Google (`fonts.googleapis.com`): entrega o IP de cada pessoa ao Google e não funciona offline. Hospedar a fonte no próprio site é mudança do front, para depois; a CSP perde então as duas exceções.
+- Memória dos testes: um filtro de cerca de 350 testes ocupa perto de 800 MB, patamar que já existia antes da 7.3.
+- O prazo de 1 h do link de nova senha conta de quando a fila o grava, instantes depois do pedido.
+- Alarme automático para o laço parado: o `/health` só olha a API e o banco. O roteiro manda olhar o log.
+- Cifra das chaves do Data Protection em disco.
+- A fila de e-mails não sobrevive a uma queda nem repete o envio que falhou.
+- O limite por endereço em IPv6 é por endereço, não por /64 (já anotado em `10-relatorios.md`).
+

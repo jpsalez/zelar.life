@@ -1,0 +1,156 @@
+# Publicação do Zelar
+
+Um servidor Linux com Docker, três contêineres: a API (que também serve o site), o PostgreSQL 17 e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
+
+Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
+
+## 1. O que contratar e decidir antes
+
+| O quê | Para quê | Sem isso |
+|---|---|---|
+| Servidor no Brasil (VPS com Docker, 2 GB de memória ou mais, disco com folga para as fotos) | rodar tudo | não publica |
+| Domínio, com o registro A apontando para o servidor. **Sem AAAA por enquanto** (ver seção 2) | HTTPS automático | não publica |
+| Destino das cópias, fora do servidor (um armazenamento de objetos ou outra máquina), guardando 30 dias | cópia diária | a cópia fica só na máquina, por 7 dias |
+| Chave do Claude | assistente, leitura de receita, texto dos relatórios | respondem indisponível |
+| Fornecedor de e-mail | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; a confirmação de e-mail não chega, mas a conta não fica presa (a confirmação não bloqueia o uso) |
+| Fornecedor de SMS | emergência sem resposta em 2 min | **o SMS não sai** |
+| Push (Firebase) | avisos no celular | só a Caixa de entrada dentro do app |
+| Transcrição de voz | ditado | o texto ditado vem com um aviso de simulação: esconder o botão ou trocar o falso |
+
+E-mail, SMS, push e voz ainda **não têm implementação real no código**, só a simulada. Escolhido o fornecedor, falta escrever a classe (`IEmailSender`, `ISmsSender`, `IPushSender`, `ITranscriber`) e registrar no `Program.cs`.
+
+## 2. Primeira publicação
+
+No servidor, com Docker e o plugin do compose instalados, as portas 80 e 443 abertas e mais nenhuma além do SSH:
+
+```bash
+git clone <repositório> /opt/zelar && cd /opt/zelar/deploy
+cp .env.example .env && chmod 600 .env     # preencher: cada linha diz o que é e como gerar
+docker compose build app                   # ou traga a imagem pronta: docker save | ssh | docker load
+./migrar.sh                                # cria as tabelas
+docker compose up --detach
+docker compose ps                          # os três "healthy"/"running"
+curl -i https://SEU-DOMINIO/health         # 200
+docker compose logs app | grep "Serviço simulado"
+```
+
+Compilar a imagem pede uns 2 GB livres. Num servidor pequeno, compile em outra máquina e traga com `docker save zelar:VERSAO | ssh servidor docker load`.
+
+A API **não sobe** fora de desenvolvimento sem: banco com senha própria, `App:WebUrl` em https, chave dos links e as pastas das chaves e dos arquivos. O erro no log diz o que falta. O `docker-compose.yml` já monta tudo isso a partir do `.env`.
+
+**IPv6:** a rede do compose é só IPv4. Um cliente que chegue por IPv6 aparece para o Caddy com o endereço do gateway do Docker, e todos eles dividiriam o mesmo limite por endereço (20 pedidos por minuto de login, por exemplo). Não crie o registro AAAA antes de conferir, no servidor, que o `client_ip` do log do Caddy (`docker compose logs caddy | grep client_ip | tail`) é o endereço real de quem pediu.
+
+Depois: agendar a cópia (seção 5) e fazer um ensaio de restauração (seção 6).
+
+**Ensaio numa máquina de desenvolvimento:** no `.env`, `COMPOSE_FILE=docker-compose.yml:docker-compose.ensaio.yml`, `COMPOSE_PROJECT_NAME=zelar-ensaio` e `ZELAR_DOMAIN=localhost`. O arquivo de ensaio prende as portas a `127.0.0.1` (18080 e 18443) e o Caddy usa um certificado próprio: `curl -k https://localhost:18443/health`. Ao fim, `docker compose down --volumes`.
+
+## 3. Atualização
+
+```bash
+cd /opt/zelar && git pull
+cd deploy
+# no .env: ZELAR_VERSION=<novo commit>      (anote o anterior)
+docker compose build app
+./migrar.sh                 # guarda copias/antes-da-migracao-*.dump e aplica as migrações
+docker compose up --detach  # troca a versão; uns segundos fora do ar
+curl -i https://SEU-DOMINIO/health
+```
+
+O site aberto no navegador das pessoas percebe a versão nova e oferece "Atualizar".
+
+## 4. Volta atrás
+
+- **Só o código** (a migração nova não incomoda a versão antiga): no `.env`, `ZELAR_VERSION=<anterior>` e `docker compose up --detach`.
+- **Com o banco**: `./restaurar.sh copias/antes-da-migracao-<data>.dump` (pede para digitar `RESTAURAR`; apaga o banco inteiro e põe o da cópia), `ZELAR_VERSION=<anterior>` e `docker compose up --detach`. **Perde o que foi gravado depois da migração.**
+
+As imagens antigas ficam no servidor (`docker image ls zelar`); apague as velhas de vez em quando.
+
+## 5. Cópia diária
+
+`backup.sh` junta o `pg_dump` e a pasta `/data` (fotos e chaves de sessão), cifra com a chave **pública** do gpg e manda para fora com `BACKUP_UPLOAD_COMMAND`. Funciona também com a API parada. A chave privada fica fora do servidor: quem invadir a máquina não abre as cópias. **Guarde a privada em dois lugares**; sem ela não há restauração.
+
+Dois prazos, no `.env`: `BACKUP_KEEP_DAYS` (7) é o da pasta local, que o script limpa; `BACKUP_REMOTE_KEEP_DAYS` (30) é o do destino, e é o do termo de uso (dado excluído some das cópias em 30 dias). O script entrega esse número ao comando de envio, que pode apagar o que venceu (exemplo no `.env.example`); se o comando não apagar, configure a expiração no próprio destino.
+
+```bash
+sudo cp zelar-backup.service zelar-backup.timer /etc/systemd/system/   # ajuste o caminho no .service
+sudo systemctl enable --now zelar-backup.timer
+sudo systemctl start zelar-backup.service && journalctl -u zelar-backup.service -n 20   # uma rodada agora
+```
+
+Ou no cron: `30 3 * * * /opt/zelar/deploy/backup.sh 2>&1 | logger -t zelar-backup`.
+
+## 6. Ensaio de restauração numa máquina limpa
+
+Faça antes de abrir para as pessoas e repita de tempos em tempos. **A chave privada nunca vai ao servidor**: decifre a cópia na máquina onde a chave mora e leve só o `.tar`.
+
+```bash
+# onde está a chave privada
+gpg --decrypt zelar-<data>.tar.gpg > zelar-<data>.tar
+scp zelar-<data>.tar maquina-nova:/opt/
+
+# na máquina nova (ou VPS temporária), com Docker
+git clone <repositório> /opt/zelar && cd /opt/zelar/deploy
+cp .env.example .env          # mesmos segredos do servidor (REPORTS_LINK_KEY igual, senão os links morrem)
+docker compose build app
+./restaurar.sh /opt/zelar-<data>.tar     # pede para digitar RESTAURAR (--sim na frente dispensa)
+docker compose up --detach
+rm /opt/zelar-<data>.tar                 # está em claro
+```
+
+Num desastre de verdade o caminho é o mesmo. O `restaurar.sh` também aceita o `.tar.gpg`, mas isso exige a chave privada na máquina: só em ensaio.
+
+Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar um relatório. Apague a máquina depois: ela tem dado de saúde.
+
+## 7. Antes de publicar
+
+- [ ] `docker compose logs app | grep "Serviço simulado"` **sem linha nenhuma**. Hoje sairiam cinco (e-mail, push, SMS, transcrição, modelo). E-mail e SMS saem como erro.
+- [ ] Avaliação do assistente com a chave real atingindo as metas: o comando e o custo estão em `docs/backend/09-assistente.md` ("Avaliação").
+- [ ] Advogado: termo de uso e consentimento, com os fornecedores citados, os 30 dias das cópias e o servidor no Brasil.
+- [ ] Ensaio de restauração feito (seção 6).
+- [ ] Chave privada das cópias guardada em dois lugares, fora do servidor.
+- [ ] Site aberto no navegador com o console limpo (a política de conteúdo, CSP, bloqueia o que não for do próprio site ou a fonte do Google).
+- [ ] O APK do Android compilado com `VITE_API_URL=https://SEU-DOMINIO`.
+- [ ] Licença do QuestPDF (gera o PDF dos relatórios): a Community só vale abaixo do limite de faturamento anual da licença; confira o limite atual e, acima dele, compre a licença.
+- [ ] Confirmação de e-mail: sem fornecedor ela não chega. A conta funciona sem confirmar; decida se isso basta para abrir.
+- [ ] Registro AAAA só depois de conferir o `client_ip` no log do Caddy (seção 2).
+
+## 8. O que vigiar
+
+- **`https://SEU-DOMINIO/health`** de fora, por um serviço de monitoramento, a cada minuto: 200 é a API e o banco de pé; 503 ou sem resposta, alarme.
+- **Laço de tarefas** (avisos, atrasos, SMS de emergência): `docker compose logs --since 15m app | grep -E "Falha nas tarefas agendadas|Falha no envio dos avisos|Outra instância"`. Linha repetida é problema; "Outra instância" quer dizer duas APIs no mesmo banco. Não há alarme automático para o laço: o `/health` não o enxerga.
+- **Disco**: `df -h` e `docker system df`. Fotos e banco só crescem; a pasta local das cópias guarda 30 dias.
+- **Cópias**: `systemctl list-timers zelar-backup.timer`, o resultado da última rodada (`journalctl -u zelar-backup.service`) e se o arquivo de hoje está no destino.
+- **Certificado**: o Caddy renova sozinho; `docker compose logs caddy | grep -i error`.
+
+## 9. O que há de segurança, em uma lista
+
+- Só o Caddy publica porta. O banco e a API ficam na rede interna.
+- HSTS e `nosniff` em toda resposta, pelo Caddy; CSP, `X-Frame-Options` e `Referrer-Policy` nas páginas, pela API.
+- O endereço de quem pede (`X-Forwarded-For`) só é aceito vindo da rede interna do compose. Cadastro, login e nova senha: 20 pedidos por minuto por endereço (`Auth__RequestsPerMinute`).
+- Os caminhos com chave (`/r/...`, `/convite/...`) não vão para o log do Caddy, e o log não guarda cabeçalhos. O log da API não registra pedidos.
+- Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
+- A fonte (Manrope) vem do Google: o navegador de cada pessoa entrega o IP ao Google e a fonte não carrega sem internet. Hospedar a fonte no próprio site é mudança do front, para depois; aí a CSP perde as duas exceções.
+- Segredos só no `.env` (fora do git, `chmod 600`). Um teste do projeto varre o repositório atrás de chaves.
+- As chaves de sessão ficam em `/data/keys`, **sem cifra em disco** (o aviso `No XML encryptor configured` no log é isso). Vão cifradas nas cópias.
+
+## 10. O que foi e o que não foi testado
+
+Ensaiado numa máquina de desenvolvimento, em 25/12/2026, com o compose de ensaio (domínio `localhost`, portas presas a `127.0.0.1`):
+
+- a imagem compilou; `migrar.sh` criou o banco e, repetido, só fez a cópia;
+- o site, o `/health`, uma rota da API e o 404 da API responderam por HTTPS; um navegador sem tela entrou com uma conta, andou pelas telas e registrou o service worker sem violação da CSP;
+- `backup.sh` gerou a cópia cifrada com a API parada, entregou ao comando de envio (que copiou para outra pasta) e não deixou nada em claro;
+- `restaurar.sh` recusou sem a palavra `RESTAURAR`; com ela, trouxe banco, arquivo e chaves do `.tar.gpg` e do `.tar` já decifrado, e o login valeu depois;
+- volta atrás pelo `.dump`: uma tabela criada depois da cópia sumiu, e o `migrar.sh` seguinte rodou sem erro;
+- num ensaio anterior, a restauração num segundo projeto vazio, com outra senha de banco, aceitou um token emitido no original (as chaves voltaram).
+
+**Não testado:**
+
+- Certificado de verdade (Let's Encrypt) num domínio real, e HTTP/3.
+- Um servidor de verdade: firewall, pouca memória, reinício da máquina.
+- O envio da cópia para fora de verdade (`BACKUP_UPLOAD_COMMAND` só copiou para outra pasta), o exemplo com `rclone` e a expiração no destino.
+- O timer do systemd e a linha do cron.
+- Restauração numa máquina fisicamente separada, e com volume de dados real (fotos, banco grande).
+- O teto de memória sob carga (1 GB para a API: gerar PDF grande ou muitas fotos de uma vez não foi medido).
+- As telas com dados de paciente sob a CSP: a conta do ensaio não tinha paciente.
+- Qualquer fornecedor real: e-mail, SMS, push, voz e o modelo com chave.

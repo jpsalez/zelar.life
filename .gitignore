@@ -3,3 +3,5 @@ obj/
 App_Data/
 TestResults/
 .idea/
+.env
+deploy/copias/

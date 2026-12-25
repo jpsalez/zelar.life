@@ -11,6 +11,9 @@ public class ReportLinkLogTests(ApiFactory factory)
         var logs = new CapturedLogs();
         using var api = factory.CreateIsolated(builder => builder
             .UseSetting("Logging:LogLevel:Default", "Trace")
+            // O appsettings.json baixa estes dois; aqui interessa o que sairia com tudo ligado.
+            .UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace")
+            .UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Trace")
             .ConfigureLogging(logging => logging.AddProvider(logs)));
         using var client = api.CreateClient();
         const string token = "token-secreto-do-link";

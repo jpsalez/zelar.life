@@ -1,0 +1,9 @@
+# Copie com o .timer para /etc/systemd/system e ajuste o caminho do repositório.
+[Unit]
+Description=Cópia de segurança do Zelar
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/zelar/deploy/backup.sh

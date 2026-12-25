@@ -37,6 +37,8 @@ public sealed partial class PatientTests
         // Sem o filtro dos outros testes, que passa por cima dos da aplicação, e com o resto todo ligado.
         using var api = _api.WithWebHostBuilder(builder => builder
             .UseSetting("Logging:LogLevel:Default", "Trace")
+            .UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Trace")
+            .UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Trace")
             .ConfigureLogging(logging => logging.AddProvider(logs))
             .ConfigureTestServices(services => services.PostConfigure<LoggerFilterOptions>(options =>
             {

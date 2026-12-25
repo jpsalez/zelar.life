@@ -40,7 +40,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 | POST `/auth/sign-in` | anônimo | `{email, password}` | `Session` | 401 `unauthenticated`, `too_many_attempts` |
 | POST `/auth/refresh` | anônimo | `{refreshToken}` | `Session` | 401 |
 | POST `/auth/sign-out` | conta | `{refreshToken}` | 204 | |
-| POST `/auth/password-reset` | anônimo | `{email}` | 202, sempre | |
+| POST `/auth/password-reset` | anônimo | `{email}` | 202, sempre | `email_unavailable` (503, publicado sem fornecedor de e-mail) |
 | POST `/auth/password-reset/confirm` | anônimo | `{token, password}` | 204 | `reset_invalid` |
 | POST `/auth/confirm-email` | anônimo | `{token}` | 204 | `token_invalid` |
 | GET `/auth/me` | conta | | `user` | |
@@ -96,7 +96,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 - R2 (planejamento 6.9): senha com 8 caracteres ou mais, sem outra exigência; celular obrigatório (10 ou 11 dígitos); aceite dos termos obrigatório.
 - R3 (6.9): 5 erros seguidos bloqueiam o login por 15 min; acerto zera. A mensagem não diz se o erro é no e-mail ou na senha.
 - R4 (6.9): sessão de 30 dias. Token de acesso curto (15 min) e de renovação com rotação, guardado só o hash; reuso de um token trocado revoga a cadeia.
-- R5 (6.9): link de senha vale 1 h e uma vez; o pedido responde igual exista ou não a conta; trocar a senha revoga todas as sessões. O e-mail sai pelo `IEmailSender`, fora da transação.
+- R5 (6.9): link de senha vale 1 h e uma vez; o pedido responde igual exista ou não a conta; trocar a senha revoga todas as sessões. O e-mail sai pelo `IEmailSender`, fora da transação e depois da resposta (`EmailQueue`, na memória: o que estiver na fila numa queda se perde e a pessoa pede de novo). A busca da conta e a gravação do pedido também são feitas pela fila, e há no máximo um link por conta por minuto (o pedido repetido responde 202 igual).
 
 **Paciente e consentimento**
 - R6 (C1.5, C1.6): criar paciente grava, numa transação, `Patient`, `Consent` e `Membership` do criador como `responsible`. Sem `healthData: true`, 400.

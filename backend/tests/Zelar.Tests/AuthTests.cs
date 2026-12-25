@@ -70,6 +70,7 @@ public sealed class AuthTests : IDisposable
     {
         var session = await ReadSessionAsync(await SignUpAsync());
         await PostAsync("password-reset", new { email = _email });
+        await SendEmailsAsync();
 
         await using var scope = _api.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
@@ -78,7 +79,7 @@ public sealed class AuthTests : IDisposable
         var reset = await database.PasswordResets.SingleAsync(reset => reset.UserId == user.Id, Cancellation);
         Assert.DoesNotContain(Password, user.PasswordHash);
         Assert.NotEqual(session.RefreshToken, token.TokenHash);
-        Assert.NotEqual(_outbox.LastToken(_email), reset.TokenHash);
+        Assert.NotEqual(await LastTokenAsync(), reset.TokenHash);
     }
 
     [Fact]
@@ -256,6 +257,7 @@ public sealed class AuthTests : IDisposable
         Assert.Equal(known.StatusCode, unknown.StatusCode);
         Assert.Equal(
             await known.Content.ReadAsStringAsync(Cancellation), await unknown.Content.ReadAsStringAsync(Cancellation));
+        await SendEmailsAsync();
         Assert.DoesNotContain(_outbox.Messages, message => message.To == $"nao-{_email}");
     }
 
@@ -275,9 +277,10 @@ public sealed class AuthTests : IDisposable
         }
 
         await PostAsync("password-reset", new { email = _email });
-        var older = _outbox.LastToken(_email);
+        var older = await LastTokenAsync();
+        _clock.Now += TimeSpan.FromMinutes(1);
         await PostAsync("password-reset", new { email = _email });
-        var token = _outbox.LastToken(_email);
+        var token = await LastTokenAsync();
 
         var confirmed = await ResetAsync(token, "senha-nova-2");
 
@@ -293,13 +296,36 @@ public sealed class AuthTests : IDisposable
     }
 
     [Fact]
+    public async Task Pedidos_seguidos_de_nova_senha_para_a_mesma_conta_geram_um_link_por_minuto()
+    {
+        await SignUpAsync();
+        await SendEmailsAsync();
+        var confirmation = _outbox.Messages.Count;
+
+        var responses = new List<HttpResponseMessage>();
+        for (var request = 0; request < 5; request++)
+        {
+            responses.Add(await PostAsync("password-reset", new { email = _email }));
+        }
+
+        await SendEmailsAsync();
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Accepted, response.StatusCode));
+        Assert.Equal(confirmation + 1, _outbox.Messages.Count);
+        _clock.Now += TimeSpan.FromMinutes(1);
+        await PostAsync("password-reset", new { email = _email });
+        await SendEmailsAsync();
+        Assert.Equal(confirmation + 2, _outbox.Messages.Count);
+    }
+
+    [Fact]
     public async Task Password_reset_link_expires_after_one_hour()
     {
         await SignUpAsync();
         await PostAsync("password-reset", new { email = _email });
+        var token = await LastTokenAsync();
         _clock.Now += TimeSpan.FromHours(1);
 
-        var response = await ResetAsync(_outbox.LastToken(_email), "senha-nova-2");
+        var response = await ResetAsync(token, "senha-nova-2");
 
         await AssertErrorAsync(response, HttpStatusCode.BadRequest, "reset_invalid");
     }
@@ -311,7 +337,7 @@ public sealed class AuthTests : IDisposable
 
         var forged = await PostAsync("confirm-email", new { token = "forjado" });
         await AssertErrorAsync(forged, HttpStatusCode.BadRequest, "token_invalid");
-        var confirmed = await PostAsync("confirm-email", new { token = _outbox.LastToken(_email) });
+        var confirmed = await PostAsync("confirm-email", new { token = await LastTokenAsync() });
 
         Assert.Equal(HttpStatusCode.NoContent, confirmed.StatusCode);
         var me = await GetMeAsync(session.AccessToken);
@@ -391,6 +417,15 @@ public sealed class AuthTests : IDisposable
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
         Assert.Equal(code, problem.GetProperty("code").GetString());
         return problem;
+    }
+
+    private Task SendEmailsAsync() =>
+        _api.Services.GetRequiredService<EmailQueue>().SendPendingAsync(Cancellation);
+
+    private async Task<string> LastTokenAsync()
+    {
+        await SendEmailsAsync();
+        return _outbox.LastToken(_email);
     }
 
     private class Outbox : IEmailSender
