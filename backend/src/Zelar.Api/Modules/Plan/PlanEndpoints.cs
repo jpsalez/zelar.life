@@ -142,7 +142,7 @@ public static class PlanEndpoints
         var now = clock.GetUtcNow();
         var item = await PlanWriter.CreateAsync(
             database, userId, patientId, kind, data, request.EffectiveFrom, request.ConfirmAllergy, now,
-            cancellationToken);
+            cancellationToken, request.Id);
         return Results.Json(PlanQueries.View(item, now), statusCode: StatusCodes.Status201Created);
     }
 

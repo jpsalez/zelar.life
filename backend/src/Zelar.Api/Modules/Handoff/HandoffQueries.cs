@@ -78,9 +78,8 @@ public static class HandoffQueries
         ZelarDbContext database, Guid viewerId, Guid patientId, CancellationToken cancellationToken)
     {
         var roles = await PatientAccess.RolesAsync(database, viewerId, patientId, cancellationToken);
-        if (roles is [Role.Family] && !await database.Shifts.AnyAsync(
-            shift => shift.PatientId == patientId && shift.UserId == viewerId && shift.StartedAt != null,
-            cancellationToken))
+        if (roles is [Role.Family]
+            && !await ShiftRules.HadShiftAsync(database, viewerId, patientId, cancellationToken))
         {
             throw new ApiError(403, "forbidden", "Esta tela é para quem cuida e para o responsável.");
         }

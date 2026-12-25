@@ -16,13 +16,22 @@ public static class PlanWriter
     private static readonly TimeSpan PastTolerance = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DeleteWindow = TimeSpan.FromHours(24);
 
+    /// <param name="id">O do aparelho; repetido por quem o criou, devolve o item que já existe.</param>
     public static async Task<PlanItem> CreateAsync(
         ZelarDbContext database, Guid userId, Guid patientId, PlanItemKind kind, PlanData data,
-        DateTimeOffset? requested, bool confirmAllergy, DateTimeOffset now, CancellationToken cancellationToken)
+        DateTimeOffset? requested, bool confirmAllergy, DateTimeOffset now, CancellationToken cancellationToken,
+        Guid? id = null)
     {
         var effectiveFrom = EffectiveFrom(requested, now);
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
+        if (await database.WasCreatedAsync(patientId, userId, nameof(PlanItem), id, cancellationToken))
+        {
+            return await database.PlanItems.Include(item => item.Versions).SingleOrDefaultAsync(
+                item => item.Id == id && item.PatientId == patientId && item.Kind == kind, cancellationToken)
+                ?? throw ClientIds.InUse();
+        }
+
         if (!confirmAllergy)
         {
             CheckAllergy(data, patient);
@@ -30,6 +39,7 @@ public static class PlanWriter
 
         var item = new PlanItem
         {
+            Id = ClientIds.OrNew(id),
             PatientId = patientId,
             Kind = kind,
             CreatedAt = now,
@@ -225,7 +235,7 @@ public static class PlanWriter
             action == PlanAction.Deleted ? null : PlanQueries.Fields(version));
         await Notifier.PlanChangedAsync(database, item, version, now, cancellationToken);
 
-        await database.SaveChangesAsync(cancellationToken);
+        await database.SaveNewAsync("PK_PlanItems", cancellationToken);
     }
 
     /// <summary>"A cada X horas" conta desde o dia em que este horário passou a valer.</summary>

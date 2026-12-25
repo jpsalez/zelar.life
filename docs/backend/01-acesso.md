@@ -196,3 +196,15 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **D12. Exclusão pendente** bloqueia escritas? *Recomendo:* não; só mostra o aviso.
 - **D13. Plantões de quem perde o papel:** se a pessoa perdeu o acesso, o turno em andamento é encerrado (3.1); a 3.2 cancela os futuros e os devolve em `vacatedShifts` (`04-turnos.md`, regra 20).
 - **D14. Foto do paciente** (spec 09, "Fora"): não construir.
+
+## 8. Faltas da API fechadas depois da 7.2, como ficou
+
+- **Id do aparelho.** `POST /patients` e `POST /patients/{id}/invitations` aceitam `id` opcional (regra em `00-arquitetura.md`, Identificadores). O paciente reenviado pela mesma conta devolve o já criado (o consentimento não é gravado de novo); o id de paciente de outra conta dá 409 `id_in_use`. O convite reenviado com o mesmo id devolve o convite com `"code": null` (o campo vem, nulo): o servidor só guarda o hash e gerar outro invalidaria o link que talvez já tenha sido entregue. Quem perdeu a resposta chama `POST .../invitations/{id}/resend` para ter um link. A resposta do convite traz `status` (`pending`, `expired`, `used`, `canceled`, `declined`): na lista só aparecem os dois primeiros; a criação reenviada de um convite já cancelado ou respondido devolve 201 com a situação dele.
+- **"Sem cuidador fixo".** `Patient.NoCoverage` (migração `ApiGapsAfterIntegration`): `noCoverage` em `POST /patients` (padrão `false`), em `PATCH .../profile` e na resposta da ficha. Ligado, a cobertura esperada é nenhuma (`Coverage.Gaps` devolve vazio: Escala, agenda, "Me prontifico", aviso de turno vago e relatório). Ligado com faixas de cobertura é 400 (`errors.noCoverage`): para ligar numa ficha com faixas, enviar junto `coverage: []`.
+- **Convite.** `GET /invitations/{code}` responde `declined` para o recusado (antes vinha `canceled`). Com token, traz `alreadyMember` (vínculo ativo com o paciente do convite); sem token o campo não vem. A rota é anônima: com a sessão vencida ela responde como a quem não tem conta, sem 401 e sem o campo.
+- **"Já cuidou".** O item de paciente (`GET /patients`, criar e aceitar convite) traz `hadShift`: a conta já iniciou algum turno com aquele paciente. É a mesma consulta que libera a lista de passagens ao familiar (`ShiftRules.HadShiftAsync`).
+
+### Anotado para depois
+
+- Dois `POST /patients` simultâneos com o mesmo id e a mesma conta: não há paciente para travar antes de ele existir, então o que esbarra na chave primária procura de novo e devolve 201 com o paciente que o outro criou. `id_in_use` fica só para o id de outra conta.
+- `hadShift` não é recalculado no aparelho: muda quando a lista de pacientes é lida de novo.

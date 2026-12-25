@@ -253,6 +253,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
             audit.Property(entry => entry.Before).HasColumnType("jsonb");
             audit.Property(entry => entry.After).HasColumnType("jsonb");
             audit.HasIndex(entry => new { entry.PatientId, entry.At });
+            audit.HasIndex(entry => entry.EntityId);
         });
     }
 

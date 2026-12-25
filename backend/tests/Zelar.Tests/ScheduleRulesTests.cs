@@ -47,7 +47,7 @@ public class ScheduleRulesTests
         var night = Window(new(22, 0), new(6, 0), [1]);
         var taken = new TimeRange(Local(7, 23), Local(8, 2));
 
-        var gaps = Coverage.Gaps([night], [taken], Monday, Monday.AddDays(2), SaoPaulo);
+        var gaps = Coverage.Gaps(PatientIn(SaoPaulo), [night], [taken], Monday, Monday.AddDays(2));
 
         Assert.Equal(
             [new(Local(7, 22), Local(7, 23)), new(Local(8, 2), Local(8, 6))], gaps);
@@ -58,9 +58,18 @@ public class ScheduleRulesTests
     {
         TimeRange[] taken = [new(Local(7, 8), Local(7, 16)), new(Local(7, 10), Local(7, 12))];
 
-        var gaps = Coverage.Gaps([], taken, Monday, Monday.AddDays(1), SaoPaulo);
+        var gaps = Coverage.Gaps(PatientIn(SaoPaulo), [], taken, Monday, Monday.AddDays(1));
 
         Assert.Equal([new(Local(7, 0), Local(7, 8)), new(Local(7, 16), Local(8, 0))], gaps);
+    }
+
+    [Fact]
+    public void Sem_cuidador_fixo_nenhum_horario_fica_vago()
+    {
+        var patient = PatientIn(SaoPaulo);
+        patient.NoCoverage = true;
+
+        Assert.Empty(Coverage.Gaps(patient, [], [], Monday, Monday.AddDays(7)));
     }
 
     [Fact]
@@ -68,7 +77,7 @@ public class ScheduleRulesTests
     {
         var day = new DateOnly(2030, 3, 10);
 
-        var gap = Assert.Single(Coverage.Gaps([], [], day, day.AddDays(1), "America/New_York"));
+        var gap = Assert.Single(Coverage.Gaps(PatientIn("America/New_York"), [], [], day, day.AddDays(1)));
 
         Assert.Equal(TimeSpan.FromHours(23), gap.End - gap.Start);
     }
@@ -80,6 +89,19 @@ public class ScheduleRulesTests
         "12x36" => new RotationRepeat(12, 36),
         "every_3_days" => new EveryNDaysRepeat(3),
         _ => new NoRepeat(),
+    };
+
+    private static Patient PatientIn(string timeZone) => new()
+    {
+        FullName = "Ana",
+        Nickname = "Ana",
+        BirthDate = new(1940, 1, 1),
+        Street = "Rua A",
+        Complement = "",
+        City = "São Paulo",
+        TimeZone = timeZone,
+        CreatedAt = default,
+        CreatedByUserId = Guid.NewGuid(),
     };
 
     private static CoverageWindow Window(TimeOnly from, TimeOnly to, int[] days) =>

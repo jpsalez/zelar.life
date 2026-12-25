@@ -102,11 +102,12 @@ public static class PatientAccess
         database.Consents.Active().SingleOrDefaultAsync(
             consent => consent.PatientId == patientId, cancellationToken);
 
+    /// <param name="message">Para a ação que não é uma alteração.</param>
     public static async Task<Consent> RequireConsentAsync(
-        ZelarDbContext database, Guid patientId, CancellationToken cancellationToken) =>
+        ZelarDbContext database, Guid patientId, CancellationToken cancellationToken,
+        string message = "Sem consentimento ativo, dados de saúde não podem ser alterados.") =>
         await FindConsentAsync(database, patientId, cancellationToken)
-        ?? throw new ApiError(
-            409, "consent_required", "Sem consentimento ativo, dados de saúde não podem ser alterados.");
+        ?? throw new ApiError(409, "consent_required", message);
 
     public static async Task RequireAiConsentAsync(
         ZelarDbContext database, Guid patientId, CancellationToken cancellationToken)

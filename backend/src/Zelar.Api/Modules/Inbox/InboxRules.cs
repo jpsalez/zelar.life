@@ -15,6 +15,7 @@ public enum InboxAction
     View,
     Volunteer,
     StartShift,
+    ConfirmFollowing,
 }
 
 /// <summary>Os assuntos dos itens: o que, resolvido, os tira da caixa.</summary>
@@ -89,8 +90,10 @@ public static class InboxRules
         return kind switch
         {
             InboxKind.VolunteerRequested => [InboxAction.Approve, InboxAction.Reject],
-            InboxKind.ShiftAssigned or InboxKind.ShiftChanged or InboxKind.ShiftUnconfirmed =>
-                [InboxAction.ConfirmShift, InboxAction.DeclineShift],
+            InboxKind.ShiftAssigned or InboxKind.ShiftChanged => [InboxAction.ConfirmShift, InboxAction.DeclineShift],
+            // A última só é oferecida no dia de uma série.
+            InboxKind.ShiftUnconfirmed =>
+                [InboxAction.ConfirmShift, InboxAction.DeclineShift, InboxAction.ConfirmFollowing],
             InboxKind.ShiftReminder or InboxKind.LateShiftStart => [InboxAction.StartShift, InboxAction.View],
             InboxKind.Question => [InboxAction.Reply],
             InboxKind.MedicationChanged => [InboxAction.ConfirmChange, InboxAction.View],

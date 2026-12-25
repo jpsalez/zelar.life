@@ -35,11 +35,12 @@ public static class InboxQueries
         var rows = await items.AsNoTracking()
             .OrderByDescending(item => item.HappenedAt).ThenByDescending(item => item.Id)
             .ToListAsync(cancellationToken);
+        var seriesDays = await SeriesDaysAsync(database, rows, cancellationToken);
         return
         [
             .. rows.GroupBy(item => (item.PatientId, Kind: GroupKind(item), Open: item.ResolvedAt == null))
                 .SelectMany(group => Collapse(
-                    group.Key.Kind, group.Key.Open, [.. group], roles[group.Key.PatientId], now))
+                    group.Key.Kind, group.Key.Open, [.. group], roles[group.Key.PatientId], now, seriesDays))
                 // A emergência aberta vem antes de tudo.
                 .OrderByDescending(item => item.Pending && item.Kind == InboxKind.Emergency)
                 .ThenByDescending(item => item.Pending).ThenByDescending(item => item.HappenedAt),
@@ -94,24 +95,56 @@ public static class InboxQueries
         return (item, await PatientAccess.RolesAsync(database, userId, item.PatientId, cancellationToken));
     }
 
-    public static InboxItemResponse Response(InboxItem item, Role[] roles, DateTimeOffset now)
+    /// <param name="seriesDays">Os turnos de série entre os assuntos; só a lista os lê, para oferecer a ação.</param>
+    public static InboxItemResponse Response(
+        InboxItem item, Role[] roles, DateTimeOffset now, IReadOnlySet<string>? seriesDays = null)
     {
         var open = item.ResolvedAt is null;
         return new(
             item.Id, item.PatientId, item.Kind, item.Title, item.Detail, item.HappenedAt, item.CreatedAt,
             item.ReadAt is not null, item.Pending && open, item.Alert,
-            open ? OfferedActions(item, roles, now) : [], item.SubjectId, item.Link,
+            open ? OfferedActions(item, roles, now, seriesDays) : [], item.SubjectId, item.Link,
             item.SubjectType == SubjectTypes.ShiftRequest ? item.SubjectId : null, item.Outcome);
     }
 
-    /// <summary>"Me prontifico" some quando já é tarde para um pedido (contrato 5.8).</summary>
-    private static InboxAction[] OfferedActions(InboxItem item, Role[] roles, DateTimeOffset now)
+    /// <summary>
+    /// "Me prontifico" some quando já é tarde para um pedido (contrato 5.8); "este e os seguintes" só existe no dia
+    /// de uma série.
+    /// </summary>
+    private static InboxAction[] OfferedActions(
+        InboxItem item, Role[] roles, DateTimeOffset now, IReadOnlySet<string>? seriesDays)
     {
-        var actions = InboxRules.ActionsOf(item.Kind, item.Pending, roles);
-        return item.Kind == InboxKind.ShiftVacant
-            && ScheduleRules.RequestExpiry(now, ShiftNotices.VacancyStart(item.SubjectId)) <= now
-                ? [.. actions.Where(action => action != InboxAction.Volunteer)]
-                : actions;
+        var tooLate = item.Kind == InboxKind.ShiftVacant
+            && ScheduleRules.RequestExpiry(now, ShiftNotices.VacancyStart(item.SubjectId)) <= now;
+        var inSeries = seriesDays?.Contains(item.SubjectId) == true;
+        return
+        [
+            .. InboxRules.ActionsOf(item.Kind, item.Pending, roles).Where(action => action switch
+            {
+                InboxAction.Volunteer => !tooLate,
+                InboxAction.ConfirmFollowing => inSeries,
+                _ => true,
+            }),
+        ];
+    }
+
+    private static async Task<HashSet<string>> SeriesDaysAsync(
+        ZelarDbContext database, List<InboxItem> items, CancellationToken cancellationToken)
+    {
+        var shiftIds = items
+            .Where(item => item.Kind == InboxKind.ShiftUnconfirmed && item.ResolvedAt is null)
+            .Select(item => Guid.Parse(item.SubjectId))
+            .ToList();
+        if (shiftIds.Count == 0)
+        {
+            return [];
+        }
+
+        var inSeries = await database.Shifts
+            .Where(shift => shiftIds.Contains(shift.Id) && shift.SeriesId != null)
+            .Select(shift => shift.Id)
+            .ToListAsync(cancellationToken);
+        return [.. inSeries.Select(id => id.ToString())];
     }
 
     public static Task<ExportedInboxItem[]> ExportAsync(
@@ -131,9 +164,10 @@ public static class InboxQueries
 
     /// <summary>"3 ou mais iguais viram um" (contrato 6): calculado na leitura, representado pelo mais novo.</summary>
     private static IEnumerable<InboxItemResponse> Collapse(
-        InboxKind groupKind, bool open, InboxItem[] items, Role[] roles, DateTimeOffset now)
+        InboxKind groupKind, bool open, InboxItem[] items, Role[] roles, DateTimeOffset now,
+        IReadOnlySet<string> seriesDays)
     {
-        var responses = items.Select(item => Response(item, roles, now)).ToArray();
+        var responses = items.Select(item => Response(item, roles, now, seriesDays)).ToArray();
         if (!open || responses.Length < GroupSize || !InboxRules.Groups(groupKind))
         {
             return responses;

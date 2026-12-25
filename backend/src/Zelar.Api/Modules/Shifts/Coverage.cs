@@ -9,15 +9,17 @@ public static class Coverage
     /// <summary>Até onde se procuram vagos a avisar; o job e a Caixa precisam enxergar o mesmo.</summary>
     public const int UpcomingDays = 8;
 
-    /// <summary>Sem nenhuma janela, a cobertura é o dia todo (contrato 14.1).</summary>
+    /// <summary>
+    /// Sem nenhuma janela, a cobertura é o dia todo (contrato 14.1); com "sem cuidador fixo", nenhuma.
+    /// </summary>
     public static List<TimeRange> Gaps(
-        IReadOnlyCollection<CoverageWindow> windows, IReadOnlyCollection<TimeRange> taken, DateOnly from, DateOnly to,
-        string timeZoneId)
+        Patient patient, IReadOnlyCollection<CoverageWindow> windows, IReadOnlyCollection<TimeRange> taken,
+        DateOnly from, DateOnly to)
     {
         var gaps = new List<TimeRange>();
-        for (var day = from; day < to; day = day.AddDays(1))
+        for (var day = from; day < to && !patient.NoCoverage; day = day.AddDays(1))
         {
-            foreach (var required in Merge(RequiredOn(day, windows, timeZoneId)))
+            foreach (var required in Merge(RequiredOn(day, windows, patient.TimeZone)))
             {
                 gaps.AddRange(Subtract(required, taken));
             }

@@ -73,6 +73,7 @@ public static class InboxActions
         InboxAction.Approve => "aprovou",
         InboxAction.Reject => "recusou",
         InboxAction.ConfirmShift => "confirmou",
+        InboxAction.ConfirmFollowing => "confirmou este e os seguintes",
         InboxAction.DeclineShift => "avisou que não pode",
         InboxAction.Reply => "respondeu",
         InboxAction.ConfirmChange => "confirmou que viu",
@@ -102,6 +103,8 @@ public static class InboxActions
                 database, userId, patientId, subjectId, now, cancellationToken),
             InboxAction.ConfirmShift => ShiftAnswers.ConfirmAsync(
                 database, userId, patientId, subjectId, now, cancellationToken),
+            InboxAction.ConfirmFollowing => ShiftAnswers.ConfirmAsync(
+                database, userId, patientId, subjectId, now, cancellationToken, Scope.Following),
             InboxAction.DeclineShift when isSeries => ShiftAnswers.DeclineSeriesAsync(
                 database, userId, patientId, subjectId, request.Text, now, cancellationToken),
             InboxAction.DeclineShift => ShiftAnswers.DeclineAsync(

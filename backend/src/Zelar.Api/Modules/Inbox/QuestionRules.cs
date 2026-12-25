@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
 
@@ -53,9 +54,30 @@ public static class QuestionRules
         database.Add(question);
         database.AddAudit(patientId, userId, "create", nameof(Question), question.Id, now);
         await Notifier.QuestionAskedAsync(database, question, cancellationToken);
+        await MarkSuggestionSentAsync(database, question, cancellationToken);
         await database.SaveNewAsync("PK_Questions", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (await ResponseAsync(database, question, cancellationToken), true);
+    }
+
+    /// <summary>
+    /// "Sugerir ao responsável" envia a dúvida com o id da resposta do assistente: o cartão dela não pode voltar a
+    /// oferecer o envio.
+    /// </summary>
+    private static async Task MarkSuggestionSentAsync(
+        ZelarDbContext database, Question question, CancellationToken cancellationToken)
+    {
+        var reply = await (
+            from message in database.AssistantMessages
+            join conversation in database.Conversations on message.ConversationId equals conversation.Id
+            where message.Id == question.Id && message.Reply != null
+                && conversation.PatientId == question.PatientId && conversation.UserId == question.AuthorUserId
+            select message).SingleOrDefaultAsync(cancellationToken);
+        if (reply is not null
+            && ReplyBody.Parse(reply.Reply!) is { Kind: ReplyKind.NoPermission, Resolved: null } card)
+        {
+            reply.Reply = (card with { Resolved = ProposalAnswers.Sent }).ToJson();
+        }
     }
 
     public static async Task<QuestionResponse> AnswerAsync(

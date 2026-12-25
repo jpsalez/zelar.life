@@ -96,7 +96,9 @@ public record NewPatientRequest(
     string Nickname,
     DateOnly BirthDate,
     AddressData Address,
-    ConsentInput Consent);
+    ConsentInput Consent,
+    bool NoCoverage = false,
+    Guid? Id = null);
 
 public record ProfileChanges
 {
@@ -135,6 +137,7 @@ public record ProfileChanges
     [MaxLength(21, ErrorMessage = "Use até 21 janelas.")]
     [Items(ErrorMessage = "Há uma janela vazia.")]
     public CoverageData[]? Coverage { get; init; }
+    public bool? NoCoverage { get; init; }
     public RoutineChanges? Routine { get; init; }
 
     /// <summary>Sem consentimento só o endereço muda, porque é usado na emergência.</summary>
@@ -142,13 +145,13 @@ public record ProfileChanges
     public bool ChangesMoreThanAddress =>
         FullName is not null || Nickname is not null || BirthDate is not null || ChangesHealthPlan
         || Conditions is not null || Allergies is not null || Mobility is not null || Personality is not null
-        || Coverage is not null || Routine is not null;
+        || Coverage is not null || NoCoverage is not null || Routine is not null;
 }
 
 public record ProfileResponse(
     string FullName, string Nickname, DateOnly BirthDate, AddressData Address, HealthPlanData? HealthPlan,
     string[] Conditions, string[] Allergies, string Mobility, string Personality, CoverageData[] Coverage,
-    RoutineData Routine, string TimeZone, uint Version)
+    bool NoCoverage, RoutineData Routine, string TimeZone, uint Version)
 {
     public static ProfileResponse From(Patient patient, IEnumerable<CoverageWindow> coverage, string meals) => new(
         patient.FullName, patient.Nickname, patient.BirthDate,
@@ -157,17 +160,19 @@ public record ProfileResponse(
         patient.Conditions, patient.Allergies, patient.Mobility, patient.Personality,
         [.. coverage.Select(window => new CoverageData(
             window.Days, TimeText.Format(window.From), TimeText.Format(window.To)))],
-        new(TimeText.Format(patient.WakeUp), meals, TimeText.Format(patient.Bedtime)),
+        patient.NoCoverage, new(TimeText.Format(patient.WakeUp), meals, TimeText.Format(patient.Bedtime)),
         patient.TimeZone, patient.Version);
 }
 
+/// <param name="HadShift">Quem consulta já fez um turno com o paciente: lê as próprias passagens.</param>
 public record PatientListItem(
     Guid Id, string Name, DateOnly BirthDate, Role[] Roles, bool HasAllergy, bool AssistantOff, bool ConsentRevoked,
-    DateTimeOffset? DeleteAt, string TimeZone)
+    DateTimeOffset? DeleteAt, string TimeZone, bool HadShift)
 {
-    public static PatientListItem From(Patient patient, Membership membership, Consent? consent) => new(
-        patient.Id, patient.Nickname, patient.BirthDate, membership.Roles, patient.Allergies.Length > 0,
-        consent is not { AiProcessing: true }, consent is null, patient.DeleteAt, patient.TimeZone);
+    public static PatientListItem From(Patient patient, Membership membership, Consent? consent, bool hadShift) =>
+        new(
+            patient.Id, patient.Nickname, patient.BirthDate, membership.Roles, patient.Allergies.Length > 0,
+            consent is not { AiProcessing: true }, consent is null, patient.DeleteAt, patient.TimeZone, hadShift);
 }
 
 public record ConsentResponse(

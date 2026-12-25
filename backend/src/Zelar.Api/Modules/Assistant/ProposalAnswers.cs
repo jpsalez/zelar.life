@@ -9,7 +9,7 @@ namespace Zelar.Api.Modules.Assistant;
 public class ProposalAnswers(ZelarDbContext database, IEnumerable<IAssistantTool> tools, TimeProvider clock)
 {
     private const string Confirmed = "confirmed";
-    private const string Sent = "sent";
+    public const string Sent = "sent";
     private const string Cancelled = "cancelled";
 
     public async Task<Message> ConfirmAsync(

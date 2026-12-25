@@ -106,12 +106,13 @@ public static class ScheduleEndpoints
     }
 
     private static async Task<ShiftResponse> ConfirmAsync(
-        Guid patientId, Guid shiftId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        CancellationToken cancellationToken)
+        Guid patientId, Guid shiftId, ConfirmShiftRequest? request, ClaimsPrincipal principal,
+        ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var shift = await ShiftAnswers.ConfirmAsync(
-            database, principal.UserId(), patientId, shiftId, now, cancellationToken);
+            database, principal.UserId(), patientId, shiftId, now, cancellationToken,
+            request?.Scope ?? Scope.This);
         return await ShiftQueries.ResponseAsync(database, shift, now, cancellationToken);
     }
 

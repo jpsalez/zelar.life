@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Zelar.Api.Modules.Reports;
 
@@ -21,8 +22,11 @@ public record ReviewRequest(uint Version);
 
 public record ReportLinkResponse(string Url, DateTimeOffset ExpiresAt);
 
+/// <param name="LinkExpiresAt">Só do link ativo e não vencido.</param>
 public record ReportSummary(
-    Guid Id, ReportType Type, DateOnly From, DateOnly To, string GeneratedBy, DateTimeOffset GeneratedAt);
+    Guid Id, ReportType Type, DateOnly From, DateOnly To, string GeneratedBy, DateTimeOffset GeneratedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ReviewedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? LinkExpiresAt);
 
 public record ReportResponse(
     Guid Id, Guid PatientId, ReportType Type, DateOnly From, DateOnly To, string GeneratedBy,

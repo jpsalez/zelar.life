@@ -9,12 +9,26 @@ namespace Zelar.Api.Modules.Shifts;
 /// <summary>"Confirmar" e "Não posso", de quem foi escalado.</summary>
 public static class ShiftAnswers
 {
+    /// <param name="scope">Com os seguintes, confirma a série, como a ação da Caixa.</param>
     public static async Task<Shift> ConfirmAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Guid shiftId, DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Scope scope = Scope.This)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var shift = await LockOwnAsync(database, userId, patientId, shiftId, cancellationToken);
+        if (scope == Scope.Following && shift.SeriesId is { } seriesId)
+        {
+            var unanswered = await UnansweredAsync(database, seriesId, now, cancellationToken);
+            // Com os dias já confirmados um a um, ainda falta dizer à série que os próximos nascem confirmados.
+            if (unanswered.Count > 0 || shift is { CanceledAt: null, ConfirmedAt: not null })
+            {
+                var series = await database.ShiftSeries.SingleAsync(entity => entity.Id == seriesId, cancellationToken);
+                await ConfirmAllAsync(database, series, unanswered, userId, now, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return shift;
+            }
+        }
+
         if (shift.CanceledAt is null && shift.ConfirmedAt is not null)
         {
             return shift;
@@ -57,17 +71,33 @@ public static class ShiftAnswers
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>Confirma todos os plantões da série que ainda esperam resposta.</summary>
+    /// <summary>
+    /// Confirma todos os plantões da série que ainda esperam resposta; os dias gerados depois nascem confirmados.
+    /// </summary>
     public static async Task ConfirmSeriesAsync(
         ZelarDbContext database, Guid userId, Guid patientId, Guid seriesId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var (_, shifts) = await LockOwnSeriesAsync(database, userId, patientId, seriesId, now, cancellationToken);
-        shifts.ForEach(shift => Confirm(database, shift, userId, now));
-        await Notifier.ShiftsSettledAsync(database, shifts, now, cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
+        var (series, shifts) = await LockOwnSeriesAsync(
+            database, userId, patientId, seriesId, now, cancellationToken);
+        await ConfirmAllAsync(database, series, shifts, userId, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static async Task ConfirmAllAsync(
+        ZelarDbContext database, ShiftSeries series, List<Shift> unanswered, Guid userId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (series.ConfirmedAt is null)
+        {
+            series.ConfirmedAt = now;
+            database.AddAudit(series.PatientId, userId, "confirm", nameof(ShiftSeries), series.Id, now);
+        }
+
+        unanswered.ForEach(shift => Confirm(database, shift, userId, now));
+        await Notifier.ShiftsSettledAsync(database, unanswered, now, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>"Não posso" para o que ainda espera resposta; a série deixa de ganhar dias.</summary>

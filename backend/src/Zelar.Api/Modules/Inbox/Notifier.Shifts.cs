@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
@@ -51,6 +52,27 @@ public static partial class Notifier
             new(shift.PatientId, kind, subjectType, subjectId.ToString(), $"{key}:{shift.Id}", title,
                 await PeriodsAsync(database, shifts, now, cancellationToken), now),
             [shift.UserId], now, cancellationToken);
+    }
+
+    /// <summary>
+    /// O lembrete de turno sem confirmação toma o lugar do "Plantão escalado" (ou "alterado") que ainda pedia a mesma
+    /// resposta: fica um pedido por turno e pessoa. O da série também sai; o resto dela se confirma pela Escala.
+    /// </summary>
+    public static async Task ShiftRequestSupersededAsync(
+        ZelarDbContext database, Guid shiftId, IReadOnlyCollection<Guid> recipients, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var seriesId = await database.Shifts.Where(shift => shift.Id == shiftId)
+            .Select(shift => shift.SeriesId)
+            .SingleAsync(cancellationToken);
+        var (shiftText, seriesText) = (shiftId.ToString(), seriesId?.ToString());
+        var earlier = await database.InboxItems
+            .Where(item => recipients.Contains(item.RecipientUserId) && item.ResolvedAt == null && item.Pending
+                && (item.Kind == InboxKind.ShiftAssigned || item.Kind == InboxKind.ShiftChanged)
+                && ((item.SubjectType == SubjectTypes.Shift && item.SubjectId == shiftText)
+                    || (item.SubjectType == SubjectTypes.ShiftSeries && item.SubjectId == seriesText)))
+            .ToListAsync(cancellationToken);
+        await CloseAsync(database, earlier, now, cancellationToken);
     }
 
     /// <summary>

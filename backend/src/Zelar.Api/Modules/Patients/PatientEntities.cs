@@ -17,6 +17,9 @@ public class Patient
     public string Personality { get; set; } = "";
     public TimeOnly? WakeUp { get; set; }
     public TimeOnly? Bedtime { get; set; }
+
+    /// <summary>"Sem cuidador fixo": nenhuma cobertura é esperada, e a falta dela não vira horário vago.</summary>
+    public bool NoCoverage { get; set; }
     public string TimeZone { get; init; } = "America/Sao_Paulo";
     public int PlanVersion { get; set; }
     public DateTimeOffset? DeleteAt { get; set; }

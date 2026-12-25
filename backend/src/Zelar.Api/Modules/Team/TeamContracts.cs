@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
@@ -26,7 +27,8 @@ public record InvitationRequest(
     string Contact,
     [property: MinLength(1, ErrorMessage = "Escolha ao menos uma opção.")]
     [property: MaxLength(3, ErrorMessage = "Escolha até três opções.")]
-    Role[] Roles) : IValidatableObject
+    Role[] Roles,
+    Guid? Id = null) : IValidatableObject
 {
     public string NormalizedContact => Contact.Contains('@')
         ? Contact.Trim().ToLowerInvariant()
@@ -45,13 +47,14 @@ public record InvitationRequest(
 }
 
 /// <summary>O código só existe na resposta de criar e de reenviar: o servidor guarda apenas o hash.</summary>
+/// <param name="Status">Na lista, só pendente ou vencido; a criação reenviada pode trazer um já respondido.</param>
 public record InvitationResponse(
     Guid Id, string Name, string Relation, Role[] Roles, string Contact, DateTimeOffset SentAt,
-    DateTimeOffset ExpiresAt, bool Expired, string? Code)
+    DateTimeOffset ExpiresAt, bool Expired, InvitationStatus Status, string? Code)
 {
     public static InvitationResponse From(Invitation invitation, DateTimeOffset now, string? code = null) => new(
         invitation.Id, invitation.Name, invitation.Relation, invitation.Roles, invitation.Contact, invitation.SentAt,
-        invitation.ExpiresAt, invitation.ExpiresAt <= now, code);
+        invitation.ExpiresAt, invitation.ExpiresAt <= now, invitation.StatusAt(now), code);
 }
 
 public enum InvitationStatus
@@ -60,11 +63,14 @@ public enum InvitationStatus
     Used,
     Expired,
     Canceled,
+    Declined,
 }
 
 /// <summary>Visível sem conta: nada de saúde nem de contato.</summary>
+/// <param name="AlreadyMember">Só para quem está logado: se a conta já faz parte do cuidado deste paciente.</param>
 public record InvitationPreview(
-    string PatientName, string InvitedBy, Role[] Roles, DateTimeOffset ExpiresAt, InvitationStatus Status);
+    string PatientName, string InvitedBy, Role[] Roles, DateTimeOffset ExpiresAt, InvitationStatus Status,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AlreadyMember);
 
 public record DeclineRequest(
     [StringLength(500, ErrorMessage = "Use até 500 caracteres.")]

@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225032943_ReportTables";
+    public override string LastMigrationId => "20261225070354_ApiGapsAfterIntegration";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,8 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("Id");
+
+                b.HasIndex("EntityId");
 
                 b.HasIndex("PatientId", "At");
 
@@ -995,6 +997,9 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(60)
                     .HasColumnType("character varying(60)");
 
+                b.Property<bool>("NoCoverage")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("Personality")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1721,6 +1726,9 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("CaregiverUserId")
                     .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");

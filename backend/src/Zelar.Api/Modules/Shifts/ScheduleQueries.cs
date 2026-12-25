@@ -32,8 +32,7 @@ public static class ScheduleQueries
             .OrderBy(shift => shift.PlannedStart ?? shift.StartedAt).ThenBy(shift => shift.Id)
             .ToListAsync(cancellationToken);
         var windows = await PatientEndpoints.CoverageAsync(database, patientId, cancellationToken);
-        var gaps = Coverage.Gaps(
-            windows, [.. shifts.Select(shift => shift.PeriodAt(now))], from, to, patient.TimeZone);
+        var gaps = Coverage.Gaps(patient, windows, [.. shifts.Select(shift => shift.PeriodAt(now))], from, to);
         return new(
             await ShiftQueries.ResponsesAsync(database, shifts, now, cancellationToken), [.. gaps],
             [.. windows.Select(window => new CoverageData(
@@ -194,7 +193,7 @@ public static class ScheduleQueries
             .Within(Days(from, to, patient.TimeZone))
             .ToListAsync(cancellationToken);
         var windows = await PatientEndpoints.CoverageAsync(database, patient.Id, cancellationToken);
-        return Coverage.Gaps(windows, [.. shifts.Select(shift => shift.PeriodAt(now))], from, to, patient.TimeZone);
+        return Coverage.Gaps(patient, windows, [.. shifts.Select(shift => shift.PeriodAt(now))], from, to);
     }
 
     public static TimeRange Days(DateOnly from, DateOnly to, string timeZoneId) => new(

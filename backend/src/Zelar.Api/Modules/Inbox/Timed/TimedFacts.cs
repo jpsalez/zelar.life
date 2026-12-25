@@ -54,8 +54,8 @@ public record TimedFacts(
 
         var today = PatientTime.ToDate(now, state.Patient.TimeZone);
         var gaps = Coverage.Gaps(
-            state.Windows, [.. state.Shifts.Select(shift => shift.PeriodAt(now))], today, today.AddDays(Coverage.UpcomingDays),
-            state.Patient.TimeZone);
+            state.Patient, state.Windows, [.. state.Shifts.Select(shift => shift.PeriodAt(now))], today,
+            today.AddDays(Coverage.UpcomingDays));
         return Coverage.Upcoming(gaps, now, state.Patient.TimeZone);
     }
 }

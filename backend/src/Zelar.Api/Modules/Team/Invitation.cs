@@ -23,6 +23,15 @@ public class Invitation
 
     /// <summary>Sem aceite, recusa nem cancelamento; pode estar vencido.</summary>
     public bool IsUnanswered => AcceptedAt is null && CanceledAt is null && DeclinedAt is null;
+
+    public InvitationStatus StatusAt(DateTimeOffset now) => this switch
+    {
+        { AcceptedAt: not null } => InvitationStatus.Used,
+        { CanceledAt: not null } => InvitationStatus.Canceled,
+        { DeclinedAt: not null } => InvitationStatus.Declined,
+        _ when ExpiresAt <= now => InvitationStatus.Expired,
+        _ => InvitationStatus.Pending,
+    };
 }
 
 public static class InvitationQueries

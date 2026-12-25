@@ -52,7 +52,8 @@ public static class ReportQueries
 
     /// <summary>Do mais novo para o mais antigo.</summary>
     public static async Task<ReportSummary[]> ListAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var roles = await PatientAccess.RolesAsync(database, userId, patientId, cancellationToken);
         return await (
@@ -60,7 +61,11 @@ public static class ReportQueries
             where report.PatientId == patientId
             join user in database.Users on report.CreatedByUserId equals user.Id
             orderby report.CreatedAt descending, report.Id descending
-            select new ReportSummary(report.Id, report.Type, report.From, report.To, user.Name, report.CreatedAt))
+            select new ReportSummary(
+                report.Id, report.Type, report.From, report.To, user.Name, report.CreatedAt, report.ReviewedAt,
+                database.ReportLinks
+                    .Where(link => link.ReportId == report.Id && link.RevokedAt == null && link.ExpiresAt > now)
+                    .Max(link => (DateTimeOffset?)link.ExpiresAt)))
             .ToArrayAsync(cancellationToken);
     }
 

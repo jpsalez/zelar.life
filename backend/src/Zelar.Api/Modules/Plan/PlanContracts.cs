@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 
 namespace Zelar.Api.Modules.Plan;
 
-public record NewPlanItem<TData>(TData Input, DateTimeOffset? EffectiveFrom = null, bool ConfirmAllergy = false)
+public record NewPlanItem<TData>(
+    TData Input, DateTimeOffset? EffectiveFrom = null, bool ConfirmAllergy = false, Guid? Id = null)
     where TData : PlanData;
 
 public record PlanItemChange<TData>(
@@ -45,7 +46,8 @@ public record ContactData(
     [StringLength(30, ErrorMessage = "Use até 30 caracteres.")]
     string Phone,
     [StringLength(200, ErrorMessage = "Use até 200 caracteres.")]
-    string? Note = null);
+    string? Note = null,
+    Guid? Id = null);
 
 public record ContactChange(
     ContactKind Kind,

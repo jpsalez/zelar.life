@@ -43,6 +43,8 @@ public class ReportGeneration(
             return new(sent, []);
         }
 
+        // Só aqui: esperar uma geração em curso ou reenviar o que já foi gravado não gasta o limite.
+        limiter.Take(userId);
         var (report, roles) = await ReportRules.BuildAsync(
             database, userId, patient, draft, clock.GetUtcNow(), cancellationToken);
         if (!draft.WithoutAi && await AllowsAiAsync(patientId, cancellationToken))

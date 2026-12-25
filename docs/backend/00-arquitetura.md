@@ -71,7 +71,7 @@ Um módulo usa outro chamando a classe de regras dele, direto. Nada de eventos e
 
 ## 4. Padrões transversais
 
-**Identificadores.** `Guid` versão 7. O que nasce no aparelho (registro, emergência, turno, item de Reposição, foto) vem com o id do cliente. Repetir o mesmo id, do mesmo autor e paciente, devolve o existente com 200 e não duplica.
+**Identificadores.** `Guid` versão 7. O que nasce no aparelho (registro, emergência, turno, item de Reposição, foto) vem com o id do cliente. Repetir o mesmo id, do mesmo autor e paciente, devolve o existente com 200 e não duplica. Nas criações feitas pelas telas do responsável (item do plano, contato, turno ou série da escala, convite, paciente) o `id` é opcional: enviado, o reenvio devolve o existente com a mesma resposta de sucesso (201), sem repetir aviso nem auditoria; de outra pessoa ou paciente, 409 `id_in_use`; vazio, 400. Quem criou é lido da auditoria da criação (`ClientIds.WasCreatedAsync`, com índice em `AuditEntry.EntityId`), porque nem toda entidade guarda o autor; a busca é pelo id **e pelo tipo da entidade**, já que registro, dúvida, relatório e pedido de plantão também nascem com id do aparelho. O mesmo id enviado ao mesmo tempo em dois pacientes esbarra na chave primária (`SaveNewAsync`): quem cria grava a entidade antes de qualquer aviso com chave única, para que o erro seja `id_in_use` e não 500.
 
 **Tempo.** Instantes em `timestamptz` (UTC). O plano guarda hora local, interpretada no fuso do paciente (`Patient.TimeZone`, padrão `America/Sao_Paulo`). Todo "agora" vem de `TimeProvider`; é proibido `DateTime.Now` e `UtcNow`.
 

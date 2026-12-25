@@ -70,8 +70,8 @@ public static class SeriesGenerator
         LocalDate = date,
         PlannedStart = period.Start,
         PlannedEnd = period.End,
-        // Quem se escala já confirma.
-        ConfirmedAt = series.CaregiverUserId == series.CreatedByUserId ? now : null,
+        // Quem se escala já confirma, e quem confirmou a série não é perguntado a cada dia novo.
+        ConfirmedAt = series.CaregiverUserId == series.CreatedByUserId || series.ConfirmedAt is not null ? now : null,
         Note = series.Note,
         AgreementOnFile = series.AgreementOnFile,
         UpdatedAt = now,

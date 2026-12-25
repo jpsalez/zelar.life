@@ -77,12 +77,21 @@ public static class TimedNoticeJobs
         }
     }
 
+    /// <summary>O "Turno sem confirmação" de quem foi escalado; o dos responsáveis só informa.</summary>
+    private static bool AsksForConfirmation(Notice notice) =>
+        notice is { Kind: InboxKind.ShiftUnconfirmed, Pending: not false };
+
     private static async Task ApplyAsync(
         ZelarDbContext database, Changes changes, DateTimeOffset now, CancellationToken cancellationToken)
     {
         foreach (var due in changes.Missing)
         {
             await Notifier.NotifyAsync(database, due.Notice, due.Recipients, now, cancellationToken);
+            if (AsksForConfirmation(due.Notice))
+            {
+                await Notifier.ShiftRequestSupersededAsync(
+                    database, Guid.Parse(due.Notice.SubjectId), due.Recipients, now, cancellationToken);
+            }
         }
 
         // O horário que voltar a ficar vago é avisado de novo: o aviso sai em vez de só ser resolvido.

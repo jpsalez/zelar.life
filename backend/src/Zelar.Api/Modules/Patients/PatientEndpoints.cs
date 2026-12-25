@@ -5,6 +5,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Plan;
+using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -44,7 +45,16 @@ public static class PatientEndpoints
             from consent in consents.DefaultIfEmpty()
             orderby patient.CreatedAt
             select new { patient, membership, consent }).ToListAsync(cancellationToken);
-        return [.. rows.Select(row => PatientListItem.From(row.patient, row.membership, row.consent))];
+        var worked = await database.Shifts
+            .Where(shift => shift.UserId == userId && shift.StartedAt != null)
+            .Select(shift => shift.PatientId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. rows.Select(row => PatientListItem.From(
+                row.patient, row.membership, row.consent, worked.Contains(row.patient.Id))),
+        ];
     }
 
     private static async Task<IResult> CreateAsync(
@@ -60,19 +70,26 @@ public static class PatientEndpoints
             throw new ApiError(403, "forbidden", "Só o familiar responsável cadastra um paciente.");
         }
 
+        if (request.Id is { } id && await FindCreatedAsync(database, userId, id, cancellationToken) is { } existing)
+        {
+            return Results.Json(existing, statusCode: StatusCodes.Status201Created);
+        }
+
         var now = clock.GetUtcNow();
         var patient = new Patient
         {
+            Id = ClientIds.OrNew(request.Id),
             FullName = request.FullName.Trim(),
             Nickname = request.Nickname.Trim(),
             BirthDate = request.BirthDate,
             Street = request.Address.Street.Trim(),
             Complement = request.Address.Complement.Trim(),
             City = request.Address.City.Trim(),
+            NoCoverage = request.NoCoverage,
             CreatedAt = now,
             CreatedByUserId = userId,
         };
-        if (Validate(patient, [], now) is { Count: > 0 } errors)
+        if (ProfileRules.Validate(patient, [], now) is { Count: > 0 } errors)
         {
             return Results.ValidationProblem(errors);
         }
@@ -92,9 +109,43 @@ public static class PatientEndpoints
             after: ProfileResponse.From(patient, [], ""));
         database.AddAudit(
             patient.Id, userId, "create", nameof(Consent), consent.Id, now, after: ConsentResponse.From(consent));
-        await database.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await database.SaveNewAsync("PK_Patients", cancellationToken);
+        }
+        catch (ApiError error) when (error.Code == ClientIds.InUseCode)
+        {
+            // Dois envios ao mesmo tempo, sem trava que os ordene: o que perdeu devolve o que o outro criou.
+            database.ChangeTracker.Clear();
+            return Results.Json(
+                await FindCreatedAsync(database, userId, patient.Id, cancellationToken),
+                statusCode: StatusCodes.Status201Created);
+        }
+
         return Results.Json(
-            PatientListItem.From(patient, membership, consent), statusCode: StatusCodes.Status201Created);
+            PatientListItem.From(patient, membership, consent, hadShift: false),
+            statusCode: StatusCodes.Status201Created);
+    }
+
+    /// <summary>O paciente que esta conta já criou com o id do aparelho: o reenvio não cria outro.</summary>
+    private static async Task<PatientListItem?> FindCreatedAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
+    {
+        var patient = await database.Patients.SingleOrDefaultAsync(
+            entity => entity.Id == patientId, cancellationToken);
+        if (patient is null)
+        {
+            return null;
+        }
+
+        var membership = await database.Memberships.SingleOrDefaultAsync(
+            entity => entity.PatientId == patientId && entity.UserId == userId && entity.RemovedAt == null,
+            cancellationToken);
+        return patient.CreatedByUserId == userId && membership is not null
+            ? PatientListItem.From(
+                patient, membership, await PatientAccess.FindConsentAsync(database, patientId, cancellationToken),
+                await ShiftRules.HadShiftAsync(database, userId, patientId, cancellationToken))
+            : throw ClientIds.InUse();
     }
 
     private static async Task<ProfileResponse> GetProfileAsync(
@@ -136,9 +187,9 @@ public static class PatientEndpoints
             await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         }
 
-        Apply(request, patient);
-        var windows = request.Coverage is null ? coverage : ToWindows(patientId, request.Coverage);
-        if (Validate(patient, windows, now) is { Count: > 0 } errors)
+        ProfileRules.Apply(request, patient);
+        var windows = request.Coverage is null ? coverage : ProfileRules.ToWindows(patientId, request.Coverage);
+        if (ProfileRules.Validate(patient, windows, now) is { Count: > 0 } errors)
         {
             return Results.ValidationProblem(errors);
         }
@@ -218,85 +269,4 @@ public static class PatientEndpoints
             .Where(window => window.PatientId == patientId)
             .OrderBy(window => window.From).ThenBy(window => window.To)
             .ToListAsync(cancellationToken);
-
-    private static List<CoverageWindow> ToWindows(Guid patientId, CoverageData[] coverage) =>
-        [.. coverage
-            .Select(window => new CoverageWindow
-            {
-                PatientId = patientId,
-                Days = [.. window.Days.Distinct().Order()],
-                From = TimeText.Parse(window.From)!.Value,
-                To = TimeText.Parse(window.To)!.Value,
-            })
-            .OrderBy(window => window.From).ThenBy(window => window.To)];
-
-    private static void Apply(ProfileChanges changes, Patient patient)
-    {
-        patient.FullName = changes.FullName?.Trim() ?? patient.FullName;
-        patient.Nickname = changes.Nickname?.Trim() ?? patient.Nickname;
-        patient.BirthDate = changes.BirthDate ?? patient.BirthDate;
-        if (changes.Address is { } address)
-        {
-            patient.Street = address.Street.Trim();
-            patient.Complement = address.Complement.Trim();
-            patient.City = address.City.Trim();
-        }
-
-        if (changes.ChangesHealthPlan)
-        {
-            patient.HealthPlanName = changes.HealthPlan?.Name.Trim();
-            patient.HealthPlanNumber = changes.HealthPlan?.Number.Trim();
-        }
-
-        patient.Conditions = changes.Conditions is null ? patient.Conditions : Clean(changes.Conditions);
-        patient.Allergies = changes.Allergies is null ? patient.Allergies : Clean(changes.Allergies);
-        patient.Mobility = changes.Mobility?.Trim() ?? patient.Mobility;
-        patient.Personality = changes.Personality?.Trim() ?? patient.Personality;
-        if (changes.Routine?.WakeUp is { } wakeUp)
-        {
-            patient.WakeUp = TimeText.Parse(wakeUp);
-        }
-
-        if (changes.Routine?.Bedtime is { } bedtime)
-        {
-            patient.Bedtime = TimeText.Parse(bedtime);
-        }
-    }
-
-    private static string[] Clean(string[] items) =>
-        [.. items.Where(item => !string.IsNullOrWhiteSpace(item)).Select(item => item.Trim())];
-
-    private static Dictionary<string, string[]> Validate(
-        Patient patient, IEnumerable<CoverageWindow> coverage, DateTimeOffset now)
-    {
-        var errors = new Dictionary<string, string[]>();
-        if (patient.FullName.Length == 0)
-        {
-            errors["fullName"] = ["Escreva o nome."];
-        }
-
-        if (patient.Nickname.Length == 0)
-        {
-            errors["nickname"] = ["Escreva como a pessoa gosta de ser chamada."];
-        }
-
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(patient.TimeZone);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        if (patient.BirthDate == default || patient.BirthDate > today)
-        {
-            errors["birthDate"] = ["Informe a data de nascimento."];
-        }
-
-        if (patient.Street.Length == 0 || patient.City.Length == 0)
-        {
-            errors["address"] = ["O endereço é obrigatório: ele é informado ao 192 numa emergência."];
-        }
-
-        if (coverage.Any(window => window.Days.Length == 0 || window.Days.Any(day => day is < 0 or > 6)))
-        {
-            errors["coverage"] = ["Escolha os dias da semana."];
-        }
-
-        return errors;
-    }
 }

@@ -238,7 +238,7 @@ public sealed partial class PatientTests
         }
 
         await AssertErrorAsync(await AcceptAsync(guest, invitation), HttpStatusCode.Conflict, "invitation_invalid");
-        Assert.Equal("canceled", (await GetAsync(guest, InviteRoute(invitation)))["status"]!.GetValue<string>());
+        Assert.Equal("declined", (await GetAsync(guest, InviteRoute(invitation)))["status"]!.GetValue<string>());
         Assert.Empty((await GetAsync(owner, Route(patientId, "invitations"))).AsArray());
     }
 

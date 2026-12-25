@@ -5,6 +5,7 @@ using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
 
@@ -129,7 +130,8 @@ public static class InvitationEndpoints
     }
 
     private static async Task<InvitationPreview> PreviewAsync(
-        string code, ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+        string code, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var hash = Sessions.Hash(code);
         var row = await (
@@ -139,26 +141,28 @@ public static class InvitationEndpoints
             join user in database.Users on invitation.CreatedByUserId equals user.Id
             select new { invitation, patient.Nickname, user.Name }).SingleOrDefaultAsync(cancellationToken)
             ?? throw ApiError.NotFound();
-        var status = row.invitation switch
-        {
-            { AcceptedAt: not null } => InvitationStatus.Used,
-            { CanceledAt: not null } or { DeclinedAt: not null } => InvitationStatus.Canceled,
-            var open when open.ExpiresAt <= clock.GetUtcNow() => InvitationStatus.Expired,
-            _ => InvitationStatus.Pending,
-        };
-        return new(row.Nickname, row.Name, row.invitation.Roles, row.invitation.ExpiresAt, status);
+        bool? alreadyMember = principal.Identity?.IsAuthenticated == true
+            ? await database.Memberships.AnyAsync(
+                membership => membership.PatientId == row.invitation.PatientId
+                    && membership.UserId == principal.UserId() && membership.RemovedAt == null,
+                cancellationToken)
+            : null;
+        return new(row.Nickname, row.Name, row.invitation.Roles, row.invitation.ExpiresAt,
+            row.invitation.StatusAt(clock.GetUtcNow()), alreadyMember);
     }
 
     private static async Task<PatientListItem> AcceptAsync(
         string code, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
         CancellationToken cancellationToken)
     {
+        var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var (patient, membership) = await JoinAsync(
-            database, principal.UserId(), code, clock.GetUtcNow(), cancellationToken);
+        var (patient, membership) = await JoinAsync(database, userId, code, clock.GetUtcNow(), cancellationToken);
         var consent = await PatientAccess.FindConsentAsync(database, patient.Id, cancellationToken);
+        // Quem volta ao cuidado pode ter feito turnos antes de sair.
+        var hadShift = await ShiftRules.HadShiftAsync(database, userId, patient.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return PatientListItem.From(patient, membership, consent);
+        return PatientListItem.From(patient, membership, consent, hadShift);
     }
 
     private static async Task<IResult> DeclineAsync(

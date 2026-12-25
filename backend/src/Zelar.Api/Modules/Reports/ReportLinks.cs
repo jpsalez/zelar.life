@@ -18,7 +18,9 @@ public static class ReportLinks
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var (report, _) = await ReportQueries.LockAsync(database, userId, reportId, cancellationToken);
         ReportReview.Reviewed(report);
-        await PatientAccess.RequireConsentAsync(database, report.PatientId, cancellationToken);
+        await PatientAccess.RequireConsentAsync(
+            database, report.PatientId, cancellationToken,
+            "Sem consentimento ativo, o relatório não pode ser compartilhado por link.");
         await RevokeOfReportAsync(database, report, userId, now, cancellationToken);
         // Antes do novo: só pode haver um link sem cancelamento.
         await database.SaveChangesAsync(cancellationToken);

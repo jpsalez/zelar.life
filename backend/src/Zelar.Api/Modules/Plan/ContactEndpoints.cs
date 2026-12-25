@@ -24,8 +24,18 @@ public static class ContactEndpoints
         var userId = principal.UserId();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.Edit, cancellationToken);
+        if (await database.WasCreatedAsync(
+            patientId, userId, nameof(Contact), request.Id, cancellationToken))
+        {
+            var existing = await database.Contacts.SingleOrDefaultAsync(
+                contact => contact.Id == request.Id && contact.PatientId == patientId, cancellationToken)
+                ?? throw ClientIds.InUse();
+            return Results.Json(ContactResponse.From(existing), statusCode: StatusCodes.Status201Created);
+        }
+
         var contact = new Contact
         {
+            Id = ClientIds.OrNew(request.Id),
             PatientId = patientId,
             Kind = request.Kind,
             Name = request.Name.Trim(),
@@ -36,7 +46,7 @@ public static class ContactEndpoints
         database.AddAudit(
             patientId, userId, "create", nameof(Contact), contact.Id, clock.GetUtcNow(),
             after: ContactResponse.From(contact));
-        await database.SaveChangesAsync(cancellationToken);
+        await database.SaveNewAsync("PK_Contacts", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.Json(ContactResponse.From(contact), statusCode: StatusCodes.Status201Created);
     }

@@ -19,6 +19,13 @@ public static class ShiftRules
         CancellationToken cancellationToken) =>
         Covering(database, userId, patientId, at).AnyAsync(cancellationToken);
 
+    /// <summary>Se a pessoa já fez algum turno com o paciente.</summary>
+    public static Task<bool> HadShiftAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken) =>
+        database.Shifts.AnyAsync(
+            shift => shift.PatientId == patientId && shift.UserId == userId && shift.StartedAt != null,
+            cancellationToken);
+
     /// <summary>O turno em que a pessoa estava num instante.</summary>
     public static Task<Shift?> CoveringAsync(
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at,

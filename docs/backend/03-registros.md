@@ -113,7 +113,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 25. Texto de `reason`, `note` e `data` nunca vai para log, erro ou push.
 
 ### Offline (2.4)
-26. Idempotência: mesmo `id`, mesmo autor e paciente devolve o existente (200, `duplicate`) sem repetir aviso, mesmo que o corpo mude. `id` de outro autor ou paciente é `id_in_use`, sem revelar dado (C10.1).
+26. Idempotência: mesmo `id`, mesmo autor e paciente devolve o existente (200, `duplicate`) sem repetir aviso, se o conteúdo for o mesmo; com outro conteúdo, 409 `conflict` com o gravado (ver "Faltas da API fechadas depois da 7.2"; o `at` é comparado até o microssegundo, que é o que o banco guarda). `id` de outro autor ou paciente é `id_in_use`, sem revelar dado (C10.1).
 27. Três horários (C10.3): `At`, `CreatedAt`, `ReceivedAt`.
 28. `checkTime`: marcar quando `|X-Device-Time - agora do servidor| > 5 min`, ou `CreatedAt > ReceivedAt + 5 min`. Comparar `CreatedAt` antigo com o recebimento não serve: a fila envelhece sem o relógio estar errado. Com `checkTime`, o registro é aceito (C10.3).
 29. `planChanged` (C10.5): o registro tem `PlanItemId` e existe versão desse item posterior a `PlanVersion`, vigente em `At`, que mudou ou suspendeu (ou o item foi excluído). Mudança em outro item não marca. Só se compara quando `planVersion` veio; reativação posterior também marca. Vale no POST direto e na fila, só no lançamento (não na correção). Por isso é aceito o horário (ou o "se necessário") de qualquer versão do item, mesmo suspensa, excluída ou substituída.
@@ -202,6 +202,13 @@ Testes: `C1_6_Sem_consentimento_de_fotos_nao_entra`; `C3_9_Familiar_ve_so_as_sua
 11. **Refeição pela metade** vira `partial` sozinha? (spec 01, pergunta 1). *Recomendo:* não; a pessoa escolhe.
 12. **Decidido:** contador por paciente (`Patient.PlanVersion`), gravado em cada `PlanItemVersion`.
 13. **Foto:** quantidade e tamanho (spec 01, pergunta 3): a regra 39 é provisória. **`GET /app/version`** (spec 15) fica para a 7.4.
+
+## Faltas da API fechadas depois da 7.2, como ficou
+
+- **Mesmo id, outro conteúdo.** `POST .../records` com o id de um registro que a pessoa já gravou só é reenvio se o conteúdo for o mesmo: `taskId`, `status`, `at`, `data`, `reason`, `note` e, quando o gravado tem justificativa, `overLimitReason`. `createdAt`, `planVersion` e `confirmDuplicate` não contam. Diferente, responde 409 `conflict` com `current` (o registro gravado) e nada muda. Igual, segue devolvendo o existente com 200.
+- A comparação é com o que o registro dizia **ao nascer** (o "antes" da primeira correção, se houver; `RecordResend.Matches`): a fila reenvia o lançamento junto com a correção e o desfazer que vieram depois dele, e isso continua `duplicate`.
+- **Registro desfeito.** Pela rota direta, reenviar o id de um registro já desfeito dá 409 `conflict` com `current` (que traz `deletedAt`). Pela fila (`/sync/outbox`) o lançamento de um registro desfeito com o mesmo conteúdo segue `duplicate`, porque o desfazer está na mesma fila; com outro conteúdo, o item é `rejected` com `conflict`.
+- O assistente (`record_care`) não passa por essa conferência: a repetição dele é resolvida antes, pelo id da ação (`AgentWrites`).
 
 ## 8. Anotado para depois
 

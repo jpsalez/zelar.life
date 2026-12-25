@@ -19,7 +19,20 @@ public static class ScheduleWriter
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, actorId, patientId, Permission.Edit, cancellationToken);
+        var isSingle = input.Repeat is NoRepeat;
+        if (await database.WasCreatedAsync(
+            patientId, actorId, isSingle ? nameof(Shift) : nameof(ShiftSeries), input.Id, cancellationToken))
+        {
+            return await database.Shifts
+                .Where(shift => shift.PatientId == patientId
+                    && (isSingle ? shift.Id == input.Id : shift.SeriesId == input.Id))
+                .OrderBy(shift => shift.PlannedStart)
+                .ToListAsync(cancellationToken);
+        }
+
         var shifts = await AddAsync(database, actorId, patient, input, now, cancellationToken);
+        // Gravado antes do aviso: o id repetido em outro paciente esbarra na chave do turno, não na do aviso.
+        await database.SaveNewAsync(isSingle ? "PK_Shifts" : "PK_ShiftSeries", cancellationToken);
         await Notifier.ShiftScheduledAsync(
             database, shifts, InboxKind.ShiftAssigned, actorId, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
@@ -46,7 +59,8 @@ public static class ScheduleWriter
         // Grava antes, para o que saiu não contar como sobreposição.
         await database.SaveChangesAsync(cancellationToken);
         var shifts = await AddAsync(
-            database, actorId, patient, ScheduleRules.ForScope(input, shift, scope), now, cancellationToken,
+            database, actorId, patient, ScheduleRules.ForScope(input, shift, scope) with { Id = null }, now,
+            cancellationToken,
             removedDays);
         var kind = input.CaregiverId == shift.UserId ? InboxKind.ShiftChanged : InboxKind.ShiftAssigned;
         await Notifier.ShiftScheduledAsync(database, shifts, kind, actorId, now, cancellationToken);
@@ -171,7 +185,7 @@ public static class ScheduleWriter
 
         var shift = new Shift
         {
-            Id = Guid.CreateVersion7(),
+            Id = ClientIds.OrNew(input.Id),
             PatientId = patient.Id,
             UserId = input.CaregiverId,
             LocalDate = PatientTime.ToDate(period.Start, patient.TimeZone),

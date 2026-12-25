@@ -321,6 +321,10 @@ O custo por mensagem e a taxa de cache **medidos** ainda não existem: preencher
 13. O chat do front dita pela Web Speech API e o "motivo" grava áudio. **Recomendo** um só caminho (`useDictation`), pois a Web Speech não funciona no app Android.
 14. **Decidido:** `AssistantMessage.Content` é `json`.
 
+## Faltas da API fechadas depois da 7.2, como ficou
+
+- O cartão `no-permission` passa a ter desfecho: `resolved: "sent"`, gravado quando a dúvida é criada com o id da própria resposta (06-avisos). O front deve enviar a sugestão com `id` igual ao da mensagem do assistente e não oferecer o envio de novo quando `resolved` vier preenchido.
+
 ## Anotado para depois
 
 - 5.8, como ficou:

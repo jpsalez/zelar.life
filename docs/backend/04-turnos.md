@@ -97,7 +97,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 16. `scope=this`: altera ou cancela só aquele turno (na edição, sai da série). `scope=following`: corta a série (`Until` = véspera), cancela os futuros não iniciados e, na edição, cria nova série. Turno solto ignora o escopo. Editar ou cancelar turno iniciado ou passado é `shift_locked` (spec 04, pergunta 6).
 17. Turnos sobrepostos de pessoas diferentes são permitidos (aviso `overlap`). Da mesma pessoa no mesmo paciente, `validation`.
 18. "Não posso" cancela (`declined`), o horário volta a vago e o responsável é avisado (C5.6). `scope=following` vale para a série dali em diante. Pode ser usado antes ou depois de confirmar, enquanto não iniciado.
-19. Vagos são calculados, por dia local: cobertura necessária menos turnos não cancelados (os sem confirmação contam como ocupando). Sem nenhuma `CoverageWindow` (`Patients`), a cobertura é o dia todo, como no front (C14.1). Pedido de "Me prontifico" pendente **não** cobre (C5.7). O relatório do cuidado (10), que olha o passado, desconta só o trabalhado.
+19. Vagos são calculados, por dia local: cobertura necessária menos turnos não cancelados (os sem confirmação contam como ocupando). Sem nenhuma `CoverageWindow` (`Patients`), a cobertura é o dia todo, como no front (C14.1); com `Patient.NoCoverage` ("sem cuidador fixo"), nenhuma, e não há vago. Pedido de "Me prontifico" pendente **não** cobre (C5.7). O relatório do cuidado (10), que olha o passado, desconta só o trabalhado.
 20. Quem perde o papel de cuidador ou o acesso tem os turnos futuros não iniciados cancelados (`memberLeft`), as séries cortadas e os pedidos pendentes cancelados; o passado fica com o nome (C1.7). Se a pessoa perdeu o acesso (removida ou saiu), o turno em andamento é encerrado como no encerramento automático (regra 8). Expor `ShiftRules.RemoveCaregiver` para `Team`, que devolve os turnos que ficaram vagos.
 21. Cuidador sem outro papel não lê `P/schedule` (C5.5). `/me/agenda` junta os pacientes dele: os próprios turnos e os vagos futuros.
 22. "Me prontifico": o intervalo pedido precisa estar contido num vago futuro, senão `not_vacant`. Pessoas diferentes podem pedir o mesmo vago.
@@ -183,6 +183,19 @@ Testes: `C5_9_Descanso_10h59_avisa_11h_nao`; `C5_9_12x36_sem_acordo`; `C5_9_44h_
 8. **Quem exporta** (spec 04, pergunta 4): *Recomendo* só o responsável. As permissões "ver a escala completa" e "exportar turnos" estão em `00-arquitetura.md`.
 9. **Iniciar turno sem consentimento:** C1.5 fala em registro. *Recomendo:* bloquear, como registro, e permitir sempre o encerramento.
 10. **Quem tem cuidador e responsável ou familiar** vê as duas visões (spec 04, pergunta 1): a API já atende as duas; a escolha é da tela.
+
+## Faltas da API fechadas depois da 7.2, como ficou
+
+- **Id do aparelho.** `POST .../shifts` aceita `id` opcional: é o do turno ou, com repetição, o da série (regra em `00-arquitetura.md`, Identificadores). O reenvio devolve os turnos daquele id como estão agora, com 201, sem novo aviso. Na edição (`PUT`) o `id` do corpo é ignorado.
+- **Série confirmada.** `ShiftSeries.ConfirmedAt` (migração `ApiGapsAfterIntegration`) é gravado quando o cuidador confirma a série, pela Caixa ou por `POST .../shifts/{id}/confirm` com `{"scope": "following"}` no corpo (`this` é o padrão; sem corpo vale `this`). `following` tem o efeito da ação da Caixa: confirma todos os plantões futuros da série ainda sem resposta. Os dias que o job gera depois nascem confirmados. Trocar o cuidador ou o horário dos seguintes já cria outra série, que nasce sem confirmação; não há o que apagar na antiga.
+- `following` num turno já confirmado, sem nada da série esperando resposta, ainda grava a confirmação da série (uma vez): é o caso de quem confirmou os dias um a um. Repetir responde 200 com o turno.
+- Na Caixa, o "Turno sem confirmação" de um dia de série oferece também `confirm_following`, com o mesmo efeito (06-avisos).
+
+### Anotado para depois (destas faltas)
+
+- Confirmar dia a dia todos os plantões de uma série, sem nunca pedir `following`, não a marca como confirmada: os dias gerados depois voltam a pedir confirmação.
+- A resposta do turno não diz se a série está confirmada.
+- Turno avulso não guarda quem o criou: o reenvio por id usa a auditoria da criação.
 
 ## Anotado para depois
 

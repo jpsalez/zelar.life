@@ -76,15 +76,16 @@ public static class CareSections
     /// </summary>
     private static async Task<TimeRange[]> GapsAsync(ReportData data, CancellationToken cancellationToken)
     {
-        var (from, to, range, zone) = data.Period;
+        var (from, to, range, _) = data.Period;
         var worked = await data.Database.Shifts.AsNoTracking()
             .Where(shift => shift.PatientId == data.Patient.Id && shift.CanceledAt == null
                 && shift.StartedAt < range.End && (shift.EndedAt == null || shift.EndedAt > range.Start))
             .ToListAsync(cancellationToken);
         var windows = await PatientEndpoints.CoverageAsync(data.Database, data.Patient.Id, cancellationToken);
         var gaps = Coverage.Gaps(
-            windows, [.. worked.Select(shift => new TimeRange(shift.StartedAt!.Value, shift.EndedAt ?? data.Now))],
-            from, to.AddDays(1), zone);
+            data.Patient, windows,
+            [.. worked.Select(shift => new TimeRange(shift.StartedAt!.Value, shift.EndedAt ?? data.Now))],
+            from, to.AddDays(1));
         return
         [
             .. Coverage.Merge(gaps)

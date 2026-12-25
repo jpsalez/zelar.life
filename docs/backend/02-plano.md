@@ -142,3 +142,8 @@ Ajustes na fase 7: enviar `version`; tratar `allergy_match` (o front não tem o 
 - **D9. Decidido:** "Vi a mudança" é descrito e construído só em `05-passagem.md` (3.3).
 - **D10. Nome de campo:** a spec chama de `version` a versão do plano; a arquitetura usa `version` para concorrência. *Recomendo:* `planVersion` no `CarePlan` e `version` no item.
 - **D11. Alergia por nome:** só o nome comercial ou digitado é comparado; dipirona não acusa um nome de marca. É o que C2.9 pede; a tela não deve prometer mais.
+
+## 8. Faltas da API fechadas depois da 7.2, como ficou
+
+- `POST .../plan/medications`, `.../plan/routines` e `.../contacts` aceitam `id` opcional (regra em `00-arquitetura.md`, Identificadores). O reenvio do mesmo id por quem criou devolve o item ou o contato como está agora, com 201, sem nova versão do plano, aviso ou auditoria. O corpo do reenvio não é comparado com o gravado.
+- O contato apagado e o item excluído continuam "criados" para o id: o reenvio tardio do contato apagado dá 409 `id_in_use`; o do item excluído devolve o item.

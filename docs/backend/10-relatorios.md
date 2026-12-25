@@ -291,3 +291,10 @@ Em todos: cada número, data e hora da frase contra os fatos; quantas frases ca�
 - A suíte ainda cresce cerca de 1 MB de memória por teste; a causa não foi verificada.
 - **Advogado:** nome de terceiro em relato no PDF e no link (contrato 13); relato apagado depois da conferência continua no PDF; o nome do arquivo leva o apelido; o texto do aviso; o `AiDraft` na exportação.
 - O PDF não foi conferido em celular nem em leitor de tela, e não é PDF/UA.
+
+## 11. Faltas da API fechadas depois da 7.2, como ficou
+
+- **Limite.** A vaga do limite (20 em 10 minutos por pessoa) é tomada dentro de `ReportGeneration`, depois de `limiter.Start` e de conferir que o id ainda não foi gravado: o `POST` repetido enquanto a resposta é `in_progress` e o reenvio de um relatório já gravado não gastam vaga. O pedido recusado depois disso (`no_records`, `few_records`) ainda gasta.
+- **Lista.** `GET /patients/{id}/reports` traz em cada item `reviewedAt` (se conferido) e `linkExpiresAt` (só do link ativo e não vencido); ausentes quando não há.
+- **Mensagem.** `consent_required` ao criar link diz "Sem consentimento ativo, o relatório não pode ser compartilhado por link." (`PatientAccess.RequireConsentAsync` aceita a mensagem; as demais rotas mantêm o texto comum).
+- **Sem cuidador fixo.** Com `Patient.NoCoverage`, o relatório do cuidado não traz "Horários sem ninguém". Vale a ficha de hoje, como já valia para as faixas de cobertura.

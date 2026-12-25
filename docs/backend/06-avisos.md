@@ -201,6 +201,13 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - Medido na revisão, com 1.000 pacientes de 5 itens: rodada sem novidade em cerca de 0,2 s, sem travar ninguém; rodada com novidade para todos, de 13 a 18 s, um paciente por vez.
 - O resumo traz tarefas até as 20h (feitas, não feitas, sem registro), número de ocorrências e vagos dos próximos 7 dias, sem nomes nem texto livre, igual para todos.
 
+## Faltas da API fechadas depois da 7.2, como ficou
+
+- **Um pedido por turno e pessoa.** Quando o job cria "Turno sem confirmação" para o cuidador, o "Plantão escalado" ou "Plantão alterado" pendente dele para o mesmo turno é resolvido (`Notifier.ShiftRequestSupersededAsync`), inclusive o aviso da série a que o turno pertence. Confirmar ou recusar resolve todos os avisos pendentes do turno, como antes.
+- **Confirmar este e os seguintes.** O "Turno sem confirmação" de um dia que pertence a uma série traz, depois de `confirm_shift` e `decline_shift`, a ação `confirm_following`: confirma a série como `scope: following` (04-turnos) e o desfecho fica "Você confirmou este e os seguintes às HH:mm". No turno avulso a ação não é oferecida (`InboxQueries.OfferedActions`); assim quem ignorou o "Plantão escalado" da série até o primeiro lembrete não perde o "confirmar tudo" na Caixa.
+- **"Sugerir ao responsável".** A dúvida enviada com o id da resposta `no-permission` do assistente (mesma pessoa e paciente) grava `resolved: "sent"` nessa resposta, na mesma transação (`QuestionRules.AskAsync`). Id de resposta de outra pessoa não marca nada.
+- **Sem cuidador fixo.** Com `Patient.NoCoverage` não há turno vago a avisar.
+
 ## Anotado para depois
 
 - O resumo tem um link só (`/tarefas`); o contrato pede fontes, e um link por linha exige campo novo no aviso e a tela.

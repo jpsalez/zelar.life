@@ -31,19 +31,18 @@ public static class ReportEndpoints
 
     private static async Task<IResult> CreateAsync(
         Guid patientId, ReportDraft draft, ClaimsPrincipal principal, ReportResponses responses,
-        ReportGeneration generation, ReportLimiter limiter, CancellationToken cancellationToken)
+        ReportGeneration generation, CancellationToken cancellationToken)
     {
-        var userId = principal.UserId();
-        limiter.Take(userId);
-        var report = await generation.CreateAsync(userId, patientId, draft, cancellationToken);
+        var report = await generation.CreateAsync(principal.UserId(), patientId, draft, cancellationToken);
         return Results.Json(
             await responses.OfAsync(report, cancellationToken),
             statusCode: StatusCodes.Status201Created);
     }
 
     private static Task<ReportSummary[]> ListAsync(
-        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken) =>
-        ReportQueries.ListAsync(database, principal.UserId(), patientId, cancellationToken);
+        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        CancellationToken cancellationToken) =>
+        ReportQueries.ListAsync(database, principal.UserId(), patientId, clock.GetUtcNow(), cancellationToken);
 
     private static async Task<ReportResponse> GetAsync(
         Guid reportId, ClaimsPrincipal principal, ZelarDbContext database, ReportResponses responses,

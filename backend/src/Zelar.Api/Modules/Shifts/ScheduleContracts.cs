@@ -3,9 +3,10 @@ using Zelar.Api.Modules.Patients;
 namespace Zelar.Api.Modules.Shifts;
 
 /// <param name="Version">Só na edição: a do turno que está na tela.</param>
+/// <param name="Id">Só na criação: o do aparelho, para o turno ou, se repete, para a série.</param>
 public record ShiftInput(
     Guid CaregiverId, DateTimeOffset Start, DateTimeOffset End, Repeat Repeat, DateOnly? Until = null,
-    string? Note = null, bool AgreementOnFile = false, uint Version = 0);
+    string? Note = null, bool AgreementOnFile = false, uint Version = 0, Guid? Id = null);
 
 /// <summary>Só aquele turno, ou ele e os seguintes da série.</summary>
 public enum Scope
@@ -20,6 +21,8 @@ public record Schedule(ShiftResponse[] Shifts, TimeRange[] Gaps, CoverageData[] 
 public record OpenShift(Guid PatientId, string PatientName, DateTimeOffset Start, DateTimeOffset End);
 
 public record Agenda(ShiftResponse[] Shifts, OpenShift[] Open);
+
+public record ConfirmShiftRequest(Scope Scope = Scope.This);
 
 public record DeclineShiftRequest(string? Note = null);
 

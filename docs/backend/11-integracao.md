@@ -445,3 +445,81 @@ Não é tela do front: `/r/{token}` é servida pela API (o PDF, ou o texto "Este
 
 - Ícones à parte, a tela não tem desenho no Penpot.
 - Aviso de falta de internet próprio ("Precisa de internet para gerar o relatório."): vale a mensagem comum.
+
+## Faltas da API fechadas depois da 7.2
+
+O que o back-end passou a oferecer e o que o front precisa mudar em cada item. Detalhe nos módulos (01, 02, 03, 04, 06, 09, 10) e em `00-arquitetura.md` (Identificadores).
+
+1. **Id do aparelho na criação.** Gerar um `id` (UUID) no aparelho e enviá-lo no corpo de `POST` de item do plano (ao lado de `input`), contato, turno ou série (`/shifts`), convite e paciente; repetir o **mesmo** id ao tentar de novo depois de erro de rede. O reenvio responde 201 com o que já existe. `409 id_in_use`: o id já foi usado por outra pessoa ou em outro paciente (gerar outro); em `POST /patients` só vem quando o id é de outra conta, porque dois envios simultâneos da mesma conta recebem ambos 201 com o mesmo paciente. Convite reenviado volta com `"code": null` (o campo vem, nulo): se a primeira resposta se perdeu, chamar `POST .../invitations/{id}/resend` para ter o link. A resposta do convite traz `status`; a criação reenviada de um convite já cancelado devolve 201 com `status: "canceled"`: tratar como convite que não existe mais.
+2. **Registro com o mesmo id e outro conteúdo.** `POST .../records` pode responder `409 conflict` com `current` (o registro gravado, com `deletedAt` se foi desfeito). Não mostrar "Registrado": para mudar o que foi gravado usar a correção (`PUT`, com `current.version`); para lançar outro, gerar id novo. Na fila, o item volta `rejected` com `code: conflict`.
+3. **Dúvida sem permissão.** Enviar a sugestão com `id` igual ao da mensagem `no-permission`; depois disso a mensagem vem com `resolved: "sent"`: esconder o botão.
+4. **Sem cuidador fixo.** Ficha: campo `noCoverage` (ler em `GET .../profile`; enviar em `POST /patients` e `PATCH .../profile`). Ao ligar, enviar também `coverage: []`; ligado com faixas é 400 em `errors.noCoverage`. Com ele, `gaps` da Escala e `open` da agenda vêm vazios.
+5. **Convite.** `status` ganhou `declined` (tratar à parte de `canceled`). Chamando `GET /invitations/{code}` com o token, vem `alreadyMember`; sem token o campo não vem. Com a sessão vencida a rota responde como anônima (sem 401): o front, logado e sem o campo na resposta, renova a sessão e repete a chamada.
+6. **Série confirmada.** `POST .../shifts/{id}/confirm` aceita `{"scope": "following"}` para confirmar a série toda (padrão `this`; o corpo segue opcional). Os dias gerados depois já nascem `scheduled`. Vale também quando os dias já foram confirmados um a um.
+7. **Aviso duplicado.** Nada a mudar: a Caixa passa a ter um pedido pendente por turno e pessoa. O aviso da série some quando chega o primeiro "Turno sem confirmação" dela. Ação nova: o "Turno sem confirmação" de um dia de série traz `confirm_following` em `actions` (terceira, depois de `confirm_shift` e `decline_shift`); mostrar como "Confirmar este e os seguintes" e enviar por `POST /inbox/{id}/actions` como as outras.
+8. **Limite de relatórios.** Nada a mudar: a espera com `in_progress` e o reenvio do mesmo id não gastam mais o limite.
+9. **Lista de relatórios.** Cada item traz `reviewedAt` e `linkExpiresAt` (opcionais), que o front já lê.
+10. **Familiar que já cuidou.** O item de `GET /patients` traz `hadShift`: mostrar "Passagem de turno" no menu ao familiar com `hadShift: true`.
+11. **Mensagem de `consent_required` no link.** Nada a mudar: o texto do servidor já serve para a ação.
+
+## 7.4, como ficou
+
+Só o código do app na web (`frontend/`). Nenhum APK foi gerado, nada de Android foi instalado e nenhuma dependência entrou: service worker escrito à mão e IndexedDB direto.
+
+**O que entrou**
+
+- `public/sw.js` guarda a casca do app (HTML, JS, CSS, ícone). O build carimba a versão e a lista de arquivos (`vite.config.ts`). `/api`, `/r`, `/health` e outras origens nunca entram no cache. Só é registrado no build de produção.
+- `src/offline/`: `db.ts` (IndexedDB `zelar-offline`, de uma conta só), `reads.ts` (cópia das leituras), `outbox.ts` (a fila), `sender.ts` (o envio), `download.ts`, `access.ts` (perda de acesso), `network.ts`, `update.ts` (versão nova), `emergencyTerms.ts` (espelho de `EmergencyTerms.cs`), `start.ts` e `useOffline.ts`.
+- `src/pages/app/sync/`: faixa de estado no topo, tela `/envios` (no menu da conta), folha do item recusado e confirmação ao sair com fila.
+
+**O que funciona sem internet**
+
+- Abrir o app (depois de uma visita com rede) e ver o que foi guardado: pacientes, plano, ficha de emergência, faixas de sinais vitais, tarefas e registros avulsos dos dias vistos, passagem a receber, escala e agenda vistas, turno ativo. Ao abrir e ao reconectar, o app baixa de cada paciente o plano e a ficha de emergência (`/sync/changes`) e as tarefas, os avulsos e as faixas de hoje. A faixa mostra "Sem internet. Dados de hoje, HH:mm. O plano pode estar desatualizado."
+- Registrar cuidado (Fiz, Não fiz, outro registro, sinais vitais): aparece na hora como "aguardando envio", com a hora do toque. Corrigir e desfazer o que ainda não foi enviado mexe só na fila (a criação e a correção saem fundidas).
+- Emergência: 192, SMS pronto e ficha na hora; o aviso da família sai quando a rede volta, antes dos registros, por `POST /emergencies` com o mesmo id e a hora do toque. Sinal vital crítico e termo grave escrito ao assistente disparam no aparelho (o id da emergência é o da mensagem).
+- Mensagem ao assistente: fica guardada e só é enviada se a pessoa confirmar depois ("Você escreveu às HH:mm. Ainda é para enviar?").
+- O resto responde "Precisa de internet." à ação.
+
+**A fila**
+
+- Gravada antes de qualquer envio. Sai ao abrir o app, ao voltar a ele, ao reconectar e por nova tentativa (5 s, 15 s, 60 s, 5 min). Uma aba envia por vez (`navigator.locks`); as outras acompanham.
+- Emergência primeiro, por POST direto; o resto em lotes de 100 por `/sync/outbox`, na ordem de criação.
+- `internal_error` é tentado de novo até 5 vezes. Outra recusa não some: fica em `/envios` com o motivo, "Tentar de novo" e "Descartar". Em `conflict`, a folha mostra o que ficou gravado.
+- Com rede e fila vazia a escrita vai direto à API; só entra na fila sem rede, com falha de rede ou com fila pendente (para não passar na frente).
+
+**Dado guardado**
+
+- Só as leituras da lista em `reads.ts` (conversa, avisos, equipe e relatórios não ficam) e a fila. Leitura com mais de 8 dias é apagada.
+- Tudo é apagado ao sair da conta (com aviso se houver fila: "Sair e apagar") e quando outra conta entra no mesmo aparelho. Sessão derrubada sem sair: os dados ficam para a mesma conta voltar e enviar; ninguém os lê sem entrar.
+- Paciente que saiu da lista de `/patients`: a fila é enviada antes (o servidor aceita o que foi feito antes da remoção) e depois leituras e itens dele são apagados, com aviso.
+
+**Limites**
+
+- Na web não há cifra em repouso: o IndexedDB fica como o navegador o guarda. O navegador pode apagar o armazenamento por falta de espaço.
+- A fila só sai com o app aberto (sem envio em segundo plano). Sem lembretes locais nem push.
+- A fonte (Google Fonts) vem da rede: sem internet na primeira vez, vale a fonte do sistema.
+- `sw.js` precisa ser servido sem cache longo, senão a versão nova demora a aparecer (para a 7.3).
+- Aba aberta só percebe versão nova ao voltar ao app ou ao reconectar.
+
+**Faltas da API**
+
+- Não existe `/app/version` nem a recusa `app_outdated` por `X-App-Version`. O app já mostra "Atualize o app para enviar." se o código vier, mas não envia a versão.
+- O item recusado de `/sync/outbox` não traz `current`; em `conflict` o app busca o registro por `GET`.
+- Apagar um item do plano não faz a fila recusar o registro dele (o servidor aceita).
+
+**Ficou de fora**
+
+- Na fila: iniciar e encerrar turno, "Li e assumo", "Vi a mudança", foto, reposição. Sem rede respondem "Precisa de internet."
+- `dependsOn` e `appVersion` do `OutboxItem` da spec 15 (não há item que dependa de outro entre os que entram na fila).
+- Página `/app` de download, lembretes locais, som da emergência.
+- Item enviado é apagado, não fica como "enviado" em `/envios`.
+
+**O que falta para o APK** (nada disto foi executado)
+
+1. **Embrulho.** Adicionar Capacitor (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`), `npx cap init` com o id do app, `webDir: dist`, `npx cap add android`. Instalar JDK 17 e o SDK do Android. A API passa a ser chamada por URL absoluta (hoje é `/api` na mesma origem): variável de build com o endereço e CORS liberado para a origem do app. No APK os arquivos já vêm embutidos: não registrar o service worker.
+2. **Armazenamento.** Trocar o IndexedDB por SQLite cifrado com a chave no Keystore (só `db.ts` muda) e guardar ali também o token de renovação.
+3. **Permissões** (`AndroidManifest.xml`): `INTERNET`, `POST_NOTIFICATIONS` (Android 13+, pedida na primeira vez), `SCHEDULE_EXACT_ALARM` ou `USE_EXACT_ALARM` para lembrete na hora, `RECEIVE_BOOT_COMPLETED` para reagendar depois de reiniciar, `CAMERA` para a foto, `RECORD_AUDIO` para a voz. Intenções `tel:` e `sms:` já funcionam por link.
+4. **Notificações.** Lembretes locais agendados a partir das tarefas guardadas, com a mesma `tag` do push para não tocar duas vezes; push pelo Firebase (projeto, `google-services.json`, registro do token do aparelho na API); canal próprio para emergência. Envio da fila em segundo plano (tarefa periódica) para ela sair com o app fechado.
+5. **Versão.** Criar `/app/version` e a recusa `app_outdated` no servidor; enviar `X-App-Version`; página `/app` com o download.
+6. **Assinatura.** Gerar uma chave (`keytool`), guardá-la com cópia fora do repositório, configurar `signingConfigs` no Gradle e gerar com `./gradlew assembleRelease` (ou `bundleRelease`). A mesma chave em toda versão, senão o aparelho recusa a atualização. Registrar o desenvolvedor no Google antes de lançar (contrato 11.2).
+7. **Teste em aparelho real** com o roteiro "Pronto quando" da spec 15: modo avião com fechar e reabrir, atualização do APK com fila, lembrete que não toca duas vezes.

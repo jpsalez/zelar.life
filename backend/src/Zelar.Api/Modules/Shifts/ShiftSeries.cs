@@ -22,6 +22,12 @@ public class ShiftSeries
     public required Guid CreatedByUserId { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>
+    /// O cuidador confirmou a série: os dias gerados depois nascem confirmados. Trocar o cuidador ou o horário cria
+    /// outra série, que volta a pedir confirmação.
+    /// </summary>
+    public DateTimeOffset? ConfirmedAt { get; set; }
+
     /// <summary>Até onde os turnos já foram criados; o que ficou para trás não é recriado.</summary>
     public required DateOnly GeneratedThrough { get; set; }
     public uint Version { get; set; }
@@ -38,6 +44,7 @@ public class ShiftSeries
 
         return new()
         {
+            Id = ClientIds.OrNew(input.Id),
             PatientId = patient.Id,
             CaregiverUserId = input.CaregiverId,
             FirstDate = firstDate,

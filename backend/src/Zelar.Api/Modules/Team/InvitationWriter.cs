@@ -10,13 +10,24 @@ public static class InvitationWriter
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 
-    /// <returns>O código só existe aqui: o servidor guarda apenas o hash.</returns>
-    public static async Task<(Invitation Invitation, string Code)> CreateAsync(
+    /// <returns>
+    /// O código só existe aqui: o servidor guarda apenas o hash. No reenvio do mesmo id vem o convite já criado, sem
+    /// código, porque gerar outro invalidaria o link que a pessoa talvez já tenha.
+    /// </returns>
+    public static async Task<(Invitation Invitation, string? Code)> CreateAsync(
         ZelarDbContext database, Guid userId, Guid patientId, InvitationRequest request, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
         await PatientAccess.LockAsync(database, userId, patientId, Permission.Edit, cancellationToken);
+        if (await database.WasCreatedAsync(
+            patientId, userId, nameof(Invitation), request.Id, cancellationToken))
+        {
+            return (await database.Invitations.SingleOrDefaultAsync(
+                invitation => invitation.Id == request.Id && invitation.PatientId == patientId, cancellationToken)
+                ?? throw ClientIds.InUse(), null);
+        }
+
         var contact = request.NormalizedContact;
         var isMember = await (
             from membership in database.Memberships
@@ -47,6 +58,7 @@ public static class InvitationWriter
 
         var invitation = new Invitation
         {
+            Id = ClientIds.OrNew(request.Id),
             PatientId = patientId,
             Name = request.Name.Trim(),
             Relation = request.Relation.Trim(),
@@ -59,7 +71,7 @@ public static class InvitationWriter
         database.AddAudit(
             patientId, userId, "create", nameof(Invitation), invitation.Id, now,
             after: new { invitation.Name, invitation.Relation, invitation.Roles });
-        await database.SaveChangesAsync(cancellationToken);
+        await database.SaveNewAsync("PK_Invitations", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (invitation, code);
     }
