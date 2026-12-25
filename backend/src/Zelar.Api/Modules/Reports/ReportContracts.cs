@@ -17,18 +17,29 @@ public record QuestionsRequest(string[] Questions, uint Version);
 
 public record ReportAccountsRequest(Guid[] AccountIds, uint Version);
 
+public record ReviewRequest(uint Version);
+
+public record ReportLinkResponse(string Url, DateTimeOffset ExpiresAt);
+
 public record ReportSummary(
     Guid Id, ReportType Type, DateOnly From, DateOnly To, string GeneratedBy, DateTimeOffset GeneratedAt);
 
 public record ReportResponse(
     Guid Id, Guid PatientId, ReportType Type, DateOnly From, DateOnly To, string GeneratedBy,
     DateTimeOffset GeneratedAt, ReportHeader Header, ReportBlock[] Blocks, string[] Questions, Guid[] NoteIds,
-    bool WithoutAi, bool Incomplete, uint Version)
+    bool WithoutAi, bool Incomplete, uint Version, string? ReviewedBy, DateTimeOffset? ReviewedAt,
+    ReportLinkResponse? Link)
 {
-    public static ReportResponse Of(Report report, string generatedBy) => new(
+    public static ReportResponse Of(
+        Report report, string generatedBy, string? reviewedBy, ReportLinkResponse? link) => new(
         report.Id, report.PatientId, report.Type, report.From, report.To, generatedBy, report.CreatedAt,
         report.Header, report.Blocks, report.Questions, report.AccountIds, report.WithoutAi, report.Incomplete,
-        report.Version);
+        report.Version, reviewedBy, report.ReviewedAt, link);
 }
 
-public record ExportedReport(ReportResponse Report, SourceRecord[] Sources, JsonElement? AiDraft);
+/// <summary>Sem a URL: o arquivo exportado não pode abrir o relatório.</summary>
+public record ExportedReportLink(
+    string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
+
+public record ExportedReport(
+    ReportResponse Report, SourceRecord[] Sources, JsonElement? AiDraft, ExportedReportLink[] Links);

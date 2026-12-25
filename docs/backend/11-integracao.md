@@ -325,18 +325,123 @@ A API **não** aplica migrações ao subir (não há `Migrate` no `Program.cs`).
 
 - A Escala mostra "Precisa de você" com os mesmos avisos da Caixa (confirmar e aprovar), de todos os pacientes.
 - "Convite de outra pessoa" aparece como convite já usado ou "Você já faz parte do cuidado", com "Você está como {e-mail}. Não é você? Sair".
-- "Resumir com IA" não aparece com o resumo por regra vazio nem com o assistente desligado.
+- "Resumir com IA" não aparece com o resumo por regra vazio, com o resumo já editado nem com o assistente desligado.
+- O resumo só vai como editado quando o texto difere do resumo por regra.
+- O que é digitado na passagem fica na memória, por turno, até o envio ou a troca de conta. Se o turno foi encerrado em outro lugar, a página mostra o texto para copiar.
+- "Vou cuidar agora" e "Iniciar turno" levam à passagem.
+- Quem já é da equipe e abre um convite não vê Aceitar nem Recusar. Como o convite não diz isso, o app reconhece pelo nome do paciente e de quem convidou.
 - O familiar só vê "Passagem de turno" no menu enquanto está em turno.
+
+**Pendências do back-end**
+
+- Recusar convite sem conta.
+- `GET /invitations/{code}`: estado "recusado" (hoje vem `canceled`) e se a conta já está na equipe.
+- Confirmar uma série pela Escala (hoje só pelo aviso da Caixa; as rotas confirmam um turno).
+- Aviso duplicado: "Plantão escalado" e "Turno sem confirmação" do mesmo turno.
+- Convite na Caixa.
+- Familiar que já cuidou ver as próprias passagens pelo menu (o app só mostra o menu enquanto ele está em turno).
 
 **Limites da API**
 
-- Recusar convite exige conta.
 - Não há pedido de troca: só "Não posso".
-- Confirmar uma série de uma vez só existe pelo aviso da Caixa; as rotas da Escala confirmam um turno.
 - Desfazer na Caixa só existe para aprovar e recusar um pedido (`volunteer_requested`, 1 minuto); confirmar plantão, "Não posso" e "Me prontifico" não têm.
-- A Caixa não tem ação de convite nem de emergência (só "Ligar 192" e abrir).
+- A Caixa não tem ação de emergência (só "Ligar 192" e abrir).
 
 **Ficou de fora**
 
-- "Vou cuidar agora", em `/pacientes`, segue levando às Tarefas, com a faixa "Leia a passagem".
 - Fazer uma pergunta pela Caixa (as dúvidas nascem no assistente).
+
+## Ajustes do front vindos da 6.3 (para a tela de Relatório)
+
+Contrato completo da tela (`api/report.ts`), somando as seções da 6.1 e da 6.2. Todas as rotas em `/api/v1`, com o token da sessão. Cuidador não tem o menu; familiar que não é responsável só vê os próprios (os outros dão 404).
+
+### Rotas
+
+| Ação | Método e rota | Corpo | Resposta |
+|---|---|---|---|
+| Gerar | POST `/patients/{patientId}/reports` | `{ id, type, from, to, withoutAi, allowIncomplete }` | 201 `Report` |
+| Listar | GET `/patients/{patientId}/reports` | | `{ id, type, from, to, generatedBy, generatedAt }[]`, do mais novo ao mais antigo |
+| Ver | GET `/reports/{id}` | | `Report` |
+| Fontes | POST `/reports/{id}/sources` | `{ ids }` (até 10 000) | `{ id, at, by, description }[]` |
+| Relatos a escolher (família) | GET `/reports/{id}/selectable-accounts` | | `{ id, patientId, text, at, involved?, author, createdAt }[]` |
+| Editar, tirar, devolver frase | PUT `/reports/{id}/sentences/{sentenceId}` | `{ text, version }` ou `{ removed, version }` | `Report` |
+| Perguntas (médico) | PUT `/reports/{id}/questions` | `{ questions, version }` (até 20, de 300) | `Report` |
+| Relatos marcados (família) | PUT `/reports/{id}/accounts` | `{ accountIds, version }` | `Report` |
+| "Li e conferi" | POST `/reports/{id}/review` | `{ version }` | `Report` |
+| Baixar PDF | GET `/reports/{id}/pdf` | | `application/pdf` |
+| Criar link | POST `/reports/{id}/link` | | `Report` com `link` |
+| Cancelar link | DELETE `/reports/{id}/link` | | `Report` com `link: null` |
+
+`type`: `doctor`, `family`, `care`, `incidents`. `from` e `to`: `AAAA-MM-DD`, as duas entram, até 90 dias.
+
+### `Report`
+
+```ts
+{
+  id, patientId, type, from, to, generatedBy, generatedAt,
+  header: { name, age, conditions: string[], allergies: string[] },
+  blocks: { key, title, facts, items, charts, quotes, sentences }[],
+  questions: string[], noteIds: string[],
+  withoutAi: boolean, incomplete: boolean, version: number,
+  reviewedBy: string | null, reviewedAt: string | null,
+  link: { url: string, expiresAt: string } | null  // só o ativo; não há revokedAt
+}
+```
+
+O formato de cada bloco está nas seções da 6.1 e da 6.2.
+
+### Estados
+
+- **Sem revisão** (`reviewedAt` nulo): "Baixar PDF" e "Criar link" desligados, "Marque Li e conferi para baixar.". Marcar a caixa chama `review`; não há como desmarcar pela API.
+- **Conferido:** qualquer mudança (frase, pergunta, relato) devolve `reviewedAt` e `link` nulos: a caixa desmarca e o link enviado **deixa de funcionar** (avisar antes de editar um relatório com link).
+- **Link:** mostrar `expiresAt`, "Copiar link" (a `url` é sempre a mesma enquanto ativo) e "Cancelar link". Criar de novo cancela o anterior. Vencido ou cancelado, `link` vem nulo.
+- **PDF:** baixar por `fetch` com o token e salvar o blob; o nome está no `Content-Disposition` (`filename*`, UTF-8).
+- Antes de baixar ou criar link: "Este relatório tem dados de saúde. Envie só a quem deve ver." Com `noteIds` preenchido: "Inclui assuntos delicados com nome de quem escreveu.".
+- Consentimento retirado: ver e baixar continuam; `POST /link` dá `consent_required` e os links antigos caem.
+
+### Erros (`code`)
+
+| Onde | Erros |
+|---|---|
+| Gerar | `validation` (400), `forbidden` (403), `no_records`, `few_records`, `id_in_use`, `in_progress`, `conflict` (409), `rate_limited` (429), `ai_unavailable` (503) |
+| Editar frase, perguntas, relatos | `conflict` (com `current`), `validation`, `consent_required` (relatos não exigem), `not_found` |
+| Revisar | `conflict` (com `current`), `not_found` |
+| PDF | `review_required` (409), `busy` (503: "Muitos PDFs agora. Tente de novo."), `not_found` |
+| Criar link | `review_required`, `consent_required` (409), `not_found` |
+| Cancelar link | `not_found` (repetir não é erro) |
+
+`review_required` e `consent_required` trazem a `message` pronta.
+
+### Página pública do link
+
+Não é tela do front: `/r/{token}` é servida pela API (o PDF, ou o texto "Este link não vale mais."). Em desenvolvimento, **acrescentar `'/r/': 'http://localhost:5080'` ao proxy do `vite.config.ts`**, porque a `url` aponta para o endereço do site. O service worker, se houver, não deve responder por `/r/`.
+
+## 7.2 (parte 2), como ficou
+
+**O que entrou.** Relatório (`/relatorio` e `/relatorio/{id}`, `frontend/src/pages/app/report/`, `api/reports.ts`): escolher o tipo e o período, gerar, lista de anteriores, conferir (frases com as fontes, editar, tirar e devolver; perguntas ao médico; relatos marcados; gráficos em SVG), "Li e conferi", PDF e link de 7 dias. O cartão do assistente leva ao relatório gerado. O Vite repassa `/r/` (com a barra final, para não pegar `/relatorio`).
+
+**Decisões de tela**
+
+- "Novo" e "Anteriores" são abas; o tipo e o período são dois passos, também no computador. Não há painel da direita: "De onde veio", perguntas e relatos abrem na folha.
+- O item do menu aparece para quem tem papel de responsável ou de familiar, mesmo que também cuide. Fica depois de "Plano de cuidados".
+- O link continua visível enquanto está ativo, porque a API o devolve em toda leitura; há só um por relatório.
+- Frases tiradas ficam numa lista recolhida, com "Devolver", além do "Desfazer" de 8 s. Os registros de cada seção também ficam recolhidos.
+- Desvios da spec 07: "Baixar PDF" não é botão fixo (fica no fim do relatório); "editada por você" virou "Editada por {nome}"; no computador também são dois passos.
+- Gerar de novo depois de "Cancelar" uma geração com IA paga outra chamada. Se o relatório já tinha sido gravado, a tela avisa que ele está em "Anteriores".
+- Contagens "0" não são listadas na tela; o PDF lista todas.
+- "Conferido" ou "Link ativo" na lista dependem de `reviewedAt` e `linkExpiresAt` no item; sem os campos, nada aparece.
+- O aviso de conflito fica junto da ação que não gravou. Conferência ou link derrubados em outro lugar: a tela busca o relatório de novo ao baixar, criar ou copiar o link.
+- "Sem registros neste período." aparece na seção sem nada, como no PDF, e na que teve todas as frases tiradas.
+- O aviso de que não é laudo repete o texto do PDF (a API não o envia).
+- Sair da tela durante a geração não a cancela; o relatório fica em "Anteriores". Só "Cancelar" aborta.
+- Trocar de paciente com um relatório aberto volta para a lista.
+
+**Faltas da API**
+
+- GET `/patients/{id}/reports` ainda não traz `reviewedAt` nem `linkExpiresAt` (o front já os lê).
+- Não há histórico de links (vencidos e cancelados): só o ativo.
+
+**Ficou de fora**
+
+- Ícones à parte, a tela não tem desenho no Penpot.
+- Aviso de falta de internet próprio ("Precisa de internet para gerar o relatório."): vale a mensagem comum.

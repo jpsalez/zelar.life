@@ -247,3 +247,47 @@ Em todos: cada número, data e hora da frase contra os fatos; quantas frases ca�
 - A base de conhecimento tem poucos milhares de caracteres, perto do mínimo do cache: pode não ser guardada. Medir com chave.
 - O relatório proposto pelo assistente sai sem texto: a confirmação grava dentro de uma transação.
 - A geração não tem cancelamento próprio: fechar o pedido aborta a chamada, que já contou no limite.
+
+## 10. 6.3, como ficou
+
+### Revisão
+
+- POST `/reports/{id}/review` `{ version }`: grava quem e quando, congela o `Snapshot` (`ReportDocument`: cabeçalho, blocos sem as frases tiradas, perguntas, nomes, fuso; sem fontes nem texto de antes das edições) e audita `review`. Conferir de novo o já conferido não muda nada. Não exige consentimento: não grava dado de saúde novo.
+- Toda edição (frase, perguntas, relatos) passa pelo mesmo ponto: apaga a revisão **e cancela o link**, para o link antigo não voltar mostrando outro conteúdo quando conferirem de novo. O relato apagado ou corrigido só sai de relatório não conferido, como antes.
+
+### PDF
+
+- **QuestPDF 2026.9.2.** Licença conferida no `LICENSE.md` do pacote (versão 3.0, de 06/07/2026): a **Community** é gratuita, inclusive para uso comercial, para pessoa ou empresa com faturamento anual bruto **abaixo de US$ 1 milhão** (somadas as empresas sob o mesmo controle); empresa de capital aberto e setor público não podem, com qualquer faturamento. Partimos de que o dono do Zelar está abaixo do limite: **confirmar**. Quem passar tem 90 dias, contados do fim do período fiscal em que passou, para comprar a licença Professional ou parar de usar (a avaliação para quem não se enquadra não permite produção). `Settings.License = LicenseType.Community` em `ReportPdf`.
+- Fonte Lato, que vem no pacote; fontes do sistema não são usadas e nada é baixado. As bibliotecas nativas vêm no pacote (conferido em linux-x64). Caractere que a Lato não desenha (emoji, chinês) sai como quadrado.
+- A4, gerado sob demanda a partir do `Snapshot`, fora de transação, no máximo 2 por vez; quem espera a vez por 10 s recebe 503 `busy` (o download ou o uso já ficou na auditoria). Gráficos em SVG (faixa normal, círculo dentro, losango com o valor fora). Rodapé de cada página: a conferência (com "Texto feito por IA" só se sobrou alguma frase), o aviso "Este relatório não é um laudo e não substitui a avaliação de um profissional de saúde." (texto escolhido aqui, **confirmar com o advogado**) e a página.
+- Nome: o da regra 30, com o apelido do paciente, também na rota pública (ali `inline`).
+- Teto de 2000 itens por seção; o que passa vira "Outros N itens não entraram neste PDF.".
+- Medido nesta máquina (médico, 4 gráficos): 300 itens e 1080 pontos, 0,4 MB em 0,1 s; 2000 itens e 4000 pontos, 1,4 MB em 0,3 a 0,5 s; no teto (2000 de 5000 itens, 17 280 pontos), 5,2 MB em 0,8 s, 47 páginas.
+
+### Link e rota pública
+
+- Token: base64url do `ReportLink.Id` (16 bytes) seguido do HMAC-SHA256 dele (32). O id vai junto porque só o HMAC não permitiria achar o link; continua nada guardado além do id, e a comparação é em tempo constante.
+- Chave em `Reports:LinkKey` (32 caracteres ou mais); **sem ela a API não sobe**, nem fora de Development com a de desenvolvimento. A de desenvolvimento está em `appsettings.Development.json`, como a senha do banco. Trocar a chave invalida todos os links.
+- URL: `{App:WebUrl}/r/{token}`. Fora de Development, sem `App:WebUrl` a API não sobe; em Development vale `http://localhost:5173`. O token só é aceito na forma exata (64 caracteres base64url).
+- POST `/link` cancela o anterior e cria outro; a validade é de 7 dias, sem passar do prazo do relatório. Exige revisão e consentimento. DELETE é idempotente. Sem limite próprio de criação.
+- `GET /r/{token}`: token adulterado, vencido, cancelado, relatório sem revisão, expirado ou apagado respondem o mesmo 404 em texto, "Este link não vale mais.". Cabeçalhos `no-store`, `noindex`, `no-referrer`. 30 pedidos por minuto por IP (429), com um limitador guardado no contêiner de serviços: o do `AddRateLimiter` nunca é descartado e, nos testes, segurava cada API inteira (memória de 500 MB para 1 GB em 237 testes). Cada abertura audita `use` sem ator e sem IP.
+- O token não vai para o log: os diagnósticos de requisição já estavam em `Warning`, e o roteamento (`Routing.Matching`, que em Debug escreve o caminho) fica em `Information`.
+- O link é cancelado quando quem o criou deixa de alcançar o relatório (papel mudado, removido ou saiu) e, todos os do paciente, quando o consentimento é retirado. Consentir de novo não os traz de volta. Baixar o PDF logado continua valendo (leitura).
+- Exclusão do paciente: vale até o expurgo; durante os 7 dias do prazo o link continua abrindo.
+
+### Retenção, exportação e auditoria
+
+- `ReportJobs` apaga o relatório quando `ExpiresAt` chega, com o texto, o `AiDraft` e os links (cascata). A auditoria fica.
+- Exportação: `reviewedBy`, `reviewedAt` e `links[] { createdBy, createdAt, expiresAt, revokedAt }`, sem a URL.
+- Auditoria: `review` e `download` (`Report`); `create`, `revoke` e `use` (`ReportLink`).
+- O assistente não mudou.
+
+### Anotado para depois
+
+- **Publicação (7.3):** definir `Reports__LinkKey` (segredo, fora do repositório) e `App__WebUrl` (endereço público do site); o proxy precisa mandar `/r/` para a API e **não gravar esse caminho no log de acesso**; configurar os cabeçalhos encaminhados (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), senão o limite por IP vê só o do proxy.
+- **Publicação (7.3), para o token não vazar:** não ligar `IncludeScopes` no log (o escopo `RequestPath` levaria o token a toda linha); se entrar OpenTelemetry, mascarar `url.path`.
+- **Publicação (7.3):** com cabeçalhos encaminhados, a API só pode ser alcançável pelo proxy, senão `X-Forwarded-For` é forjável. Em IPv6 o limite é por endereço, e quem tem um /64 o contorna.
+- O limite por IP e o teto de 2 PDFs por vez (com o `busy`) são por instância.
+- A suíte ainda cresce cerca de 1 MB de memória por teste; a causa não foi verificada.
+- **Advogado:** nome de terceiro em relato no PDF e no link (contrato 13); relato apagado depois da conferência continua no PDF; o nome do arquivo leva o apelido; o texto do aviso; o `AiDraft` na exportação.
+- O PDF não foi conferido em celular nem em leitor de tela, e não é PDF/UA.

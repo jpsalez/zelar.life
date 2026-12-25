@@ -3,6 +3,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Reports;
 using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
@@ -41,6 +42,8 @@ public static class MemberWriter
                     database, patient, userId, actorId, now, cancellationToken);
             }
 
+            await ReportLinks.RevokeLostAsync(
+                database, patientId, userId, roles, actorId, now, cancellationToken);
             database.AddAudit(
                 patientId, actorId, "update", nameof(Membership), membership.Id, now,
                 new { membership.Roles }, new { Roles = roles });
@@ -101,6 +104,8 @@ public static class MemberWriter
             database, membership.PatientId, membership.UserId, now, cancellationToken);
         var vacated = await ShiftRules.RemoveCaregiverAsync(
             database, patient, membership.UserId, actorId, now, cancellationToken);
+        await ReportLinks.RevokeLostAsync(
+            database, membership.PatientId, membership.UserId, [], actorId, now, cancellationToken);
         database.AddAudit(
             membership.PatientId, actorId, action, nameof(Membership), membership.Id, now,
             new { membership.Roles });

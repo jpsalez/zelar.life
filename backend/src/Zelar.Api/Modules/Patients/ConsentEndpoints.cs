@@ -3,6 +3,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Records;
+using Zelar.Api.Modules.Reports;
 
 namespace Zelar.Api.Modules.Patients;
 
@@ -90,6 +91,7 @@ public static class ConsentEndpoints
             current.RevokedAt = now;
             current.RevokedByUserId = userId;
             database.AddAudit(patientId, userId, "revoke", nameof(Consent), current.Id, now);
+            await ReportLinks.RevokeOfPatientAsync(database, patientId, userId, now, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

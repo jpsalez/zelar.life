@@ -33,6 +33,7 @@ public class ScheduledJobs(
         await DeliveryQueue.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AssistantJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AccountRules.PurgeTextAsync(database, clock.GetUtcNow(), cancellationToken);
+        await ReportJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

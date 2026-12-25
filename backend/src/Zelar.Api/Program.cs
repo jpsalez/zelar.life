@@ -18,6 +18,8 @@ using Zelar.Api.Modules.Team;
 var builder = WebApplication.CreateBuilder(args);
 // O log de requisições traz o caminho, e o dos convites leva o código.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+// Em Debug o roteamento também escreve o caminho, que no link de relatório é a chave para abri-lo.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Routing.Matching", LogLevel.Information);
 builder.Services.AddDbContext<ZelarDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar")));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -44,6 +46,8 @@ builder.Services.AddSingleton<DeliveryBell>();
 builder.Services.AddSingleton<ReportLimiter>();
 builder.Services.AddScoped<ReportWriter>();
 builder.Services.AddScoped<ReportGeneration>();
+builder.Services.AddScoped<ReportResponses>();
+builder.Services.AddReportLinks();
 builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();
@@ -83,5 +87,6 @@ api.MapEmergencies();
 api.MapAssistant();
 api.MapMemory();
 api.MapReports();
+app.MapPublicReport();
 
 app.Run();

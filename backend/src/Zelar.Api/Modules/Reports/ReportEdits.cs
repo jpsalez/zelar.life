@@ -12,9 +12,9 @@ public static class ReportEdits
     private const int MaxQuestionLength = 300;
 
     public static Task<ReportResponse> SetQuestionsAsync(
-        ZelarDbContext database, Guid userId, Guid reportId, QuestionsRequest request, DateTimeOffset now,
-        CancellationToken cancellationToken) =>
-        EditAsync(database, userId, reportId, request.Version, now, async report =>
+        ZelarDbContext database, ReportResponses responses, Guid userId, Guid reportId, QuestionsRequest request,
+        DateTimeOffset now, CancellationToken cancellationToken) =>
+        EditAsync(database, responses, userId, reportId, request.Version, now, async report =>
         {
             if (report.Type != ReportType.Doctor)
             {
@@ -37,9 +37,9 @@ public static class ReportEdits
     /// <see cref="Report.AiDraft"/> como veio.
     /// </summary>
     public static Task<ReportResponse> SetSentenceAsync(
-        ZelarDbContext database, Guid userId, Guid reportId, Guid sentenceId, SentenceRequest request,
-        DateTimeOffset now, CancellationToken cancellationToken) =>
-        EditAsync(database, userId, reportId, request.Version, now, async report =>
+        ZelarDbContext database, ReportResponses responses, Guid userId, Guid reportId, Guid sentenceId,
+        SentenceRequest request, DateTimeOffset now, CancellationToken cancellationToken) =>
+        EditAsync(database, responses, userId, reportId, request.Version, now, async report =>
         {
             var current = report.Blocks.SelectMany(block => block.Sentences)
                 .SingleOrDefault(sentence => sentence.Id == sentenceId) ?? throw ApiError.NotFound();
@@ -88,9 +88,9 @@ public static class ReportEdits
 
     /// <summary>Os marcados entram como citação, na ordem do fato, sem reescrever (contrato 9.3a).</summary>
     public static Task<ReportResponse> SetAccountsAsync(
-        ZelarDbContext database, Guid userId, Guid reportId, ReportAccountsRequest request, DateTimeOffset now,
-        CancellationToken cancellationToken) =>
-        EditAsync(database, userId, reportId, request.Version, now, async report =>
+        ZelarDbContext database, ReportResponses responses, Guid userId, Guid reportId,
+        ReportAccountsRequest request, DateTimeOffset now, CancellationToken cancellationToken) =>
+        EditAsync(database, responses, userId, reportId, request.Version, now, async report =>
         {
             var selectable = await ReportQueries.SelectableAccountsAsync(database, report, cancellationToken);
             var wanted = request.AccountIds.ToHashSet();
@@ -112,16 +112,12 @@ public static class ReportEdits
 
     /// <param name="change">Devolve o que vai à auditoria, ou nulo se o relatório já estava assim.</param>
     private static async Task<ReportResponse> EditAsync(
-        ZelarDbContext database, Guid userId, Guid reportId, uint version, DateTimeOffset now,
-        Func<Report, Task<object?>> change, CancellationToken cancellationToken)
+        ZelarDbContext database, ReportResponses responses, Guid userId, Guid reportId, uint version,
+        DateTimeOffset now, Func<Report, Task<object?>> change, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var patientId = await database.Reports.Where(report => report.Id == reportId)
-            .Select(report => (Guid?)report.PatientId)
-            .SingleOrDefaultAsync(cancellationToken) ?? throw ApiError.NotFound();
-        await PatientAccess.LockAsync(database, userId, patientId, Permission.View, cancellationToken);
-        var report = await ReportQueries.FindAsync(database, userId, reportId, cancellationToken);
-        var before = await ReportQueries.ResponseAsync(database, report, cancellationToken);
+        var (report, _) = await ReportQueries.LockAsync(database, userId, reportId, cancellationToken);
+        var before = await responses.OfAsync(report, cancellationToken);
         // Repetir o mesmo pedido não muda nada, mesmo com a versão de antes.
         if (await change(report) is not { } audited)
         {
@@ -133,12 +129,13 @@ public static class ReportEdits
             throw new ApiError(409, "conflict", "Alguém alterou isto antes de você.", before);
         }
 
-        // Mudou depois de conferido: é preciso conferir de novo (spec 07).
+        // Mudou depois de conferido: é preciso conferir de novo (spec 07), e o link não mostra o que mudou.
         (report.ReviewedByUserId, report.ReviewedAt, report.Snapshot) = (null, null, null);
-        database.AddAudit(patientId, userId, "update", nameof(Report), report.Id, now, after: audited);
+        await ReportLinks.RevokeOfReportAsync(database, report, userId, now, cancellationToken);
+        database.AddAudit(report.PatientId, userId, "update", nameof(Report), report.Id, now, after: audited);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return await ReportQueries.ResponseAsync(database, report, cancellationToken);
+        return await responses.OfAsync(report, cancellationToken);
     }
 
     private static string[] Read(string[] questions)

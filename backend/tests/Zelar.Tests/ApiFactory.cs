@@ -63,6 +63,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Zelar", database.ConnectionString);
         builder.UseSetting("Files:Path", FilesPath);
+        // Também para os testes que sobem como Production.
+        builder.UseSetting("Reports:LinkKey", "chave-dos-links-so-dos-testes-0123456789");
+        builder.UseSetting("App:WebUrl", "http://localhost:5173");
         // Sem comandos do EF nem requisições no resultado dos testes.
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         // Os testes rodam os trabalhos agendados à mão, com o relógio falso, sem rodada em paralelo.

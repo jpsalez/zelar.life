@@ -86,7 +86,7 @@ Detalhe: `10-relatorios.md`
 
 - [x] 6.1 Números calculados pelo servidor, por tipo.
 - [x] 6.2 Texto pela IA em formato fixo, com a base de conhecimento de cada tipo.
-- [ ] 6.3 PDF, link de 7 dias, revogação e retenção de 12 meses.
+- [x] 6.3 PDF, link de 7 dias, revogação e retenção de 12 meses.
 
 ### Fase 7: integração e publicação
 Detalhe: `11-integracao.md`
