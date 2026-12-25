@@ -1,10 +1,24 @@
 import type { HistoryEntry } from '../../../api/plan.ts'
+import FormError from '../../../components/FormError.tsx'
 import { formatMoment } from '../../../utils/date.ts'
 import PlanMessage from './PlanMessage.tsx'
 import PlanSection from './PlanSection.tsx'
 import styles from './PlanText.module.css'
 
-export default function HistoryTab({ history }: { history: HistoryEntry[] }) {
+type HistoryTabProps = {
+  history: HistoryEntry[]
+  // Há mais antigas: o botão as busca.
+  onMore?: () => void
+  pending: boolean
+  error: string
+}
+
+export default function HistoryTab({
+  history,
+  onMore,
+  pending,
+  error,
+}: HistoryTabProps) {
   if (history.length === 0) {
     return <PlanMessage title="Nenhuma alteração ainda." />
   }
@@ -32,6 +46,19 @@ export default function HistoryTab({ history }: { history: HistoryEntry[] }) {
           </div>
         </li>
       ))}
+      {onMore && (
+        <li className={styles.item}>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={pending}
+            onClick={onMore}
+          >
+            Ver mais
+          </button>
+          <FormError message={error} />
+        </li>
+      )}
     </PlanSection>
   )
 }

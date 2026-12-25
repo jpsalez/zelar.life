@@ -10,6 +10,7 @@ import { useAction } from '../../../hooks/useAction.ts'
 import {
   CONDITION_LABELS,
   daysText,
+  describeMedication,
   describeMedicationDetail,
   describeRoutine,
   formatDate,
@@ -96,6 +97,18 @@ function routineFacts(routine: Routine): Fact[] {
   ]
 }
 
+// A mudança agendada, numa frase.
+function upcomingText({ upcoming }: Medication | Routine) {
+  if (!upcoming) return undefined
+  const when = formatDate(upcoming.effectiveFrom)
+  if (upcoming.status === 'suspended') return `Suspensa a partir de ${when}`
+  const next =
+    'strength' in upcoming
+      ? describeMedication(upcoming)
+      : describeRoutine(upcoming)
+  return `A partir de ${when}: ${next}`
+}
+
 type ItemDetailProps = {
   item: Medication | Routine
   canEdit: boolean
@@ -116,9 +129,11 @@ export default function ItemDetail({
 }: ItemDetailProps) {
   const reactivate = useAction(onReactivate)
   const suspended = item.status === 'suspended'
-  const facts = (
-    isMedication(item) ? medicationFacts(item) : routineFacts(item)
-  ).filter((fact): fact is [string, string] => fact[1] !== undefined)
+  const scheduled: Fact = ['Mudança agendada', upcomingText(item)]
+  const facts = [
+    ...(isMedication(item) ? medicationFacts(item) : routineFacts(item)),
+    scheduled,
+  ].filter((fact): fact is [string, string] => fact[1] !== undefined)
 
   return (
     <div className={styles.detail}>

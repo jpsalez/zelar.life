@@ -1,9 +1,48 @@
-import type { PatientProfile } from '../../../api/patient.ts'
+import type {
+  CoverageWindow,
+  PatientProfile,
+  ProfileChanges,
+} from '../../../api/patient.ts'
+import { joinList } from '../../../utils/planText.ts'
+import { WEEKDAYS } from '../schedule/dates.ts'
 import type { EditField } from './EditForm.tsx'
 
 export type Block = 'identity' | 'health' | 'care'
 
 type Values = Record<string, string>
+
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
+
+// Sem nenhuma janela, a cobertura é o dia todo.
+const COVERAGE = [
+  { value: 'always', label: 'O dia todo', windows: [] },
+  {
+    value: 'half',
+    label: '12 h (07h às 19h)',
+    windows: [{ days: EVERY_DAY, from: '07:00', to: '19:00' }],
+  },
+  {
+    value: 'office',
+    label: 'Horário comercial (seg. a sex., 08h às 18h)',
+    windows: [{ days: [1, 2, 3, 4, 5], from: '08:00', to: '18:00' }],
+  },
+]
+
+const coverageChoice = (windows: CoverageWindow[]) =>
+  COVERAGE.find(
+    (choice) => JSON.stringify(choice.windows) === JSON.stringify(windows),
+  )
+
+const describeDays = (days: number[]) =>
+  days.length === EVERY_DAY.length
+    ? 'todo dia'
+    : joinList(days.map((day) => WEEKDAYS[day]))
+
+export const describeCoverage = (windows: CoverageWindow[]) =>
+  coverageChoice(windows)?.label ??
+  windows
+    .map(({ days, from, to }) => `${describeDays(days)}, ${from} às ${to}`)
+    .join('; ')
 
 const toList = (text: string) =>
   text
@@ -71,7 +110,7 @@ export const BLOCKS: Record<
   {
     title: string
     fields: (profile: PatientProfile) => EditField[]
-    toProfile: (values: Values) => Partial<PatientProfile>
+    toProfile: (values: Values, profile: PatientProfile) => ProfileChanges
   }
 > = {
   identity: {
@@ -127,7 +166,6 @@ export const BLOCKS: Record<
         type: 'time',
         value: profile.routine.wakeUp,
       },
-      { name: 'meals', label: 'Refeições', value: profile.routine.meals },
       {
         name: 'bedtime',
         label: 'Dorme às',
@@ -137,20 +175,21 @@ export const BLOCKS: Record<
       {
         name: 'coverage',
         label: 'Precisa de companhia',
-        value: profile.coverage,
-        options: [
-          '',
-          'Sem cuidador fixo',
-          'Horário comercial',
-          '12 h',
-          '24 h',
-        ].map((value) => ({ value, label: value || 'Não informado' })),
+        value: coverageChoice(profile.coverage)?.value ?? 'custom',
+        options: coverageChoice(profile.coverage)
+          ? COVERAGE
+          : [
+              ...COVERAGE,
+              { value: 'custom', label: describeCoverage(profile.coverage) },
+            ],
       },
     ],
-    toProfile: ({ personality, coverage, wakeUp, meals, bedtime }) => ({
+    toProfile: ({ personality, coverage, wakeUp, bedtime }, profile) => ({
       personality,
-      coverage,
-      routine: { wakeUp, meals, bedtime },
+      coverage:
+        COVERAGE.find(({ value }) => value === coverage)?.windows ??
+        profile.coverage,
+      routine: { wakeUp, bedtime },
     }),
   },
 }

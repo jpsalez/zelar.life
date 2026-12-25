@@ -10,41 +10,36 @@ import RecordCard from './RecordCard.tsx'
 type ChatMessageProps = {
   message: Message
   onRetry: () => void
-  onResolve: (value: string) => void
+  onResolve: (value: 'asking' | 'sent' | undefined) => void
+  onReplace: (message: Message) => void
   onChoose: (option: string) => void
 }
 
 function Card({
   message,
   onResolve,
+  onReplace,
   onChoose,
 }: Omit<ChatMessageProps, 'onRetry'>) {
-  const { resolved } = message
-
   switch (message.kind) {
     case 'confirm':
-      return (
-        <ConfirmCard
-          messageId={message.id}
-          change={message.change}
-          resolved={resolved}
-          onResolve={onResolve}
-        />
-      )
+    case 'rewrite':
+      return <ConfirmCard message={message} onReplace={onReplace} />
     case 'choice':
       return (
         <ChoiceButtons
           question={message.question}
           options={message.options}
-          chosen={resolved}
+          chosen={message.resolved}
           onChoose={onChoose}
         />
       )
     case 'no-permission':
       return (
         <NoPermissionCard
+          messageId={message.id}
           suggestion={message.suggestion}
-          resolved={resolved}
+          resolved={message.resolved}
           onResolve={onResolve}
         />
       )
@@ -62,10 +57,10 @@ export default function ChatMessage({
     return (
       <div className={styles.personMessage}>
         <p className={styles.bubble}>{message.text}</p>
-        {message.failed && (
+        {message.failure && (
           <p className={styles.failed} role="alert">
             <RotateCcw size={14} aria-hidden />
-            Não enviada ·{' '}
+            {message.failure} ·{' '}
             <button
               type="button"
               className={`link ${styles.textButton}`}
@@ -82,12 +77,16 @@ export default function ChatMessage({
   // A linha do agente de uma alteração só aparece depois de salva.
   const showAction =
     message.action &&
-    (message.kind !== 'confirm' || message.resolved === 'confirmed')
+    ((message.kind !== 'confirm' && message.kind !== 'rewrite') ||
+      message.resolved === 'confirmed' ||
+      message.resolved === 'sent')
 
   return (
     <div className={styles.answer}>
       <p>{message.text}</p>
-      {message.record && <RecordCard record={message.record} />}
+      {message.saved && (
+        <RecordCard message={message} onReplace={cardProps.onReplace} />
+      )}
       <Card message={message} {...cardProps} />
       {showAction && message.action && <AgentLine action={message.action} />}
     </div>

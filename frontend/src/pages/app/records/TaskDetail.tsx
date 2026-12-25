@@ -13,7 +13,7 @@ export default function TaskDetail({ task, onDone, onSkip }: TaskDetailProps) {
   return (
     <div className={styles.detail}>
       <div>
-        <p className={styles.time}>Previsto {task.time}</p>
+        {task.time && <p className={styles.time}>Previsto {task.time}</p>}
         {task.status === 'late' && (
           <p className={styles.late}>
             <TriangleAlert aria-hidden size={18} />

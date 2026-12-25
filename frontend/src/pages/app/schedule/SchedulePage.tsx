@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   cancelShift,
+  cancelShiftRequest,
   type Caregiver,
   type Gap,
   type Scope,
@@ -9,6 +10,7 @@ import {
   type ShiftInput,
   volunteerForGap,
 } from '../../../api/schedule.ts'
+import { CHANGED_MEANWHILE, hasCode } from '../../../api/http.ts'
 import FormError from '../../../components/FormError.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import UndoToast from '../../../components/UndoToast.tsx'
@@ -21,6 +23,7 @@ import {
   periodLabel,
   periodTitle,
   step,
+  successorOf,
   type View,
   visibleDays,
 } from './dates.ts'
@@ -56,6 +59,7 @@ type Panel = { anchor: HTMLElement | null } & (
       values: FormValues
       shift?: Shift
       scope?: Scope
+      notice?: string // o turno mudou enquanto se editava
     }
   | { kind: 'scope'; action: 'edit' | 'cancel'; shift: Shift }
 )
@@ -71,7 +75,7 @@ export default function SchedulePage() {
   const previousPanel = useRef<Panel | null>(null)
 
   const canEdit = patient.role === 'responsible'
-  const canVolunteer = patient.role === 'caregiver'
+  const canVolunteer = !canEdit && patient.roles.includes('caregiver')
   const gapAction = canEdit ? 'Cobrir' : 'Me prontifico'
 
   const days = visibleDays(view, date)
@@ -83,8 +87,12 @@ export default function SchedulePage() {
   )
   const caregivers = useCaregivers(patient.id, canEdit)
   const mutation = useAction(async (change: () => Promise<unknown>) => {
-    await change()
-    await reload()
+    try {
+      await change()
+    } finally {
+      // Também na recusa: a escala mostra como ficou.
+      await reload()
+    }
   })
 
   // Ao fechar tudo, o foco volta ao bloco de onde o painel saiu.
@@ -110,8 +118,14 @@ export default function SchedulePage() {
   const anchor = panel?.anchor ?? null
   const firstCaregiver = caregivers[0]?.id ?? ''
 
-  function openForm(values: FormValues, shift?: Shift, scope?: Scope) {
+  function openForm(
+    values: FormValues,
+    shift?: Shift,
+    scope?: Scope,
+    notice?: string,
+  ) {
     setPanel({
+      notice,
       kind: 'form',
       session: ++sessions.current,
       values,
@@ -135,7 +149,7 @@ export default function SchedulePage() {
   function undoRequest() {
     if (!requestedId) return
     setRequestedId(null)
-    mutation.run(() => cancelShift(patient.id, requestedId, 'this'))
+    mutation.run(() => cancelShiftRequest(patient.id, requestedId))
   }
 
   function choose(gap: Gap, caregiver: Caregiver) {
@@ -152,12 +166,13 @@ export default function SchedulePage() {
     )
   }
 
-  function edit(shift: Shift, scope?: Scope) {
+  function edit(shift: Shift, scope?: Scope, notice?: string) {
     const values = valuesFromShift(shift)
     openForm(
       scope === 'this' ? { ...values, repeat: 'none', until: '' } : values,
       shift,
       scope,
+      notice,
     )
   }
 
@@ -176,7 +191,15 @@ export default function SchedulePage() {
 
   async function submit(input: ShiftInput) {
     const editing = panel?.kind === 'form' ? panel : null
-    await saveShift(patient.id, input, editing?.shift?.id, editing?.scope)
+    try {
+      await saveShift(patient.id, input, editing?.shift, editing?.scope)
+    } catch (error) {
+      if (!hasCode(error, 'conflict') || !editing?.shift) throw error
+      const fresh = await reload()
+      const current = fresh && successorOf(editing.shift, fresh.shifts)
+      if (!current) throw new Error(`${CHANGED_MEANWHILE} Confira a escala.`)
+      return edit(current, editing.scope, CHANGED_MEANWHILE)
+    }
     await reload()
     setPanel(null)
   }
@@ -195,8 +218,13 @@ export default function SchedulePage() {
   )
   const form = useLastValue(panel?.kind === 'form' ? panel : null)
   const scope = useLastValue(panel?.kind === 'scope' ? panel : null)
+  // Turno que começou ou terminou não muda mais.
   const canChange =
-    canEdit && card?.kind === 'shift' && card.shift.status !== 'done'
+    canEdit &&
+    card?.kind === 'shift' &&
+    ['scheduled', 'awaiting_confirmation', 'not_started'].includes(
+      card.shift.status,
+    )
   const coverGap = canEdit || canVolunteer ? openGap : undefined
 
   return (
@@ -288,6 +316,7 @@ export default function SchedulePage() {
         {form && (
           <ShiftForm
             key={form.session}
+            notice={form.notice}
             initial={form.values}
             caregivers={caregivers}
             shifts={schedule?.shifts ?? []}

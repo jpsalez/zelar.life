@@ -36,7 +36,7 @@ const TIMINGS = [
 export default function RoutineForm({ routine, onSubmit }: RoutineFormProps) {
   const [draft, setDraft] = useState(() => toDraft(routine))
   const [effective, setEffective] = useState<EffectiveChoice>('now')
-  const input = toInput(draft, routine?.id)
+  const input = toInput(draft)
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
     const problem = validateRoutine(draft)
     if (problem) throw new Error(problem)

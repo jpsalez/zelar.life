@@ -7,7 +7,7 @@ import MultiChips from './MultiChips.tsx'
 
 type DaysFieldsProps = {
   label: string
-  days: Days
+  days: Days | null // null: falta escolher
   onChange: (days: Days) => void
 }
 
@@ -30,10 +30,10 @@ export default function DaysFields({ label, days, onChange }: DaysFieldsProps) {
       <Chips
         label={label}
         options={[...KINDS]}
-        value={days.kind}
+        value={days?.kind ?? null}
         onChange={(kind) => onChange(daysOfKind(kind))}
       />
-      {days.kind === 'weekdays' && (
+      {days?.kind === 'weekdays' && (
         <MultiChips
           label="Quais dias"
           options={WEEKDAY_OPTIONS}
@@ -43,7 +43,7 @@ export default function DaysFields({ label, days, onChange }: DaysFieldsProps) {
           }
         />
       )}
-      {days.kind === 'every_n_days' && (
+      {days?.kind === 'every_n_days' && (
         <>
           <Field label="A cada quantos dias">
             <input

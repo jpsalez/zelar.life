@@ -1,11 +1,8 @@
 import { Copy, Phone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
-  canCloseEmergency,
-  canMarkMistake,
   type EmergencySheetData,
   getEmergencySheet,
-  isMyEmergency,
 } from '../../../api/emergency.ts'
 import { formatClock } from '../../../utils/date.ts'
 import EmergencyRecord from './EmergencyRecord.tsx'
@@ -45,7 +42,11 @@ export default function EmergencyScreen({
 
   useEffect(() => {
     if (!patientId) return
-    getEmergencySheet(patientId).then((data) => setLoaded({ patientId, data }))
+    // Sem a ficha, o 192 e os botões continuam na tela.
+    getEmergencySheet(patientId).then(
+      (data) => setLoaded({ patientId, data }),
+      () => {},
+    )
   }, [patientId])
 
   useEffect(() => {
@@ -57,8 +58,8 @@ export default function EmergencyScreen({
   const record = loaded?.patientId === patientId ? loaded?.data : null
   const pending = respond.pending || close.pending
   // Quem disparou vê só o essencial; o resto é para quem recebe.
-  const mine = emergency !== null && isMyEmergency(emergency)
-  const canResolve = emergency !== null && canCloseEmergency(emergency)
+  const mine = Boolean(emergency?.isMine)
+  const canResolve = Boolean(emergency?.canClose)
 
   return (
     <dialog
@@ -108,7 +109,7 @@ export default function EmergencyScreen({
               <Phone size={24} aria-hidden />
               Ligar 192
             </a>
-            {!mine && (
+            {emergency.canRespond && (
               <div className={styles.pair}>
                 <button
                   type="button"
@@ -128,7 +129,7 @@ export default function EmergencyScreen({
                 </button>
               </div>
             )}
-            {canMarkMistake(emergency) && (
+            {emergency.canMarkMistake && (
               <div className={canResolve ? styles.pair : styles.actions}>
                 {canResolve && (
                   <button

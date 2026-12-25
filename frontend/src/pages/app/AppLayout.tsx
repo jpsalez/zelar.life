@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
-import { firstName, getCurrentUser, signOut } from '../../api/auth.ts'
-import { getPatients, subscribePatients } from '../../api/care.ts'
+import {
+  firstName,
+  getCurrentUser,
+  signOut,
+  subscribeSession,
+} from '../../api/auth.ts'
+import {
+  getPatientList,
+  loadPatients,
+  subscribePatients,
+} from '../../api/care.ts'
+import InlineNotice from '../../components/InlineNotice.tsx'
+import StatusMessage from '../../components/StatusMessage.tsx'
 import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
-import { todayISO } from '../../utils/date.ts'
+import { setTimeZone, toISODate } from '../../utils/date.ts'
 import AccountMenu from './AccountMenu.tsx'
 import styles from './AppLayout.module.css'
 import EndShiftConfirm from './EndShiftConfirm.tsx'
@@ -23,14 +34,27 @@ import { useMenuDrag } from './useMenuDrag.ts'
 import { useShifts } from './useShifts.ts'
 import { useTodayTasks } from './useTodayTasks.ts'
 
+export default function AppLayout() {
+  const user = useSyncExternalStore(subscribeSession, getCurrentUser)
+  // Outra conta é outra árvore: nada do que estava na tela passa adiante.
+  return <AppShell key={user?.id} />
+}
+
 // A casca do aplicativo: menu, barra do topo (celular e telas sem painel), a
 // tela e a barra de baixo (celular e tablet). As telas do dia trazem o próprio painel de contexto (ver DayLayout).
-export default function AppLayout() {
+function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
-  const user = getCurrentUser()
-  const patients = useSyncExternalStore(subscribePatients, getPatients)
-  const [patientId, setPatientId] = useState(patients[0]?.id ?? '')
+  const user = useSyncExternalStore(subscribeSession, getCurrentUser)
+  const list = useSyncExternalStore(subscribePatients, getPatientList)
+  const patients = list.patients ?? []
+  const [chosenId, setPatientId] = useState('')
+  const patient = patients.find(({ id }) => id === chosenId) ?? patients[0]
+  const patientId = patient?.id ?? ''
+  // Antes de qualquer tela formatar uma data.
+  setTimeZone(patient?.timeZone)
+  const [openedAt] = useState(() => new Date())
+  const today = toISODate(openedAt)
   const [menuWanted, setMenuOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const menuOpen = menuWanted && !isDesktop
@@ -38,7 +62,6 @@ export default function AppLayout() {
   const drag = useMenuDrag(menuOpen, (open) =>
     open ? setMenuOpen(true) : closeMenu(),
   )
-  const [today] = useState(todayISO)
   const { todayTasks, refresh: refreshSummary } = useTodayTasks(
     patientId,
     today,
@@ -49,10 +72,14 @@ export default function AppLayout() {
     elsewherePatientId,
     startShift,
     startShiftFor,
+    startError,
     confirmingEnd,
     requestEndShift,
     cancelEndShift,
     endShift,
+    ending,
+    endError,
+    refreshShift,
   } = useShifts(patientId)
   const emergency = useEmergency(patientId)
 
@@ -60,6 +87,11 @@ export default function AppLayout() {
     setMenuOpen(false)
     menuButton.current?.focus()
   }
+
+  const signedIn = user !== null
+  useEffect(() => {
+    if (signedIn) void loadPatients()
+  }, [signedIn])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -77,11 +109,21 @@ export default function AppLayout() {
 
   if (!user) return <Navigate to="/entrar" state={{ from: location }} replace />
 
-  const patient = patients.find(({ id }) => id === patientId) ?? patients[0]
-
-  function handleSignOut() {
-    signOut()
+  async function handleSignOut() {
+    await signOut()
     navigate('/entrar')
+  }
+
+  if (!list.patients) {
+    return list.error ? (
+      <StatusMessage
+        kind="error"
+        message={list.error}
+        onRetry={() => void loadPatients()}
+      />
+    ) : (
+      <StatusMessage kind="loading" message="Carregando…" />
+    )
   }
 
   if (!patient) {
@@ -116,9 +158,10 @@ export default function AppLayout() {
     startShift,
     startShiftFor,
     requestEndShift,
-    endShift,
+    refreshShift,
     refreshSummary,
     callEmergency: emergency.open,
+    checkEmergency: emergency.refresh,
   }
 
   return (
@@ -174,6 +217,7 @@ export default function AppLayout() {
           </header>
 
           <main className={styles.main}>
+            <InlineNotice message={startError} />
             <Outlet key={patient.id} context={context} />
           </main>
         </div>
@@ -202,6 +246,8 @@ export default function AppLayout() {
         open={confirmingEnd}
         patientName={shiftPatient?.name ?? ''}
         startedAt={activeShift?.startedAt ?? ''}
+        pending={ending}
+        error={endError}
         onConfirm={endShift}
         onCancel={cancelEndShift}
       />

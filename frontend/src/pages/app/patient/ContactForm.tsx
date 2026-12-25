@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Contact } from '../../../api/plan.ts'
+import type { Contact, ContactInput } from '../../../api/plan.ts'
 import FormError from '../../../components/FormError.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import EditForm from './EditForm.tsx'
@@ -7,8 +7,8 @@ import styles from './Patient.module.css'
 
 type ContactFormProps = {
   contact?: Contact
-  onSave: (contact: Omit<Contact, 'id'> & { id?: string }) => Promise<void>
-  onDelete: (id: string) => Promise<void>
+  onSave: (input: ContactInput) => Promise<void>
+  onDelete: (contact: Contact) => Promise<void>
 }
 
 const KINDS: { value: Contact['kind']; label: string }[] = [
@@ -59,7 +59,6 @@ export default function ContactForm({
         ]}
         onSubmit={({ name, phone, kind, note }) =>
           onSave({
-            id: contact?.id,
             name,
             phone,
             note,
@@ -74,7 +73,7 @@ export default function ContactForm({
             className={styles.textButton}
             disabled={remove.pending}
             onClick={() =>
-              confirming ? remove.run(contact.id) : setConfirming(true)
+              confirming ? remove.run(contact) : setConfirming(true)
             }
           >
             {confirming

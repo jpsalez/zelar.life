@@ -3,8 +3,9 @@ import type { IncidentData } from '../../../../api/records.ts'
 import { toOptions } from '../../../../utils/radio.ts'
 import ChoiceGroup from '../../../../components/ChoiceGroup.tsx'
 import TextField from '../../../../components/TextField.tsx'
-import { SEVERITIES } from '../recordLabels.ts'
+import { INCIDENT_CATEGORIES, SEVERITIES } from '../recordLabels.ts'
 
+const CATEGORIES = toOptions(INCIDENT_CATEGORIES)
 const LEVELS = toOptions(SEVERITIES)
 
 type IncidentFormProps = {
@@ -15,6 +16,12 @@ type IncidentFormProps = {
 export default function IncidentForm({ data, onChange }: IncidentFormProps) {
   return (
     <>
+      <ChoiceGroup
+        label="Tipo"
+        options={CATEGORIES}
+        value={data.category}
+        onChange={(category) => onChange({ ...data, category })}
+      />
       <TextField
         required
         label="O que aconteceu"

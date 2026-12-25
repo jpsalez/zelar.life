@@ -12,7 +12,7 @@ export default function DayAlerts({ tasks }: { tasks: Task[] | null }) {
       ? [
           {
             id,
-            text: `${title} · ${asNeeded.takenInDay} de ${asNeeded.maxPerDay} em 24 h`,
+            text: `${title} · ${asNeeded.takenLast24h} de ${asNeeded.maxPerDay} em 24 h`,
           },
         ]
       : [],

@@ -3,7 +3,7 @@ import { toISODate } from '../../../utils/date.ts'
 import EmergencyButton from '../emergency/EmergencyButton.tsx'
 import PatientSwitcher from '../PatientSwitcher.tsx'
 import { useAppContext } from '../useAppContext.ts'
-import { clock, dayLabel } from './dates.ts'
+import { dayLabel, rangeLabel } from './dates.ts'
 import styles from './GapsPanel.module.css'
 
 type GapsPanelProps = {
@@ -42,9 +42,7 @@ export default function GapsPanel({
               <span className={styles.day}>
                 {dayLabel(toISODate(new Date(gap.start)))}
               </span>
-              <span className={styles.time}>
-                {clock(gap.start)}-{clock(gap.end)}
-              </span>
+              <span className={styles.time}>{rangeLabel(gap)}</span>
             </p>
             {onGap && (
               <button

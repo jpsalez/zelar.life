@@ -1,15 +1,19 @@
-// Simulado até o back-end existir: as funções já têm a assinatura da API real,
-// então só o corpo delas muda na integração.
+import { api, errorMessage, setAccessLostHandler } from './http.ts'
+import { getCurrentUser, onUserChange } from './session.ts'
 
 export type Role = 'caregiver' | 'responsible' | 'family'
 
-export type Patient = {
+type PatientItem = {
   id: string
   name: string
-  role: Role
+  roles: Role[]
+  assistantOff: boolean
+  consentRevoked: boolean
   deleteAt?: string // ISO; exclusão pedida, ainda dá para desfazer
-  assistantOff?: boolean // consentimento sem IA
+  timeZone?: string // IANA, "America/Sao_Paulo"; o "hoje" e as horas são nele
 }
+
+export type Patient = PatientItem & { role: Role }
 
 export const ROLE_LABELS: Record<Role, string> = {
   caregiver: 'Cuidador',
@@ -17,11 +21,17 @@ export const ROLE_LABELS: Record<Role, string> = {
   family: 'Familiar',
 }
 
-// Sempre um array novo a cada mudança, para quem desenha a lista perceber.
-let patients: Patient[] = [
-  { id: 'maria', name: 'Dona Maria', role: 'responsible' },
-  { id: 'jose', name: 'Seu José', role: 'caregiver' },
-]
+// Com papéis somados, o app usa o que mais pode.
+const mainRole = (roles: Role[]): Role =>
+  (['responsible', 'caregiver'] as const).find((role) =>
+    roles.includes(role),
+  ) ?? 'family'
+
+// `null` até a primeira resposta. Sempre um objeto novo a cada mudança.
+type PatientList = { patients: Patient[] | null; error: string }
+
+const EMPTY: PatientList = { patients: null, error: '' }
+let list = EMPTY
 
 const listeners = new Set<() => void>()
 
@@ -32,44 +42,31 @@ export function subscribePatients(listener: () => void) {
   }
 }
 
-function setPatients(next: Patient[]) {
-  patients = next
+function setList(next: PatientList) {
+  list = next
   listeners.forEach((listener) => listener())
 }
 
-export function getPatients() {
-  return patients
-}
+export const getPatientList = () => list
 
-export function assertResponsible(patientId: string) {
-  const patient = patients.find(({ id }) => id === patientId)
-  if (patient?.role !== 'responsible') {
-    throw new Error('Só o familiar responsável pode fazer isso.')
+export async function loadPatients() {
+  const userId = getCurrentUser()?.id
+  try {
+    const items = await api<PatientItem[]>('/patients')
+    const patients = items.map((item) => ({
+      ...item,
+      role: mainRole(item.roles),
+    }))
+    setList({ patients, error: '' })
+  } catch (error) {
+    if (getCurrentUser()?.id !== userId) return
+    setList({ patients: list.patients, error: errorMessage(error) })
   }
 }
+
+setAccessLostHandler(() => void loadPatients())
+onUserChange(() => setList(EMPTY))
 
 // Quem só cuida não cadastra paciente (spec 09).
-export const canAddPatient = (list: Patient[]) =>
-  list.length === 0 || list.some(({ role }) => role === 'responsible')
-
-export function addPatient(name: string) {
-  const patient: Patient = {
-    id: crypto.randomUUID(),
-    name,
-    role: 'responsible',
-  }
-  setPatients([...patients, patient])
-  return patient
-}
-
-export function updatePatient(id: string, fields: Partial<Patient>) {
-  setPatients(
-    patients.map((patient) =>
-      patient.id === id ? { ...patient, ...fields } : patient,
-    ),
-  )
-}
-
-export function removePatient(id: string) {
-  setPatients(patients.filter((patient) => patient.id !== id))
-}
+export const canAddPatient = (patients: Patient[]) =>
+  patients.length === 0 || patients.some(({ role }) => role === 'responsible')

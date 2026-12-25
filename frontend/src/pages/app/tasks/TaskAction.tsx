@@ -1,5 +1,5 @@
 import { Check, Minus } from 'lucide-react'
-import type { Task } from '../../../api/records.ts'
+import { isSkipped, type Task } from '../../../api/records.ts'
 import styles from './TaskAction.module.css'
 
 type TaskActionProps = { task: Task; canRecord: boolean; onCheck: () => void }
@@ -11,7 +11,7 @@ export default function TaskAction({
   canRecord,
   onCheck,
 }: TaskActionProps) {
-  if (task.record?.skipped) {
+  if (task.record && isSkipped(task.record)) {
     return (
       <span className={styles.skipped} aria-hidden>
         <Minus size={20} />

@@ -1,11 +1,16 @@
 import {
+  Baby,
   BedDouble,
   ChevronRight,
+  Ellipsis,
+  GlassWater,
   Droplets,
   Footprints,
   HeartPulse,
   type LucideIcon,
   Pill,
+  RotateCw,
+  Sparkles,
   TriangleAlert,
   Utensils,
 } from 'lucide-react'
@@ -20,6 +25,12 @@ const ICONS: Record<FormType, LucideIcon> = {
   exercise: Footprints,
   sleep: BedDouble,
   incident: TriangleAlert,
+  hygiene: Sparkles,
+  hydration: GlassWater,
+  repositioning: RotateCw,
+  diaper: Baby,
+  walk: Footprints,
+  other: Ellipsis,
 }
 
 type RecordTypeListProps = {

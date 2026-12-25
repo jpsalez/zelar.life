@@ -1,6 +1,10 @@
-import type { CareRecord } from '../../../api/records.ts'
+import {
+  type CareRecord,
+  isSkipped,
+  recordedLate,
+} from '../../../api/records.ts'
 import { formatClock } from '../../../utils/date.ts'
-import { describeData, recordMarks } from './recordData.ts'
+import { describeData, recordMarks, skippedLabel } from './recordData.ts'
 import styles from './RecordDetails.module.css'
 
 // Registro de outra pessoa (ou fora do prazo de edição): só leitura, com o
@@ -12,24 +16,27 @@ export default function RecordDetails({ record }: { record: CareRecord }) {
   return (
     <div className={styles.details}>
       <p className={styles.summary}>
-        {record.skipped
-          ? `Não feita · ${record.skipped.reason}`
+        {isSkipped(record)
+          ? `${skippedLabel(record)} · ${record.reason}`
           : describeData(record.data)}
       </p>
-      {record.overLimit && <p>Fora do limite: {record.overLimit.reason}</p>}
+      {record.overLimitReason && (
+        <p>Fora do limite: {record.overLimitReason}</p>
+      )}
+      {record.note && <p>{record.note}</p>}
       <p className={styles.meta}>
         Registrado {author} às {formatClock(new Date(record.at))}
-        {record.recordedLate && ' · registrado depois'}
+        {recordedLate(record) && ' · registrado depois'}
         {recordMarks(record) && ` · ${recordMarks(record)}`}
       </p>
-      {record.edits.length > 0 && (
+      {record.corrections.length > 0 && (
         <section>
           <h3 className={styles.heading}>Histórico de edições</h3>
           <ul className={styles.edits}>
-            {record.edits.map((edit) => (
+            {record.corrections.map((edit) => (
               <li key={edit.at}>
                 {edit.name} editou às {formatClock(new Date(edit.at))}. Antes:{' '}
-                {describeData(edit.before)}
+                {describeData(edit.before.data)}. Motivo: {edit.reason}
               </li>
             ))}
           </ul>

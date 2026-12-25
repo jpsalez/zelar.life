@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { Caregiver, Shift, ShiftInput } from '../../../api/schedule.ts'
 import FormError from '../../../components/FormError.tsx'
+import InlineNotice from '../../../components/InlineNotice.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import { type Option, radioKeyHandler } from '../../../utils/radio.ts'
 import FormField from './FormField.tsx'
@@ -23,13 +24,14 @@ type ShiftFormProps = {
   hideRepeat: boolean
   onSubmit: (input: ShiftInput) => Promise<void>
   onCancel: () => void
+  notice?: string
 }
 
 const REPEAT_OPTIONS: Option<RepeatKind>[] = [
   { value: 'none', label: 'Não repete' },
   { value: 'daily', label: 'Todo dia' },
   { value: 'weekdays', label: 'Dias da semana' },
-  { value: 'rotation', label: 'Revezamento 12x36' },
+  { value: 'rotation', label: 'Revezamento' },
   { value: 'every_n_days', label: 'A cada N dias' },
 ]
 
@@ -52,6 +54,7 @@ export default function ShiftForm({
   hideRepeat,
   onSubmit,
   onCancel,
+  notice = '',
 }: ShiftFormProps) {
   const [values, setValues] = useState(initial)
   const repeatLabelId = useId()
@@ -70,7 +73,14 @@ export default function ShiftForm({
       new Date(shift.start) < end &&
       new Date(shift.end) > start,
   )
-  const repeatValues = REPEAT_OPTIONS.map((option) => option.value)
+  const { hoursOn, hoursOff } = values.rotation
+  // O revezamento de um turno pode não ser 12x36.
+  const repeatOptions = REPEAT_OPTIONS.map((option) =>
+    option.value === 'rotation'
+      ? { ...option, label: `Revezamento ${hoursOn}x${hoursOff}` }
+      : option,
+  )
+  const repeatValues = repeatOptions.map((option) => option.value)
 
   return (
     <form
@@ -80,6 +90,7 @@ export default function ShiftForm({
         run()
       }}
     >
+      <InlineNotice message={notice} />
       <FormField label="Pessoa">
         <select
           value={caregiverId}
@@ -136,7 +147,7 @@ export default function ShiftForm({
                 (repeat) => change({ repeat }),
               )}
             >
-              {REPEAT_OPTIONS.map((option) => (
+              {repeatOptions.map((option) => (
                 <button
                   key={option.value}
                   type="button"
@@ -182,7 +193,9 @@ export default function ShiftForm({
             <p className={styles.hint}>Escolha ao menos um dia da semana.</p>
           )}
           {values.repeat === 'rotation' && (
-            <p className={styles.hint}>12 horas de trabalho, 36 de folga</p>
+            <p className={styles.hint}>
+              {hoursOn} horas de trabalho, {hoursOff} de folga
+            </p>
           )}
           {values.repeat === 'every_n_days' && (
             <FormField label="A cada quantos dias">
@@ -232,12 +245,18 @@ export default function ShiftForm({
           juntos é permitido.
         </p>
       )}
+      {caregivers.length === 0 && (
+        <p role="status" className={styles.notice}>
+          Ninguém da equipe faz plantões ainda. Em Família e cuidadores, marque
+          "Cuidar em plantões" ou convide um cuidador.
+        </p>
+      )}
       <FormError message={error} />
       <div className={styles.actions}>
         <button
           type="submit"
           className="button"
-          disabled={pending || !isComplete(values)}
+          disabled={pending || !caregiverId || !isComplete(values)}
         >
           Salvar turno
         </button>

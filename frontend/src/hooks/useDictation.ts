@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
+import { errorMessage } from '../api/http.ts'
 import { transcribeAudio } from '../api/transcription.ts'
 
 export type DictationState = 'idle' | 'recording' | 'transcribing'
-export type DictationError = 'denied' | 'failed' | null
+
+const MAX_SECONDS = 120
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 // Grava com o microfone, transcreve e entrega o texto para a pessoa revisar.
 // O áudio fica só na memória, até a transcrição.
-export function useDictation(onText: (text: string) => void) {
+export function useDictation(
+  patientId: string,
+  onText: (text: string) => void,
+) {
   const [state, setState] = useState<DictationState>('idle')
   const [seconds, setSeconds] = useState(0)
-  const [error, setError] = useState<DictationError>(null)
+  const [error, setError] = useState('')
   const recorder = useRef<MediaRecorder | null>(null)
 
   useEffect(() => {
@@ -18,23 +24,35 @@ export function useDictation(onText: (text: string) => void) {
     return () => clearInterval(timer)
   }, [state])
 
+  useEffect(() => {
+    if (seconds >= MAX_SECONDS && recorder.current?.state === 'recording') {
+      recorder.current.stop()
+    }
+  }, [seconds])
+
   useEffect(
     () => () => {
       if (!recorder.current) return
       recorder.current.onstop = null
-      recorder.current.stop()
       recorder.current.stream.getTracks().forEach((track) => track.stop())
     },
     [],
   )
 
+  async function transcribe(audio: Blob) {
+    if (audio.size > MAX_AUDIO_BYTES) {
+      throw new Error('A gravação ficou grande demais. Grave um trecho menor.')
+    }
+    onText(await transcribeAudio(patientId, audio))
+  }
+
   async function start() {
-    setError(null)
+    setError('')
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch {
-      setError('denied')
+      setError('Sem acesso ao microfone. Escreva no campo.')
       return
     }
 
@@ -45,11 +63,9 @@ export function useDictation(onText: (text: string) => void) {
       stream.getTracks().forEach((track) => track.stop())
       setState('transcribing')
       try {
-        onText(
-          await transcribeAudio(new Blob(chunks, { type: session.mimeType })),
-        )
-      } catch {
-        setError('failed')
+        await transcribe(new Blob(chunks, { type: session.mimeType }))
+      } catch (caught) {
+        setError(errorMessage(caught))
       }
       setState('idle')
     }

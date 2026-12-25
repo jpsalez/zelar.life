@@ -1,11 +1,12 @@
 import {
   type CareRecord,
+  isPastTolerance,
+  isSkipped,
   type RecordData,
   type Task,
-  TOLERANCE_MINUTES,
   type VitalsData,
 } from '../../../api/records.ts'
-import { atClock, formatClock, toMinutes } from '../../../utils/date.ts'
+import { atClock, formatClock } from '../../../utils/date.ts'
 import {
   BATH_KINDS,
   type FormType,
@@ -32,12 +33,12 @@ export const openTasks = (tasks: Task[]) => scheduledOf(tasks).filter(isOpen)
 // Por que o "se necessário" não pode ser oferecido agora, ou null se pode.
 export function asNeededWarning({ asNeeded }: Task, at = new Date()) {
   if (!asNeeded) return null
-  const { takenInDay, maxPerDay, minIntervalHours, availableAt } = asNeeded
-  if (takenInDay >= maxPerDay) {
+  const { takenLast24h, maxPerDay, minIntervalHours, availableFrom } = asNeeded
+  if (takenLast24h >= maxPerDay) {
     return `Máximo de ${maxPerDay} doses em 24 h atingido.`
   }
-  if (!availableAt) return null
-  const next = new Date(availableAt)
+  if (!availableFrom) return null
+  const next = new Date(availableFrom)
   const interval = minIntervalHours * 3_600_000
   // Perto da última dose, antes ou depois dela.
   if (Math.abs(at.getTime() - (next.getTime() - interval)) < interval) {
@@ -62,7 +63,9 @@ export function defaultData(type: FormType, task?: Task): RecordData {
     case 'sleep':
       return { type, hours: 8, wakeUps: 0 }
     case 'incident':
-      return { type, description: '', severity: 'mild' }
+      return { type, category: 'other', description: '', severity: 'mild' }
+    default:
+      return { type }
   }
 }
 
@@ -94,6 +97,14 @@ export function validate(data: RecordData) {
     return 'Conte o que aconteceu.'
   }
   return null
+}
+
+const MOODS = {
+  cheerful: 'Alegre',
+  normal: 'Normal',
+  down: 'Desanimado',
+  confused: 'Confuso',
+  agitated: 'Agitado',
 }
 
 function vitalsText(data: VitalsData) {
@@ -134,15 +145,10 @@ export function describeData(data: RecordData) {
     case 'incident':
       return `${SEVERITIES[data.severity]} · ${data.description}`
     case 'mood':
-      return data.mood
+      return MOODS[data.mood]
+    default:
+      return 'Feito'
   }
-}
-
-// Fora da tolerância, a régua mostra a hora prevista e a do registro.
-export function registeredLate({ time, windowEnd, record }: Task) {
-  if (!record) return false
-  const recorded = toMinutes(formatClock(new Date(record.at)))
-  return recorded > toMinutes(windowEnd ?? time) + TOLERANCE_MINUTES
 }
 
 export const recordMarks = ({ offShift, byFamily }: CareRecord) =>
@@ -151,21 +157,24 @@ export const recordMarks = ({ offShift, byFamily }: CareRecord) =>
     byFamily ? 'registrado por familiar' : undefined,
   )
 
+export const skippedLabel = ({ status }: CareRecord) =>
+  status === 'notObserved' ? 'Não observado' : 'Não feita'
+
 // Duas linhas: "Feita às 12:05 · Joana" ou "Não feita · Recusou comer · Joana",
 // e, se foi registrada fora do previsto, "Previsto 12:00 · registrado 14:10".
 export function doneText(task: Task) {
   const { record } = task
   if (!record) return []
   const clock = formatClock(new Date(record.at))
-  const summary = record.skipped
+  const summary = isSkipped(record)
     ? joinParts(
-        'Não feita',
-        record.skipped.reason,
+        skippedLabel(record),
+        record.reason,
         record.by.name,
         recordMarks(record),
       )
     : joinParts(`Feita às ${clock}`, record.by.name, recordMarks(record))
-  return registeredLate(task)
+  return isPastTolerance(task)
     ? [summary, `Previsto ${task.time} · registrado ${clock}`]
     : [summary]
 }

@@ -43,7 +43,9 @@ button.block:active {
   color: var(--white);
 }
 
-.awaiting_approval {
+.awaiting_approval,
+.awaiting_confirmation,
+.not_started {
   background: var(--rose);
   border-color: var(--field-border);
 }

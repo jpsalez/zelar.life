@@ -1,16 +1,13 @@
 import { Phone, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { CHANGED_MEANWHILE, hasCode } from '../../../api/http.ts'
 import { formatAddress, getProfile, saveProfile } from '../../../api/patient.ts'
-import {
-  type Contact,
-  deleteContact,
-  getPlan,
-  saveContact,
-} from '../../../api/plan.ts'
+import { deleteContact, getPlan, saveContact } from '../../../api/plan.ts'
+import InlineNotice from '../../../components/InlineNotice.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
-import { parseISODate } from '../../../utils/date.ts'
+import { parseISODate, todayISO } from '../../../utils/date.ts'
 import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ContactForm from './ContactForm.tsx'
@@ -18,17 +15,17 @@ import EditForm from './EditForm.tsx'
 import PageHead from './PageHead.tsx'
 import { telHref } from './format.ts'
 import styles from './Patient.module.css'
-import { BLOCKS, type Block } from './profileFields.ts'
+import { BLOCKS, type Block, describeCoverage } from './profileFields.ts'
 import { useLoad } from './useLoad.ts'
 
 type Editing =
-  { kind: 'block'; block: Block } | { kind: 'contact'; contact?: Contact }
+  { kind: 'block'; block: Block } | { kind: 'contact'; contactId?: string }
 
 const SAVED_MS = 5000
 
 function ageFrom(birthDate: string) {
   const birth = parseISODate(birthDate)
-  const today = new Date()
+  const today = parseISODate(todayISO())
   const age = today.getFullYear() - birth.getFullYear()
   const birthdayAhead =
     today < new Date(today.getFullYear(), birth.getMonth(), birth.getDate())
@@ -48,6 +45,14 @@ export default function FilePage() {
   const { data, failed, reload } = useLoad(load)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [saved, setSaved] = useState(false)
+  // Sobe quando outra pessoa mudou o que se editava: o formulário recomeça com
+  // o que está gravado agora.
+  const [conflicts, setConflicts] = useState(0)
+
+  function edit(next: Editing | null) {
+    setConflicts(0)
+    setEditing(next)
+  }
 
   useEffect(() => {
     if (!saved) return
@@ -78,28 +83,41 @@ export default function FilePage() {
     .filter(({ status }) => status === 'active')
     .map(({ name, strength }) => `${name} ${strength}`.trim())
 
-  async function done(save: Promise<void>) {
-    await save
-    setEditing(null)
+  async function done(save: Promise<unknown>) {
+    try {
+      await save
+    } catch (error) {
+      if (!hasCode(error, 'conflict')) throw error
+      await reload()
+      setConflicts((count) => count + 1)
+      return
+    }
+    edit(null)
     setSaved(true)
-    reload()
+    void reload()
   }
 
-  const rows = (items: [string, string][]) =>
-    items.map(([label, value]) => (
+  const contact =
+    editing?.kind === 'contact'
+      ? plan.contacts.find(({ id }) => id === editing.contactId)
+      : undefined
+
+  const rows = (items: [label: string, value: string, hint?: string][]) =>
+    items.map(([label, value, hint]) => (
       <li key={label} className={styles.value}>
         <span>{label}</span>
         <p>{value || 'Não informado'}</p>
+        {hint && <span>{hint}</span>}
       </li>
     ))
 
-  const edit = (block: Block) =>
+  const editButton = (block: Block) =>
     canEdit && (
       <button
         type="button"
         className={styles.textButton}
         aria-label={`Editar ${BLOCKS[block].title.toLowerCase()}`}
-        onClick={() => setEditing({ kind: 'block', block })}
+        onClick={() => edit({ kind: 'block', block })}
       >
         Editar
       </button>
@@ -131,7 +149,7 @@ export default function FilePage() {
         Ver o plano de hoje
       </Link>
 
-      <PlanSection title="Saúde" action={edit('health')}>
+      <PlanSection title="Saúde" action={editButton('health')}>
         {rows([
           ['Condições', profile.conditions.join(', ')],
           ['Como se locomove', profile.mobility],
@@ -143,13 +161,13 @@ export default function FilePage() {
         ])}
       </PlanSection>
 
-      <PlanSection title="Jeito e rotina" action={edit('care')}>
+      <PlanSection title="Jeito e rotina" action={editButton('care')}>
         {rows([
           ['Gostos e o que acalma', profile.personality],
           ['Acorda', routine.wakeUp],
-          ['Refeições', routine.meals],
+          ['Refeições', routine.meals, 'Vêm do plano de cuidados.'],
           ['Dorme', routine.bedtime],
-          ['Precisa de companhia', profile.coverage],
+          ['Precisa de companhia', describeCoverage(profile.coverage)],
         ])}
       </PlanSection>
 
@@ -160,7 +178,7 @@ export default function FilePage() {
             <button
               type="button"
               className={styles.textButton}
-              onClick={() => setEditing({ kind: 'contact' })}
+              onClick={() => edit({ kind: 'contact' })}
             >
               Adicionar
             </button>
@@ -185,7 +203,7 @@ export default function FilePage() {
                 type="button"
                 className={styles.textButton}
                 aria-label={`Editar contato ${contact.name}`}
-                onClick={() => setEditing({ kind: 'contact', contact })}
+                onClick={() => edit({ kind: 'contact', contactId: contact.id })}
               >
                 Editar
               </button>
@@ -201,7 +219,7 @@ export default function FilePage() {
         ))}
       </PlanSection>
 
-      <PlanSection title="Dados pessoais" action={edit('identity')}>
+      <PlanSection title="Dados pessoais" action={editButton('identity')}>
         {rows([
           [
             'Nascimento',
@@ -223,21 +241,23 @@ export default function FilePage() {
         title={
           editing?.kind === 'block'
             ? BLOCKS[editing.block].title
-            : editing?.contact
+            : editing?.contactId
               ? 'Editar contato'
               : 'Novo contato'
         }
-        onClose={() => setEditing(null)}
+        onClose={() => edit(null)}
       >
+        <InlineNotice message={conflicts ? CHANGED_MEANWHILE : ''} />
         {editing?.kind === 'block' && (
           <EditForm
-            key={editing.block}
+            key={`${editing.block}:${conflicts}`}
             fields={BLOCKS[editing.block].fields(profile)}
             onSubmit={(values) =>
               done(
                 saveProfile(
                   patient.id,
-                  BLOCKS[editing.block].toProfile(values),
+                  profile.version,
+                  BLOCKS[editing.block].toProfile(values, profile),
                 ),
               )
             }
@@ -245,10 +265,10 @@ export default function FilePage() {
         )}
         {editing?.kind === 'contact' && (
           <ContactForm
-            key={editing.contact?.id ?? 'new'}
-            contact={editing.contact}
-            onSave={(contact) => done(saveContact(patient.id, contact))}
-            onDelete={(id) => done(deleteContact(patient.id, id))}
+            key={`${contact?.id ?? 'new'}:${contact?.version}`}
+            contact={contact}
+            onSave={(input) => done(saveContact(patient.id, input, contact))}
+            onDelete={(contact) => done(deleteContact(patient.id, contact))}
           />
         )}
       </Sheet>

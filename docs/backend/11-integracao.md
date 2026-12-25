@@ -265,7 +265,7 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 
 ## Ajustes do front vindos da 6.1 (para a 7.2)
 
-- `generateReport`: POST `/patients/{patientId}/reports` com `{ id, type, from, to, withoutAi, allowIncomplete }` (`id` gerado no aparelho: o reenvio não cria outro); `type` é `doctor`, `family`, `care` ou `incidents`. Até a 6.2, com consentimento de IA é preciso mandar `withoutAi: true` (senão 503 `ai_unavailable`: oferecer "Gerar só com os dados").
+- `generateReport`: POST `/patients/{patientId}/reports` com `{ id, type, from, to, withoutAi, allowIncomplete }` (`id` gerado no aparelho: o reenvio não cria outro); `type` é `doctor`, `family`, `care` ou `incidents`. O texto por IA está na seção da 6.2, abaixo.
 - `no_records` e `few_records` (409) e `rate_limited` (429) mostram a `message`; em `few_records`, "Gerar mesmo assim" repete com `allowIncomplete: true`.
 - Lista (GET, mesmo caminho): `{ id, type, from, to, generatedBy, generatedAt }`. Um: GET `/reports/{id}`, com `header { name, age, conditions, allergies }`, `blocks[]`, `questions[]`, `noteIds[]`, `withoutAi`, `incomplete`, `version`.
 - Cada bloco tem `key`, `title`, `facts { label, value, sources }`, `items { at, text, by, sources }`, `charts { measure, label, normal, points { at, value, outOfRange, sources } }` (é uma lista, um por sinal), `quotes { at, text, involved, by, sources }` e `sentences` (vazio até a 6.2). Os ids das fontes são Guids.
@@ -275,6 +275,14 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - A resposta do `/confirm` de um `propose_report` (e a mensagem no histórico) traz `reportId`: abrir o relatório.
 - Relato apagado ou corrigido sai dos relatórios ainda não conferidos: recarregar o relatório ao voltar do chat.
 - Fuso do paciente: `timeZone` (IANA, ex.: `America/Sao_Paulo`) em cada item de GET `/patients` e em GET `/patients/{id}/profile`; usar nele o "hoje" e as horas, não o do aparelho.
+
+## Ajustes do front vindos da 6.2 (para a 7.2)
+
+- `generateReport` com `withoutAi: false` pode levar até 90 s: "Montando o relatório…" com Cancelar (abortar o pedido). 503 `ai_unavailable`: "Gerar só com os dados" (`withoutAi: true`) ou "Tentar de novo". 429 `rate_limited` também vale para o limite diário. 409 `in_progress` (reenvio do mesmo `id` com a geração em curso): esperar e repetir. 409 `conflict` sem `current` (o papel mudou durante a geração): recarregar e gerar de novo.
+- Sem consentimento de IA, o servidor devolve o relatório com `withoutAi: true` (sem erro): mostrar "O texto por IA está desligado…".
+- `sentences`: `{ id, text, sources, originalText?, editedBy?, editedAt?, removed }`. `text` é texto puro (não interpretar HTML nem markdown). Bloco sem frase visível (vazio ou todas tiradas): "Sem registros neste período."; os `facts` aparecem mesmo assim. `removed` não aparece no relatório (o servidor devolve para o **Desfazer**).
+- `editSentence` e `setSentenceRemoved`: PUT `/reports/{id}/sentences/{sentenceId}` com `{ text, version }` ou `{ removed, version }`; devolve o relatório. Texto de até 500 caracteres. Erros: `conflict` (com `current`), `validation`, `consent_required`, `not_found`.
+- `withoutAi: false` no relatório mostra a faixa "Feito por IA. Confira antes de baixar.".
 
 ## 7.1, como ficou
 
@@ -288,7 +296,9 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - `allergy_match` e `dose_already_recorded` viram um segundo toque ("Salvar mesmo assim", "Registrar mesmo assim").
 - Corrigir um registro pede o motivo; ocorrência pede o tipo.
 - O ditado usa um só caminho, `POST /transcriptions` (pergunta 17 do README). Enquanto não houver fornecedor, o texto devolvido é simulado.
-- O id de uma escrita nasce uma vez por intenção (formulário aberto, toque em "Fiz", toque de emergência) e é repetido no reenvio. Se a pessoa mudar o formulário depois de uma resposta perdida, o servidor mantém o que chegou primeiro.
+- O id e a hora de uma escrita nascem uma vez por intenção (formulário aberto, toque em "Fiz", toque de emergência, começar e encerrar turno) e são repetidos no reenvio; uma recusa do servidor encerra a intenção. Um reenvio depois de uma queda grava a hora do primeiro toque.
+- Registro reenviado com o mesmo id e conteúdo diferente: o front já trata o `conflict` (mostra o gravado e deixa corrigir); até o servidor responder assim, ele mantém o que chegou primeiro.
+- Item do plano que saiu enquanto era editado: o painel avisa e mantém o que foi digitado.
 - Em `conflict`, a tela busca o que está gravado, avisa "Isso mudou enquanto você editava." e reabre os campos com o atual. Na Escala, em que editar cria outro turno, reabre o que ficou no lugar quando há um só candidato.
 - Outra conta no mesmo navegador (inclusive por outra aba) zera o token de acesso e tudo o que estava na memória.
 - "Hoje", as horas e a Escala seguem o fuso do paciente (`timeZone`), convertido só em `utils/date.ts`; sem o campo, o do aparelho.

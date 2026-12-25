@@ -3,10 +3,12 @@ import {
   type CarePlan,
   getPlan,
   getPlanHistory,
+  HISTORY_PAGE,
   type HistoryEntry,
 } from '../../../api/plan.ts'
+import { useAction } from '../../../hooks/useAction.ts'
 
-type PlanData = { plan: CarePlan; history: HistoryEntry[] }
+type PlanData = { plan: CarePlan; history: HistoryEntry[]; hasMore: boolean }
 
 // O plano do paciente (e o Histórico, para quem o vê). `reload` busca de novo
 // mantendo o que está na tela; `retry` volta ao "carregando". A página remonta
@@ -21,7 +23,11 @@ export function usePlan(patientId: string, withHistory: boolean) {
       Promise.all([
         getPlan(patientId),
         withHistory ? getPlanHistory(patientId) : [],
-      ]).then(([plan, history]) => ({ plan, history })),
+      ]).then(([plan, history]) => ({
+        plan,
+        history,
+        hasMore: history.length === HISTORY_PAGE,
+      })),
     [patientId, withHistory],
   )
 
@@ -36,11 +42,35 @@ export function usePlan(patientId: string, withHistory: boolean) {
     }
   }, [load, attempt])
 
+  const more = useAction(async () => {
+    const last = data?.history.at(-1)
+    if (!last) return
+    const older = await getPlanHistory(patientId, last.id)
+    setData(
+      (current) =>
+        current && {
+          ...current,
+          history: [...current.history, ...older],
+          hasMore: older.length === HISTORY_PAGE,
+        },
+    )
+  })
+
   return {
     data,
     failed,
+    more,
     // Nunca falha: se não conseguir, a tela mostra o erro de carregar.
-    reload: () => load().then(setData, () => setFailed(true)),
+    async reload() {
+      try {
+        const loaded = await load()
+        setData(loaded)
+        return loaded
+      } catch {
+        setFailed(true)
+        return null
+      }
+    },
     retry: () => {
       setData(null)
       setFailed(false)

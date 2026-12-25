@@ -32,6 +32,8 @@ export default function ConsentForm({
     await onSubmit({
       givenAs,
       givenByName: self ? patientName : userName,
+      healthData: true,
+      declaredLegitimacy: declared,
       ...choices,
     })
   })

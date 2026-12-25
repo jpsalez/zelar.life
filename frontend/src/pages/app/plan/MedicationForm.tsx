@@ -4,7 +4,9 @@ import type {
   MedicationForm as FormKind,
   MedicationInput,
   MedicationRoute,
+  PrescriptionItem,
 } from '../../../api/plan.ts'
+import { hasCode } from '../../../api/http.ts'
 import { useFormSubmit } from '../../../hooks/useFormSubmit.ts'
 import type { EffectiveChoice } from '../../../utils/date.ts'
 import {
@@ -20,6 +22,7 @@ import FormFooter from './FormFooter.tsx'
 import FormSection from './FormSection.tsx'
 import Notice from './Notice.tsx'
 import {
+  isFilled,
   type MedicationDraft,
   toDraft,
   toInput,
@@ -32,11 +35,12 @@ import ScheduleOptions from './ScheduleOptions.tsx'
 type MedicationFormProps = {
   // Ao editar, a medicação; na foto da receita, os campos lidos.
   medication?: Medication
-  prefill?: MedicationInput
+  prefill?: PrescriptionItem
   receipt?: { index: number; total: number }
   onSubmit: (
     input: MedicationInput,
     effective: EffectiveChoice,
+    confirmAllergy: boolean,
   ) => Promise<void>
 }
 
@@ -63,16 +67,31 @@ export default function MedicationForm({
 }: MedicationFormProps) {
   const [draft, setDraft] = useState(() => toDraft(medication ?? prefill))
   const [effective, setEffective] = useState<EffectiveChoice>('now')
-  const input = toInput(draft, medication?.id)
+  // O servidor avisou de alergia: salvar de novo confirma.
+  const [confirmAllergy, setConfirmAllergy] = useState(false)
+  const input = toInput(draft)
   const lastReceipt = !receipt || receipt.index === receipt.total - 1
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
     const problem = validateMedication(draft)
     if (problem) throw new Error(problem)
-    await onSubmit(input, effective)
+    try {
+      await onSubmit(input, effective, confirmAllergy)
+    } catch (caught) {
+      if (hasCode(caught, 'allergy_match')) setConfirmAllergy(true)
+      throw caught
+    }
   })
 
-  const change = (patch: Partial<MedicationDraft>) =>
+  function change(patch: Partial<MedicationDraft>) {
+    if (patch.name !== undefined) setConfirmAllergy(false)
     setDraft((current) => ({ ...current, ...patch }))
+  }
+
+  const submitLabel = confirmAllergy
+    ? 'Salvar mesmo assim'
+    : lastReceipt
+      ? 'Salvar'
+      : 'Salvar e ver a próxima'
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
@@ -112,11 +131,13 @@ export default function MedicationForm({
             <div className={styles.pair}>
               <Field label="Forma" select>
                 <select
+                  required
                   value={draft.form}
                   onChange={(event) =>
                     change({ form: event.target.value as FormKind })
                   }
                 >
+                  {!draft.form && <option value="">Escolha</option>}
                   {renderOptions(FORMS)}
                 </select>
               </Field>
@@ -130,11 +151,13 @@ export default function MedicationForm({
               </Field>
               <Field label="Via" select>
                 <select
+                  required
                   value={draft.route}
                   onChange={(event) =>
                     change({ route: event.target.value as MedicationRoute })
                   }
                 >
+                  {!draft.route && <option value="">Escolha</option>}
                   {renderOptions(ROUTES)}
                 </select>
               </Field>
@@ -182,8 +205,12 @@ export default function MedicationForm({
       </div>
       <FormFooter
         error={error}
-        preview={describeMedication(input)}
-        submitLabel={lastReceipt ? 'Salvar' : 'Salvar e ver a próxima'}
+        preview={
+          isFilled(draft)
+            ? describeMedication(input)
+            : 'Preencha os campos em branco.'
+        }
+        submitLabel={submitLabel}
         pending={pending}
       />
     </form>

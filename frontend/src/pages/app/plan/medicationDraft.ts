@@ -4,6 +4,7 @@ import type {
   MedicationForm,
   MedicationInput,
   MedicationRoute,
+  PrescriptionItem,
   Schedule,
 } from '../../../api/plan.ts'
 import { toMinutes, todayISO } from '../../../utils/date.ts'
@@ -16,9 +17,9 @@ const MIN_DOSE_GAP_MINUTES = 60
 export type MedicationDraft = {
   name: string
   strength: string
-  form: MedicationForm
+  form: MedicationForm | '' // "" = a foto não deixou ler
   amount: string
-  route: MedicationRoute
+  route: MedicationRoute | ''
   kind: Schedule['kind']
   times: string[]
   everyHours: number
@@ -26,41 +27,59 @@ export type MedicationDraft = {
   reason: string
   minIntervalHours: number
   maxPerDay: string
-  days: Days
-  condition: Condition
-  durationKind: 'continuous' | 'period'
+  days: Days | null
+  condition: Condition | null
+  durationKind: 'continuous' | 'period' | null
   until: string
   lateToleranceMinutes: number
   prescribedBy: string
   notes: string
 }
 
-export function toDraft(medication?: MedicationInput): MedicationDraft {
-  const schedule = medication?.schedule
+type Source = MedicationInput | PrescriptionItem
+
+const NEW_MEDICATION = {
+  name: '',
+  strength: '',
+  form: 'tablet',
+  amount: 1,
+  route: 'oral',
+  schedule: { kind: 'fixed', times: ['08:00'] },
+  days: { kind: 'every_day' },
+  condition: 'none',
+  duration: { kind: 'continuous' },
+} satisfies Source
+
+// Sem `medication`, o formulário começa com o mais comum. Na foto da receita o
+// que não deu para ler fica em branco, para a pessoa preencher.
+export function toDraft(medication: Source = NEW_MEDICATION): MedicationDraft {
+  const { schedule, duration } = medication
+  const fixed = schedule.kind === 'fixed' ? schedule : null
+  const interval = schedule.kind === 'interval' ? schedule : null
+  const asNeeded = schedule.kind === 'as_needed' ? schedule : null
   return {
-    name: medication?.name ?? '',
-    strength: medication?.strength ?? '',
-    form: medication?.form ?? 'tablet',
-    amount: String(medication?.amount ?? 1),
-    route: medication?.route ?? 'oral',
-    kind: schedule?.kind ?? 'fixed',
-    times: schedule?.kind === 'fixed' ? schedule.times : ['08:00'],
-    everyHours: schedule?.kind === 'interval' ? schedule.everyHours : 8,
-    startsAt: schedule?.kind === 'interval' ? schedule.startsAt : '06:00',
-    reason: schedule?.kind === 'as_needed' ? schedule.reason : '',
-    minIntervalHours:
-      schedule?.kind === 'as_needed' ? schedule.minIntervalHours : 6,
-    maxPerDay: String(schedule?.kind === 'as_needed' ? schedule.maxPerDay : 4),
-    days: medication?.days ?? { kind: 'every_day' },
-    condition: medication?.condition ?? 'none',
-    durationKind: medication?.duration.kind ?? 'continuous',
-    until:
-      medication?.duration.kind === 'period'
-        ? medication.duration.until
-        : todayISO(),
-    lateToleranceMinutes: medication?.lateToleranceMinutes ?? 60,
-    prescribedBy: medication?.prescribedBy ?? '',
-    notes: medication?.notes ?? '',
+    name: medication.name,
+    strength: medication.strength,
+    form: medication.form ?? '',
+    amount: medication.amount ? String(medication.amount) : '',
+    route: medication.route ?? '',
+    kind: schedule.kind,
+    times: fixed?.times ?? ['08:00'],
+    everyHours: interval?.everyHours ?? 8,
+    startsAt: interval?.startsAt ?? '08:00',
+    reason: asNeeded?.reason ?? '',
+    minIntervalHours: asNeeded?.minIntervalHours ?? 6,
+    maxPerDay: asNeeded ? String(asNeeded.maxPerDay || '') : '4',
+    days: medication.days,
+    condition: medication.condition,
+    durationKind: duration?.kind ?? null,
+    until: duration?.kind === 'period' ? duration.until : todayISO(),
+    lateToleranceMinutes:
+      'lateToleranceMinutes' in medication
+        ? medication.lateToleranceMinutes
+        : 60,
+    prescribedBy: medication.prescribedBy ?? '',
+    notes: medication.notes ?? '',
   }
 }
 
@@ -84,19 +103,17 @@ function scheduleOf(draft: MedicationDraft): Schedule {
   }
 }
 
-export const toInput = (
-  draft: MedicationDraft,
-  id?: string,
-): MedicationInput => ({
-  id,
+// Os campos em branco só passam daqui depois de `validateMedication`; "se
+// necessário" não tem dias nem refeição.
+export const toInput = (draft: MedicationDraft): MedicationInput => ({
   name: draft.name.trim(),
   strength: draft.strength.trim(),
-  form: draft.form,
+  form: draft.form as MedicationForm,
   amount: Number(draft.amount.replace(',', '.')),
-  route: draft.route,
+  route: draft.route as MedicationRoute,
   schedule: scheduleOf(draft),
-  days: draft.days,
-  condition: draft.condition,
+  days: draft.days ?? { kind: 'every_day' },
+  condition: draft.condition ?? 'none',
   duration:
     draft.durationKind === 'continuous'
       ? { kind: 'continuous' }
@@ -131,5 +148,14 @@ export function validateMedication(draft: MedicationDraft) {
   if (draft.kind === 'as_needed' && !(Number(draft.maxPerDay) >= 1)) {
     return 'Informe o máximo de doses por dia.'
   }
-  return draft.kind === 'as_needed' ? null : validateDays(draft.days)
+  if (!draft.form || !draft.route) return 'Escolha a forma e a via.'
+  if (!draft.durationKind) return 'Escolha por quanto tempo.'
+  if (draft.kind === 'as_needed') return null
+  if (!draft.days || !draft.condition) {
+    return 'Escolha os dias e a relação com a comida.'
+  }
+  return validateDays(draft.days)
 }
+
+export const isFilled = (draft: MedicationDraft) =>
+  Boolean(draft.form && draft.route && Number(draft.amount.replace(',', '.')))

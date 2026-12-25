@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import InlineNotice from '../../../components/InlineNotice.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import { panelFor } from './planPanels.tsx'
 import type { PlanHandlers, View } from './planView.ts'
@@ -36,6 +37,7 @@ export default function PlanSheet({
       title={panel?.title ?? ''}
       onClose={handlers.onClose}
     >
+      <InlineNotice message={shown?.notice ?? ''} />
       <Fragment key={session}>{panel?.body}</Fragment>
     </Sheet>
   )

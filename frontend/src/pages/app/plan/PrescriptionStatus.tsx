@@ -5,6 +5,7 @@ type PrescriptionStatusProps =
   | { state: 'reading'; onCancel: () => void }
   | {
       state: 'unreadable'
+      message?: string
       onFile: (photo: File) => void
       onManual: () => void
     }
@@ -38,8 +39,8 @@ export default function PrescriptionStatus(props: PrescriptionStatusProps) {
   return (
     <div className={styles.dialog}>
       <p className={styles.text}>
-        Não consegui ler a receita. Tente outra foto, com mais luz e sem dobras,
-        ou preencha à mão.
+        {props.message ??
+          'Não consegui ler a receita. Tente outra foto, com mais luz e sem dobras, ou preencha à mão.'}
       </p>
       <div className={styles.actions}>
         <button

@@ -1,6 +1,8 @@
 import type { Gap, Repeat, Shift } from '../../../api/schedule.ts'
 import {
   addDays,
+  atClock,
+  calendarISO,
   formatClock,
   fromMinutes,
   parseISODate,
@@ -31,7 +33,7 @@ export function visibleDays(view: View, iso: string) {
   const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0)
   const lead = (first.getDay() + 6) % 7
   const weeks = Math.ceil((lead + lastDay.getDate()) / 7)
-  return daysFrom(weekStart(toISODate(first)), weeks * 7)
+  return daysFrom(weekStart(calendarISO(first)), weeks * 7)
 }
 
 // A semana anterior ou seguinte, ou o primeiro dia do mês anterior ou seguinte.
@@ -39,7 +41,7 @@ export function step(view: View, iso: string, direction: 1 | -1) {
   if (view === 'week') return addDays(iso, direction * 7)
   const date = parseISODate(iso)
   date.setMonth(date.getMonth() + direction, 1)
-  return toISODate(date)
+  return calendarISO(date)
 }
 
 export const dayNumber = (iso: string) => parseISODate(iso).getDate()
@@ -74,9 +76,19 @@ export const isShift = (item: Shift | Gap): item is Shift => 'id' in item
 
 export const clock = (iso: string) => formatClock(new Date(iso))
 
+// A meia-noite que fecha uma faixa é "24:00".
+export const endClock = (iso: string) =>
+  clock(iso) === '00:00' ? '24:00' : clock(iso)
+
+// "06:00–18:00", "20:00–24:00" ou "Dia todo".
+export function rangeLabel({ start, end }: Gap) {
+  const range = `${clock(start)}–${endClock(end)}`
+  return range === '00:00–24:00' ? 'Dia todo' : range
+}
+
 // "Ter 22 · 06:00–18:00": o turno inteiro, mesmo que cruze a meia-noite.
-export const periodLabel = ({ start, end }: Pick<Shift, 'start' | 'end'>) =>
-  `${dayLabel(toISODate(new Date(start)))} · ${clock(start)}–${clock(end)}`
+export const periodLabel = (period: Gap) =>
+  `${dayLabel(toISODate(new Date(period.start)))} · ${rangeLabel(period)}`
 
 export const isPast = (iso: string) => new Date(iso) <= new Date()
 
@@ -117,9 +129,10 @@ export const gapsOnDay = (day: string, gaps: Gap[]) =>
   gaps.filter(({ start }) => toISODate(new Date(start)) === day)
 
 export function daySegments(day: string, shifts: Shift[], gaps: Gap[]) {
-  const dayStart = parseISODate(day).getTime()
+  const dayStart = atClock('00:00', day).getTime()
+  // Minutos inteiros: quem começa pelo botão tem segundos.
   const minutesOf = (iso: string) =>
-    (new Date(iso).getTime() - dayStart) / MINUTE_MS
+    Math.floor((new Date(iso).getTime() - dayStart) / MINUTE_MS)
 
   const segments: Segment[] = []
   for (const item of [...shifts, ...gaps]) {
@@ -156,4 +169,18 @@ export function compactRange(from: number, to: number) {
   const hour = (minutes: number) =>
     minutes % 60 ? fromMinutes(minutes) : pad(minutes / 60)
   return `${hour(from)}–${hour(to)}h`
+}
+
+// Editar um turno cancela e cria outro: o que ficou no lugar do que se editava é
+// o único que cruza o horário e mantém a pessoa ou o horário.
+export function successorOf(old: Shift, shifts: Shift[]) {
+  const candidates = shifts.filter(
+    (shift) =>
+      shift.status !== 'awaiting_approval' &&
+      Date.parse(shift.start) < Date.parse(old.end) &&
+      Date.parse(shift.end) > Date.parse(old.start) &&
+      (shift.caregiver.id === old.caregiver.id ||
+        (shift.start === old.start && shift.end === old.end)),
+  )
+  return candidates.length === 1 ? candidates[0] : null
 }

@@ -1,0 +1,91 @@
+import { ApiError } from './errors.ts'
+import {
+  getAccessToken,
+  getCurrentUser,
+  getRefreshToken,
+  refreshSession,
+  syncUser,
+} from './session.ts'
+import { send } from './transport.ts'
+
+export {
+  CHANGED_MEANWHILE,
+  conflictOf,
+  errorMessage,
+  hasCode,
+} from './errors.ts'
+
+type Options = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown // objeto vira JSON; FormData segue como está
+  deviceTime?: boolean // manda o relógio do aparelho
+  signal?: AbortSignal
+}
+
+let onAccessLost = () => {}
+
+// Quem guarda a lista de pacientes a recarrega quando um deles some.
+export function setAccessLostHandler(handler: () => void) {
+  onAccessLost = handler
+}
+
+function toInit({ method = 'GET', body, deviceTime, signal }: Options) {
+  const headers = new Headers()
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (deviceTime) headers.set('X-Device-Time', new Date().toISOString())
+  const payload = isForm ? body : body && JSON.stringify(body)
+  return { method, headers, signal, body: payload as BodyInit | undefined }
+}
+
+function sendAuthorized(path: string, init: ReturnType<typeof toInit>) {
+  init.headers.set('Authorization', `Bearer ${getAccessToken()}`)
+  return send(path, init)
+}
+
+const isExpired = (error: unknown) =>
+  error instanceof ApiError && error.status === 401
+
+const lostPatient = (path: string, error: unknown) =>
+  path.startsWith('/patients/') &&
+  error instanceof ApiError &&
+  (error.code === 'forbidden' || error.code === 'not_found')
+
+async function request(path: string, options: Options) {
+  const init = toInit(options)
+  try {
+    if (!getAccessToken() && getRefreshToken()) await refreshSession()
+    return await sendAuthorized(path, init).catch(async (error) => {
+      if (!isExpired(error)) throw error
+      await refreshSession()
+      return sendAuthorized(path, init)
+    })
+  } catch (error) {
+    if (lostPatient(path, error)) onAccessLost()
+    throw error
+  }
+}
+
+// Resposta pedida por uma conta e chegada depois de ela sair não é entregue.
+async function forSameUser<T>(work: () => Promise<T>) {
+  syncUser()
+  const userId = getCurrentUser()?.id
+  const result = await work()
+  if (getCurrentUser()?.id !== userId) {
+    throw new Error('A conta mudou. Tente de novo.')
+  }
+  return result
+}
+
+// A resposta em JSON; 204 vira `undefined`.
+export const api = <T = void>(path: string, options: Options = {}) =>
+  forSameUser(async () => {
+    const response = await request(path, options)
+    return (response.status === 204 ? undefined : await response.json()) as T
+  })
+
+// Arquivos vão pelo mesmo cliente: o token nunca entra na URL.
+export const download = (path: string) =>
+  forSameUser(async () => (await request(path, {})).blob())

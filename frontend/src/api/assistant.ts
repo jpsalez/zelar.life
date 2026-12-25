@@ -1,6 +1,4 @@
-// Simulado até o back-end existir: as funções já têm a assinatura da API real,
-// então só o corpo delas muda na integração.
-import type { Patient } from './care.ts'
+import { api } from './http.ts'
 
 export type AgentAction = {
   agent: string
@@ -11,142 +9,96 @@ export type AgentAction = {
 
 export type PlanChange = { title: string; before: string; after: string }
 
+export type Saved = {
+  kind: 'record' | 'note' | 'supply'
+  title: string
+  detail: string
+  mark?: 'offShift' | 'byFamily'
+}
+
+// `resolved` guarda o que a pessoa fez no cartão da mensagem. "undone" é o
+// "Desfazer" do que o agente salvou, que vale em qualquer resposta.
+type Card<Kind, Resolved, Fields = object> = Fields & {
+  kind: Kind
+  resolved?: Resolved | 'undone'
+}
+
 export type Reply = {
   text: string
-  record?: { title: string; detail: string }
+  saved?: Saved[]
+  action?: AgentAction
+  emergency?: { id: string }
+  invitationCode?: string // só na resposta da confirmação de um convite
 } & (
-  | { kind?: undefined }
-  | { kind: 'confirm'; change: PlanChange }
-  | { kind: 'choice'; question: string; options: string[] }
-  | { kind: 'no-permission'; suggestion: string }
-) & { action?: AgentAction }
+  | { kind?: undefined; resolved?: 'undone' }
+  | Card<'confirm', 'confirmed' | 'cancelled', { change: PlanChange }>
+  // Na escolha, `resolved` é o texto da opção tocada.
+  | Card<'choice', string, { question: string; options: string[] }>
+  // "asking" e "sent" só existem neste aparelho: a API não guarda o envio.
+  | Card<'no-permission', 'asking' | 'sent', { suggestion: string }>
+  | Card<
+      'rewrite',
+      'sent' | 'cancelled',
+      { original: string; rewritten: string; change?: PlanChange }
+    >
+)
 
-// `resolved` guarda o que a pessoa fez no cartão da mensagem (confirmou,
-// escolheu uma opção...), para a conversa continuar igual ao voltar à tela.
 export type Message = {
   id: string
   from: 'person' | 'assistant'
   createdAt: string
-  failed?: boolean
-  resolved?: string
+  choiceOf?: string
+  failure?: string // por que não foi enviada
 } & Reply
 
-const medications = [
-  'Losartana 50 mg',
-  'Metformina 850 mg',
-  'Sinvastatina 20 mg',
-]
+// `nextCursor`: há mensagens mais antigas antes dele.
+export type Conversation = { messages: Message[]; nextCursor?: string | null }
 
-const conversations: Record<string, Message[]> = {}
+const MAX_QUESTION_LENGTH = 2000
 
-const delay = () => new Promise((resolve) => setTimeout(resolve, 900))
+const base = (patientId: string) => `/patients/${patientId}`
+const messagePath = (patientId: string, messageId: string) =>
+  `${base(patientId)}/assistant/messages/${messageId}`
 
-export async function getConversation(patientId: string) {
-  return conversations[patientId] ?? []
-}
-
-export function saveConversation(patientId: string, messages: Message[]) {
-  conversations[patientId] = messages
-}
-
-export async function confirmChange(_patientId: string, _messageId: string) {
-  await delay()
-}
-
-export async function suggestToResponsible(
-  _patientId: string,
-  _question: string,
-) {
-  await delay()
-}
-
-export async function sendMessage(
-  patient: Patient,
-  text: string,
-  inShift: boolean,
-): Promise<Reply> {
-  await delay()
-  if (!navigator.onLine) throw new Error('offline')
-
-  const lower = text.toLowerCase()
-  const medication = medications.find((name) =>
-    lower.includes(name.split(' ')[0].toLowerCase()),
+export const getConversation = (patientId: string, before?: string) =>
+  api<Conversation>(
+    `${base(patientId)}/assistant/messages${before ? `?before=${encodeURIComponent(before)}` : ''}`,
   )
-  const time = new Date().toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
+
+export const sendMessage = (
+  patientId: string,
+  { id, text, choiceOf }: Pick<Message, 'id' | 'text' | 'choiceOf'>,
+) =>
+  api<Message>(`${base(patientId)}/assistant/messages`, {
+    method: 'POST',
+    body: { id, text, choiceOf },
   })
 
-  if (lower.includes('mude') && medication) {
-    if (patient.role !== 'responsible') {
-      return {
-        kind: 'no-permission',
-        text: 'Entendi o pedido, mas não posso salvar essa mudança.',
-        suggestion: `Posso mudar a ${medication} para 2 vezes ao dia?`,
-      }
-    }
-    return {
-      kind: 'confirm',
-      text: 'Posso fazer essa alteração no plano. Confira antes de confirmar.',
-      change: {
-        title: medication,
-        before: '1 vez ao dia (08:00)',
-        after: '2 vezes ao dia (08:00 e 20:00)',
-      },
-      action: {
-        agent: 'Agente de registro',
-        summary: `Salvou a alteração de ${medication} no plano`,
-        details: ['Fonte: sua mensagem'],
-      },
-    }
-  }
-  if (lower.includes('dei') && /rem[eé]dio/.test(lower) && !medication) {
-    return {
-      kind: 'choice',
-      text: 'Posso registrar para você.',
-      question: 'Qual remédio?',
-      options: medications,
-    }
-  }
-  if (medication) {
-    // Sem turno também se grava, com a marca (contrato 3.4).
-    const marks = [
-      !inShift && 'fora do turno',
-      patient.role === 'family' && 'registrado por familiar',
-    ]
-    const detail = [`Dada às ${time}`, ...marks].filter(Boolean).join(' · ')
-    return {
-      text: `Registrei ${medication}, dada às ${time}.`,
-      record: { title: medication, detail },
-      action: {
-        agent: 'Agente de registro',
-        summary: `Salvou ${medication}, dada às ${time}`,
-        details: ['Fonte: sua mensagem'],
-      },
-    }
-  }
-  if (lower.includes('ontem')) {
-    return {
-      text: `Ontem ${patient.name} tomou todos os remédios no horário. A pressão ficou em 13 por 8 de manhã e a noite foi tranquila.`,
-      action: {
-        agent: 'Agente de consulta',
-        summary: 'Consultou os registros de ontem',
-        details: [],
-        source: { label: 'Registros de ontem', to: '/tarefas' },
-      },
-    }
-  }
-  if (lower.includes('falta')) {
-    return {
-      text: 'Ainda faltam a metformina das 12:00, o almoço e a caminhada das 16:00.',
-    }
-  }
-  if (lower.includes('como')) {
-    return {
-      text: `${patient.name} está bem hoje: tomou o café, os remédios da manhã e a pressão está normal. A metformina das 12:00 está atrasada.`,
-    }
-  }
-  return {
-    text: `Recebi. Quando o assistente estiver conectado, vou responder com base no histórico de ${patient.name}.`,
-  }
-}
+const answerCard = (
+  patientId: string,
+  messageId: string,
+  answer: 'confirm' | 'cancel' | 'undo',
+) =>
+  api<Message>(`${messagePath(patientId, messageId)}/${answer}`, {
+    method: 'POST',
+  })
+
+export const confirmChange = (patientId: string, messageId: string) =>
+  answerCard(patientId, messageId, 'confirm')
+
+export const cancelChange = (patientId: string, messageId: string) =>
+  answerCard(patientId, messageId, 'cancel')
+
+export const undoSaved = (patientId: string, messageId: string) =>
+  answerCard(patientId, messageId, 'undo')
+
+// O id da mensagem é o da pergunta: o reenvio não manda duas.
+export const suggestToResponsible = (
+  patientId: string,
+  messageId: string,
+  question: string,
+) =>
+  api(`${base(patientId)}/questions`, {
+    method: 'POST',
+    body: { id: messageId, text: question.slice(0, MAX_QUESTION_LENGTH) },
+  })

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 
-// Carrega o que a aba mostra. `reload` mantém o que está na tela; `load` precisa
-// ser estável (useCallback).
+// Carrega o que a aba mostra. `reload` mantém o que está na tela e termina com o
+// dado novo já guardado; `load` precisa ser estável (useCallback).
 export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null)
   const [failed, setFailed] = useState(false)
-  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -16,11 +15,11 @@ export function useLoad<T>(load: () => Promise<T>) {
     return () => {
       cancelled = true
     }
-  }, [load, version])
+  }, [load])
 
   const reload = () => {
     setFailed(false)
-    setVersion((current) => current + 1)
+    return load().then(setData, () => setFailed(true))
   }
 
   return { data, failed, reload }

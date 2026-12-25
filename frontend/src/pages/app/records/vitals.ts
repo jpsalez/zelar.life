@@ -9,7 +9,11 @@ export function vitalLevel(
   range?: VitalsRange,
 ): VitalLevel {
   if (value === undefined || !range) return 'ok'
-  if (value < range.critical[0] || value > range.critical[1]) return 'critical'
+  const [min, max] = range.critical ?? [null, null]
+  // O limite da faixa crítica já conta (contrato das faixas).
+  if ((min !== null && value < min) || (max !== null && value >= max)) {
+    return 'critical'
+  }
   if (value < range.normal[0]) return 'low'
   return value > range.normal[1] ? 'high' : 'ok'
 }

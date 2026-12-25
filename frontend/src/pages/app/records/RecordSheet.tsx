@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { firstName } from '../../../api/auth.ts'
 import type { CareRecord, RecordDraft, Task } from '../../../api/records.ts'
+import InlineNotice from '../../../components/InlineNotice.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import RecordForm from './forms/RecordForm.tsx'
@@ -11,7 +11,14 @@ import TaskDetail from './TaskDetail.tsx'
 import { type FormType, STATUS_LABELS, TYPE_LABELS } from './recordLabels.ts'
 
 export type Step = 'detail' | 'form' | 'skip'
-export type Selection = { type: FormType; task?: Task; step: Step }
+export type Selection = {
+  type: FormType
+  step: Step
+  task?: Task
+  record?: CareRecord // o que está sendo visto ou corrigido
+  title?: string // de um registro avulso
+  notice?: string // o registro mudou enquanto se editava
+}
 
 type RecordSheetProps = {
   selection: Selection | null
@@ -34,9 +41,8 @@ export default function RecordSheet({
   onSubmit,
 }: RecordSheetProps) {
   const { user } = useAppContext()
-  const existing = selection?.task?.record
-  const readOnly =
-    existing !== undefined && existing.by.name !== firstName(user)
+  const record = selection?.record
+  const readOnly = record !== undefined && record.by.name !== user.name
 
   function sheetContent(): {
     eyebrow?: string
@@ -50,6 +56,9 @@ export default function RecordSheet({
       }
     }
     const { task, type, step } = selection
+    const name = task?.title ?? selection.title ?? TYPE_LABELS[type]
+    // Outra versão do registro é outro formulário, com os campos de agora.
+    const formKey = `${task?.id ?? record?.id ?? type}:${record?.version}`
     if (task && step === 'detail') {
       return {
         title: task.title,
@@ -62,16 +71,18 @@ export default function RecordSheet({
         ),
       }
     }
-    if (task && step === 'skip') {
+    if (step === 'skip') {
       return {
         title: 'Não foi feito',
         content: readOnly ? (
-          <RecordDetails record={existing} />
+          <RecordDetails record={record} />
         ) : (
           <SkipForm
-            key={task.id}
+            key={formKey}
             type={type}
+            title={name}
             task={task}
+            record={record}
             onSubmit={onSubmit}
             onDone={onClose}
           />
@@ -79,19 +90,20 @@ export default function RecordSheet({
       }
     }
     return {
-      eyebrow:
-        task &&
-        (task.kind === 'asNeeded'
+      eyebrow: task
+        ? task.kind === 'asNeeded'
           ? 'Se necessário'
-          : `${task.time} · ${STATUS_LABELS[task.status]}`),
-      title: task?.title ?? TYPE_LABELS[type],
+          : `${task.time} · ${STATUS_LABELS[task.status]}`
+        : record && 'Registro avulso',
+      title: name,
       content: readOnly ? (
-        <RecordDetails record={existing} />
+        <RecordDetails record={record} />
       ) : (
         <RecordForm
-          key={task?.id ?? type}
+          key={formKey}
           type={type}
           task={task}
+          record={record}
           onSubmit={onSubmit}
           onDone={onClose}
         />
@@ -107,6 +119,7 @@ export default function RecordSheet({
       title={title}
       onClose={onClose}
     >
+      <InlineNotice message={selection?.notice ?? ''} />
       {content}
     </Sheet>
   )

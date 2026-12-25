@@ -5,9 +5,11 @@ import {
   compactRange,
   dayLabel,
   dayNumber,
+  endClock,
   gapsOnDay,
   isPast,
   isShift,
+  rangeLabel,
 } from './dates.ts'
 import styles from './MonthView.module.css'
 
@@ -96,14 +98,14 @@ export default function MonthView({
                           {item.caregiver.name}{' '}
                           {compactRange(
                             toMinutes(clock(item.start)),
-                            toMinutes(clock(item.end)),
+                            toMinutes(endClock(item.end)),
                           )}
                         </button>
                       ) : (
                         <button
                           type="button"
                           className={`${styles.pill} ${styles.gap}`}
-                          aria-label={`Sem ninguém, ${dayLabel(day)}, ${clock(item.start)} a ${clock(item.end)}`}
+                          aria-label={`Sem ninguém, ${dayLabel(day)}, ${rangeLabel(item)}`}
                           disabled={!onGap || isPast(item.end)}
                           onClick={(event) =>
                             onGap?.(item, event.currentTarget)

@@ -1,17 +1,16 @@
-// Simulado até o back-end existir: as funções já têm a assinatura da API real,
-// então só o corpo delas muda na integração.
-import {
-  addDays,
-  atClock,
-  formatClock,
-  parseISODate,
-  toISODate,
-  todayISO,
-} from '../utils/date.ts'
-import { firstName, getCurrentUser } from './auth.ts'
+import { getPatientList } from './care.ts'
+import { api } from './http.ts'
+import { withIntent } from './intent.ts'
+import { getCurrentUser } from './session.ts'
 
 export type ShiftStatus =
-  'scheduled' | 'in_progress' | 'done' | 'awaiting_approval'
+  | 'scheduled'
+  | 'awaiting_confirmation'
+  | 'not_started'
+  | 'in_progress'
+  | 'done'
+  | 'canceled'
+  | 'awaiting_approval' // pedido de "Me prontifico", ainda não é turno
 
 export type Caregiver = { id: string; name: string }
 
@@ -27,10 +26,13 @@ export type Shift = {
   seriesId?: string
   caregiver: Caregiver
   start: string // ISO; `end` pode ser no dia seguinte
-  end: string
+  end: string // em turno fora da escala e em aberto, é agora
   status: ShiftStatus
   repeat: Repeat
   until: string | null // última data da série; null = nunca
+  note?: string
+  agreementOnFile: boolean // acordo escrito arquivado (12x36)
+  version: number
 }
 
 // Um horário sem ninguém, sempre dentro de um dia.
@@ -48,311 +50,197 @@ export type Scope = 'this' | 'following'
 
 export type Schedule = { shifts: Shift[]; gaps: Gap[] }
 
-// Uma série de turnos (ou um turno só, quando não repete). O turno de um dia é
-// `${rule.id}@${data}`.
-type Rule = {
+export type ServerShift = Omit<Shift, 'end'> & {
+  patientId: string
+  end: string | null
+  startedAt: string | null
+  endedAt: string | null
+}
+
+type Agenda = {
+  shifts: ServerShift[]
+  open: (Gap & { patientId: string })[]
+}
+
+type ShiftRequest = Gap & {
   id: string
-  caregiver: Caregiver
-  first: string // primeira data
-  startClock: string
-  minutes: number
-  repeat: Repeat
-  until: string | null
-  skipped: Set<string> // datas canceladas só neste turno
-  pending: boolean // "Me prontifico" ainda sem aprovação
+  patientId: string
+  from: Caregiver
 }
 
-const DAY_MINUTES = 24 * 60
-const MINUTE_MS = 60_000
+export type ActiveShift = { id: string; patientId: string; startedAt: string }
 
-const latency = () => new Promise((resolve) => setTimeout(resolve, 400))
+const base = (patientId: string) => `/patients/${patientId}`
 
-const team: Record<string, Caregiver[]> = {
-  maria: [
-    { id: 'joana', name: 'Joana' },
-    { id: 'carla', name: 'Carla' },
-    { id: 'marta', name: 'Marta' },
-  ],
-  jose: [
-    { id: 'carla', name: 'Carla' },
-    { id: 'rita', name: 'Rita' },
-  ],
-}
+export const toShifts = (shifts: ServerShift[]): Shift[] =>
+  shifts
+    .filter(({ status }) => status !== 'canceled')
+    .map((shift) => ({
+      ...shift,
+      end: shift.end ?? shift.endedAt ?? new Date().toISOString(),
+    }))
 
-function daily(
-  caregiver: Caregiver,
-  startClock: string,
-  endClock: string,
-  skipped: string[] = [],
-): Rule {
-  const start = atClock(startClock)
-  const end = atClock(endClock)
-  if (end <= start) end.setDate(end.getDate() + 1)
-  return {
-    id: crypto.randomUUID(),
-    caregiver,
-    first: addDays(todayISO(), -30),
-    startClock,
-    minutes: (end.getTime() - start.getTime()) / MINUTE_MS,
-    repeat: { kind: 'daily' },
-    until: null,
-    skipped: new Set(skipped),
-    pending: false,
-  }
-}
+const requestAsShift = ({ id, from, start, end }: ShiftRequest): Shift => ({
+  id,
+  caregiver: from,
+  start,
+  end,
+  status: 'awaiting_approval',
+  repeat: { kind: 'none' },
+  until: null,
+  agreementOnFile: false,
+  version: 0,
+})
 
-function nextSunday() {
-  let date = addDays(todayISO(), 2)
-  while (parseISODate(date).getDay() !== 0) date = addDays(date, 1)
-  return date
-}
-
-// Dona Maria: vagos hoje à noite, amanhã de manhã e no próximo domingo.
-// Seu José: um vago hoje à noite, para testar o "Me prontifico".
-function seed(patientId: string) {
-  const today = todayISO()
-  if (patientId !== 'maria' && patientId !== 'jose') return []
-  const [first, second, third] = team[patientId]
-
-  if (patientId === 'maria') {
-    return [
-      daily(first, '06:00', '18:00', [addDays(today, 1), nextSunday()]),
-      daily(third, '18:00', '22:00', [today, nextSunday()]),
-      daily(second, '22:00', '06:00'),
-    ]
-  }
-  return [
-    daily(first, '08:00', '20:00'),
-    daily(second, '20:00', '08:00', [today]),
-  ]
-}
-
-const rules = new Map<string, Rule[]>()
-
-function rulesOf(patientId: string) {
-  const list = rules.get(patientId) ?? seed(patientId)
-  rules.set(patientId, list)
-  return list
-}
-
-function occursOn(rule: Rule, date: string) {
-  const { first, until, skipped, repeat } = rule
-  if (date < first || (until && date > until) || skipped.has(date)) return false
-
-  const elapsedDays = Math.round(
-    (parseISODate(date).getTime() - parseISODate(first).getTime()) /
-      (DAY_MINUTES * MINUTE_MS),
+async function getFullSchedule(
+  patientId: string,
+  range: string,
+): Promise<Schedule> {
+  const schedule = await api<{ shifts: ServerShift[]; gaps: Gap[] }>(
+    `${base(patientId)}/schedule?${range}`,
   )
-  switch (repeat.kind) {
-    case 'none':
-      return date === first
-    case 'daily':
-      return true
-    case 'weekdays':
-      return repeat.days.includes(parseISODate(date).getDay())
-    case 'rotation':
-      return elapsedDays % ((repeat.hoursOn + repeat.hoursOff) / 24) === 0
-    case 'every_n_days':
-      return elapsedDays % repeat.every === 0
+  return { shifts: toShifts(schedule.shifts), gaps: schedule.gaps }
+}
+
+// Quem só cuida não vê a escala dos outros: vê a própria agenda e os vagos.
+async function getOwnSchedule(
+  patientId: string,
+  range: string,
+): Promise<Schedule> {
+  const agenda = await api<Agenda>(`/me/agenda?${range}`)
+  return {
+    shifts: toShifts(
+      agenda.shifts.filter((shift) => shift.patientId === patientId),
+    ),
+    gaps: agenda.open.filter((gap) => gap.patientId === patientId),
   }
 }
 
-function toShift(rule: Rule, date: string): Shift {
-  const start = atClock(rule.startClock, parseISODate(date))
-  const end = new Date(start.getTime() + rule.minutes * MINUTE_MS)
-  const now = new Date()
-  const status = rule.pending
-    ? 'awaiting_approval'
-    : now >= end
-      ? 'done'
-      : now >= start
-        ? 'in_progress'
-        : 'scheduled'
+// Os pedidos que o cuidador fez aparecem no lugar do vago.
+async function withOwnRequests(
+  patientId: string,
+  { shifts, gaps }: Schedule,
+): Promise<Schedule> {
+  const requests = await api<ShiftRequest[]>('/me/requests')
+  const mine = requests.filter(
+    (request) =>
+      request.patientId === patientId &&
+      request.from.id === getCurrentUser()?.id,
+  )
+  const isRequested = (gap: Gap) =>
+    mine.some(({ start, end }) => start < gap.end && end > gap.start)
 
   return {
-    id: `${rule.id}@${date}`,
-    seriesId: rule.repeat.kind === 'none' ? undefined : rule.id,
-    caregiver: rule.caregiver,
-    start: start.toISOString(),
-    end: end.toISOString(),
-    status,
-    repeat: rule.repeat,
-    until: rule.until,
+    shifts: shifts.concat(mine.map(requestAsShift)),
+    gaps: gaps.filter((gap) => !isRequested(gap)),
   }
-}
-
-// Os intervalos do dia sem nenhum turno (nem pedido de "Me prontifico").
-function gapsOn(day: string, shifts: Shift[]) {
-  const dayStart = parseISODate(day).getTime()
-  const covered = shifts
-    .map(({ start, end }) => [
-      Math.max(0, (new Date(start).getTime() - dayStart) / MINUTE_MS),
-      Math.min(DAY_MINUTES, (new Date(end).getTime() - dayStart) / MINUTE_MS),
-    ])
-    .filter(([from, to]) => to > from)
-    .sort(([a], [b]) => a - b)
-
-  const gaps: Gap[] = []
-  let cursor = 0
-  for (const [from, to] of [...covered, [DAY_MINUTES, DAY_MINUTES]]) {
-    if (from > cursor) {
-      gaps.push({
-        start: new Date(dayStart + cursor * MINUTE_MS).toISOString(),
-        end: new Date(dayStart + from * MINUTE_MS).toISOString(),
-      })
-    }
-    cursor = Math.max(cursor, to)
-  }
-  return gaps
 }
 
 // `from` entra e `to` não: são as datas ("2026-12-21") do primeiro e do
-// seguinte ao último dia.
+// seguinte ao último dia. Os papéis somam: quem também é da família vê tudo.
 export async function getSchedule(
   patientId: string,
   from: string,
   to: string,
 ): Promise<Schedule> {
-  await latency()
-  const windowStart = parseISODate(from)
-  const shifts: Shift[] = []
-  const gaps: Gap[] = []
-
-  // Começa um dia antes, para pegar o turno que vem da noite anterior.
-  for (let date = addDays(from, -1); date < to; date = addDays(date, 1)) {
-    for (const rule of rulesOf(patientId)) {
-      if (!occursOn(rule, date)) continue
-      const shift = toShift(rule, date)
-      if (new Date(shift.end) > windowStart) shifts.push(shift)
-    }
-  }
-  for (let date = from; date < to; date = addDays(date, 1)) {
-    gaps.push(...gapsOn(date, shifts))
-  }
-  return { shifts: shifts.sort((a, b) => a.start.localeCompare(b.start)), gaps }
+  const roles =
+    getPatientList().patients?.find(({ id }) => id === patientId)?.roles ?? []
+  const range = `from=${from}&to=${to}`
+  const onlyCares = roles.length === 1 && roles[0] === 'caregiver'
+  const schedule = await (onlyCares ? getOwnSchedule : getFullSchedule)(
+    patientId,
+    range,
+  )
+  return roles.includes('caregiver') && !roles.includes('responsible')
+    ? withOwnRequests(patientId, schedule)
+    : schedule
 }
 
-export async function getCaregivers(patientId: string) {
-  await latency()
-  return team[patientId] ?? []
-}
+export const getCaregivers = (patientId: string) =>
+  api<Caregiver[]>(`${base(patientId)}/caregivers`)
 
-// Entra ou sai da equipe. Quem sai deixa vagos os horários que ainda não
-// começaram; o que já passou ou está em andamento continua registrado.
-export function setCaregiver(
-  patientId: string,
-  caregiver: Caregiver,
-  active: boolean,
-) {
-  // Semeia antes de mexer na equipe, de onde as séries iniciais saem.
-  const list = rulesOf(patientId)
-  const current = team[patientId] ?? []
-  if (active) {
-    if (current.every(({ id }) => id !== caregiver.id)) {
-      team[patientId] = [...current, caregiver]
-    }
-    return
-  }
-  for (const rule of list) {
-    if (rule.caregiver.id !== caregiver.id) continue
-    const startedToday = atClock(rule.startClock) <= new Date()
-    const last = startedToday ? todayISO() : addDays(todayISO(), -1)
-    if (!rule.until || rule.until > last) rule.until = last
-  }
-  team[patientId] = current.filter(({ id }) => id !== caregiver.id)
-}
-
-// Tira o turno `shiftId` da série (ou a série toda, se não repete).
-function removeShift(patientId: string, shiftId: string, scope: Scope) {
-  const list = rulesOf(patientId)
-  const [ruleId, date] = shiftId.split('@')
-  const rule = list.find(({ id }) => id === ruleId)
-  if (!rule) return
-
-  if (
-    rule.repeat.kind === 'none' ||
-    (scope === 'following' && date <= rule.first)
-  ) {
-    list.splice(list.indexOf(rule), 1)
-  } else if (scope === 'this') {
-    rule.skipped.add(date)
-  } else {
-    rule.until = addDays(date, -1)
-  }
-}
-
-function addRule(
-  patientId: string,
-  caregiver: Caregiver,
-  start: Date,
-  end: Date,
-  repeat: Repeat,
-  until: string | null,
-  pending = false,
-) {
-  const rule: Rule = {
-    id: crypto.randomUUID(),
-    caregiver,
-    first: toISODate(start),
-    startClock: formatClock(start),
-    minutes: (end.getTime() - start.getTime()) / MINUTE_MS,
-    repeat,
-    until,
-    skipped: new Set(),
-    pending,
-  }
-  rulesOf(patientId).push(rule)
-  return `${rule.id}@${rule.first}`
-}
-
-// Cria o turno ou, com `shiftId`, troca aquele turno (`scope`: só ele ou ele e
+// Cria o turno ou, com `editing`, troca aquele turno (`scope`: só ele ou ele e
 // os próximos) pelo que veio no formulário.
-export async function saveShift(
+export function saveShift(
   patientId: string,
   input: ShiftInput,
-  shiftId?: string,
+  editing?: Shift,
   scope: Scope = 'this',
 ) {
-  await latency()
-  const caregiver = team[patientId]?.find(({ id }) => id === input.caregiverId)
-  if (!caregiver) throw new Error('Escolha quem vai cuidar.')
-
-  if (shiftId) removeShift(patientId, shiftId, scope)
-  addRule(
-    patientId,
-    caregiver,
-    new Date(input.start),
-    new Date(input.end),
-    input.repeat,
-    input.until,
-  )
+  const path = `${base(patientId)}/shifts`
+  return editing
+    ? api(`${path}/${editing.id}?scope=${scope}`, {
+        method: 'PUT',
+        // O PUT troca tudo: o que o formulário não mostra volta como veio.
+        body: {
+          ...input,
+          note: editing.note,
+          agreementOnFile: editing.agreementOnFile,
+          version: editing.version,
+        },
+      })
+    : api(path, { method: 'POST', body: input })
 }
 
-export async function cancelShift(
-  patientId: string,
-  shiftId: string,
-  scope: Scope,
-) {
-  await latency()
-  removeShift(patientId, shiftId, scope)
-}
+export const cancelShift = (patientId: string, shiftId: string, scope: Scope) =>
+  api(`${base(patientId)}/shifts/${shiftId}?scope=${scope}`, {
+    method: 'DELETE',
+  })
 
-// O cuidador pede o horário; o responsável aprova. Devolve
-// o id do turno pedido, para o "Desfazer".
+type ShiftRequestStatus =
+  'pending' | 'accepted' | 'declined' | 'canceled' | 'expired'
+
+// O cuidador pede o horário; o responsável aprova. Devolve o id do pedido, para
+// o "Desfazer".
 export async function volunteerForGap(patientId: string, gap: Gap) {
-  await latency()
-  const user = getCurrentUser()
-  const me = team[patientId]?.find(
-    ({ name }) => user && name === firstName(user),
-  )
-  if (!me) throw new Error('Você não faz parte da equipe deste paciente.')
-  return addRule(
-    patientId,
-    me,
-    new Date(gap.start),
-    new Date(gap.end),
-    { kind: 'none' },
-    null,
-    true,
-  )
+  const send = () =>
+    withIntent(`gap:${patientId}:${gap.start}:${gap.end}`, (id) =>
+      api<{ id: string; status: ShiftRequestStatus }>(
+        `${base(patientId)}/shift-requests`,
+        { method: 'POST', body: { id, start: gap.start, end: gap.end } },
+      ),
+    )
+  // O reenvio de um pedido cuja resposta se perdeu volta como ele está agora.
+  let request = await send()
+  if (request.status === 'canceled' || request.status === 'expired') {
+    request = await send()
+  }
+  if (request.status === 'declined') {
+    throw new Error('Seu pedido para este horário foi recusado.')
+  }
+  if (request.status === 'accepted') {
+    throw new Error('Seu pedido para este horário já foi aceito.')
+  }
+  return request.id
 }
+
+export const cancelShiftRequest = (patientId: string, requestId: string) =>
+  api(`${base(patientId)}/shift-requests/${requestId}`, { method: 'DELETE' })
+
+type StartedShift = ServerShift & { startedAt: string }
+
+export const getActiveShift = async () =>
+  (await api<StartedShift | undefined>('/me/shifts/active')) ?? null
+
+export async function startShift(patientId: string) {
+  const send = () =>
+    withIntent(`start:${patientId}`, (id, at) =>
+      api<StartedShift>(`${base(patientId)}/shifts/start`, {
+        method: 'POST',
+        body: { id, startedAt: at, createdAt: at },
+        deviceTime: true,
+      }),
+    )
+  const shift = await send()
+  // Reenvio de um início cuja resposta se perdeu, de um turno já encerrado.
+  return shift.endedAt ? send() : shift
+}
+
+export const endShift = (patientId: string, shiftId: string) =>
+  withIntent(`end:${shiftId}`, (id, at) =>
+    api(`${base(patientId)}/shifts/${shiftId}/end`, {
+      method: 'POST',
+      body: { endedAt: at, createdAt: at, handoff: { id } },
+      deviceTime: true,
+    }),
+  )

@@ -7,9 +7,8 @@ import type {
   TaskStatus,
 } from '../../../api/records.ts'
 
-// Os tipos que têm formulário. "Estado geral" e "Observação de visita" entram
-// pelo Assistente.
-export type FormType = Exclude<RecordType, 'mood' | 'visit'>
+// Os tipos que se registram na tela. "Estado geral" entra pelo Assistente.
+export type FormType = Exclude<RecordType, 'mood'>
 
 export const FORM_TYPES: FormType[] = [
   'medication',
@@ -19,6 +18,12 @@ export const FORM_TYPES: FormType[] = [
   'exercise',
   'sleep',
   'incident',
+  'hygiene',
+  'hydration',
+  'repositioning',
+  'diaper',
+  'walk',
+  'other',
 ]
 
 export const TYPE_LABELS: Record<FormType, string> = {
@@ -29,6 +34,12 @@ export const TYPE_LABELS: Record<FormType, string> = {
   exercise: 'Exercício',
   sleep: 'Sono',
   incident: 'Ocorrência',
+  hygiene: 'Higiene',
+  hydration: 'Água',
+  repositioning: 'Mudança de posição',
+  diaper: 'Fralda',
+  walk: 'Caminhada',
+  other: 'Outro',
 }
 
 // O nome do registro quando ele não pertence a uma tarefa.
@@ -57,6 +68,12 @@ export const BATH_KINDS: Record<BathData['kind'], string> = {
   shower: 'Chuveiro',
   bed: 'Leito',
   seat: 'Assento',
+}
+
+export const INCIDENT_CATEGORIES: Record<IncidentData['category'], string> = {
+  fall: 'Queda',
+  unwell: 'Mal-estar',
+  other: 'Outro',
 }
 
 export const SEVERITIES: Record<IncidentData['severity'], string> = {

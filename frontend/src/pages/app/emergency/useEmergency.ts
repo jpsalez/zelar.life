@@ -1,16 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   closeEmergency,
   type Emergency,
+  emergencyIntent,
   type EmergencyOutcome,
   type EmergencyResponder,
   getActiveEmergency,
   respondToEmergency,
   triggerEmergency,
 } from '../../../api/emergency.ts'
+import { hasCode } from '../../../api/http.ts'
+import { forgetIntent } from '../../../api/intent.ts'
 import { useAction } from '../../../hooks/useAction.ts'
 
 const ENDED_MS = 5000
+const POLL_MS = 5000
+// O que identifica um toque do alarme: outro toque traz a tela de volta.
+const ringOf = ({ id, rangAt }: Emergency) => `${id}|${rangAt}`
+
+// Alguém já respondeu a este toque?
+const answered = ({ rangAt, responders }: Emergency) =>
+  responders.some(({ at }) => Date.parse(at) >= Date.parse(rangAt))
+
 const ENDED_LABELS: Record<EmergencyOutcome, string> = {
   resolved: 'Emergência encerrada',
   mistake: 'Foi engano',
@@ -21,14 +32,55 @@ export function useEmergency(patientId: string) {
   const [stored, setStored] = useState<Emergency | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [reopened, setReopened] = useState(false)
-  // A emergência que a pessoa minimizou, mesmo sem ninguém ter respondido.
-  const [collapsedId, setCollapsedId] = useState<string | null>(null)
+  // O toque que a pessoa minimizou, mesmo sem ninguém ter respondido.
+  const [collapsedRing, setCollapsedRing] = useState<string | null>(null)
   const [ended, setEnded] = useState<EmergencyOutcome | null>(null)
   const emergency = stored?.patientId === patientId ? stored : null
+  // Cresce a cada busca e a cada ação: só a resposta mais nova entra.
+  const generation = useRef(0)
 
-  useEffect(() => {
-    getActiveEmergency(patientId).then(setStored)
+  const put = useCallback((next: Emergency | null) => {
+    generation.current += 1
+    setStored(next)
+  }, [])
+
+  // Sem resposta, fica o que já se sabia (`undefined`).
+  const refresh = useCallback(async () => {
+    if (!patientId) return undefined
+    const asked = ++generation.current
+    try {
+      const next = await getActiveEmergency(patientId)
+      if (asked === generation.current) setStored(next)
+      return next
+    } catch {
+      return undefined
+    }
   }, [patientId])
+
+  // Uma busca de cada vez, parada enquanto a aba está oculta.
+  useEffect(() => {
+    let run = 0
+    let timer: ReturnType<typeof setTimeout>
+    async function poll(own: number) {
+      await refresh()
+      if (own === run) timer = setTimeout(poll, POLL_MS, own)
+    }
+    function restart() {
+      run += 1
+      clearTimeout(timer)
+      if (!document.hidden) void poll(run)
+    }
+    restart()
+    document.addEventListener('visibilitychange', restart)
+    return () => {
+      run += 1
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', restart)
+    }
+  }, [refresh])
+
+  // Trocar de paciente abandona o toque que não chegou a ser confirmado.
+  useEffect(() => () => forgetIntent(emergencyIntent(patientId)), [patientId])
 
   useEffect(() => {
     if (!ended) return
@@ -37,54 +89,70 @@ export function useEmergency(patientId: string) {
   }, [ended])
 
   const trigger = useAction(async (by: string) => {
-    const started = await triggerEmergency(patientId, {
-      // `randomUUID` só existe em contexto seguro (não por IP na rede local).
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      reason: `Botão apertado por ${by}`,
-      source: 'button',
-      startedAt: new Date().toISOString(),
-    })
-    setStored(started)
+    put(
+      await triggerEmergency(patientId, {
+        reason: `Botão apertado por ${by}`,
+        source: 'button',
+      }),
+    )
+    setCollapsedRing(null)
     setConfirming(false)
     setEnded(null)
   })
 
+  // Outra pessoa encerrou antes: a tela se acerta.
+  async function answer<T>(request: Promise<T>) {
+    try {
+      return await request
+    } catch (error) {
+      if (hasCode(error, 'emergency_closed')) void refresh()
+      throw error
+    }
+  }
+
   const respond = useAction(async (action: EmergencyResponder['action']) => {
     if (!emergency) return
-    setStored(await respondToEmergency(emergency.id, action))
+    put(await answer(respondToEmergency(emergency, action)))
     setReopened(false)
   })
 
   const close = useAction(async (outcome: EmergencyOutcome) => {
     if (!emergency) return
-    await closeEmergency(emergency.id, outcome)
-    setStored(null)
+    await answer(closeEmergency(emergency, outcome))
+    put(null)
     setReopened(false)
     setEnded(outcome)
   })
+
+  // O botão de emergência: mostra a que está aberta ou pede a confirmação.
+  async function open() {
+    if (!emergency) return setConfirming(true)
+    setCollapsedRing(null)
+    setReopened(true)
+    // Já tinha sido encerrada e a tela ainda não sabia: dá para avisar de novo.
+    if ((await refresh()) === null) setConfirming(true)
+  }
 
   return {
     emergency,
     confirming,
     expanded:
       emergency !== null &&
-      emergency.id !== collapsedId &&
-      (reopened || emergency.responders.length === 0),
+      ringOf(emergency) !== collapsedRing &&
+      (reopened || !answered(emergency)),
     endedMessage: ended && ENDED_LABELS[ended],
     trigger,
+    refresh,
     respond,
     close,
-    open: () => {
-      if (!emergency) return setConfirming(true)
-      setCollapsedId(null)
-      setReopened(true)
-    },
+    open,
     cancel: () => {
+      forgetIntent(emergencyIntent(patientId))
       trigger.reset()
       setConfirming(false)
     },
     collapse: () => {
-      setCollapsedId(emergency?.id ?? null)
+      setCollapsedRing(emergency && ringOf(emergency))
       setReopened(false)
     },
   }

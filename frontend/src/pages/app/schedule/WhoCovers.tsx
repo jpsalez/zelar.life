@@ -20,6 +20,11 @@ export default function WhoCovers({
     <>
       <p className={styles.subtitle}>Ninguém cobre este horário</p>
       <p className={`label ${styles.label}`}>Quem cobre?</p>
+      {caregivers.length === 0 && (
+        <p className={styles.subtitle}>
+          Ninguém da equipe faz plantões ainda. Veja Família e cuidadores.
+        </p>
+      )}
       <ul className={styles.people}>
         {caregivers.map((caregiver) => (
           <li key={caregiver.id} className={styles.person}>

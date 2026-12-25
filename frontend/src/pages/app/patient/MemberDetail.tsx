@@ -32,7 +32,7 @@ export default function MemberDetail({
   showShifts,
   onChanged,
 }: MemberDetailProps) {
-  const { patient, patients, selectPatient, activeShift, endShift } =
+  const { patient, patients, selectPatient, activeShift, refreshShift } =
     useAppContext()
   const navigate = useNavigate()
   const [roles, setRoles] = useState(member.roles)
@@ -60,7 +60,8 @@ export default function MemberDetail({
       return
     }
     await leaveCare(patient.id)
-    if (activeShift?.patientId === patient.id) endShift()
+    // O servidor encerra o turno de quem sai.
+    refreshShift()
     const other = patients.find(({ id }) => id !== patient.id)
     if (other) selectPatient(other.id)
     navigate('/pacientes')

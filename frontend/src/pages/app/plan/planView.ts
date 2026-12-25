@@ -2,24 +2,27 @@ import type {
   Medication,
   MedicationInput,
   PlanItemRef,
+  PrescriptionItem,
   Routine,
   RoutineInput,
 } from '../../../api/plan.ts'
 import type { EffectiveChoice } from '../../../utils/date.ts'
 
 // O que o painel (gaveta, diálogo ou folha) mostra agora.
-export type View =
+export type View = { notice?: string } & ViewKind
+
+type ViewKind =
   | { kind: 'detail'; item: Medication | Routine }
   | {
       kind: 'medication'
       medication?: Medication
       // Receitas lidas na foto, de uma em uma.
-      prescription?: { items: MedicationInput[]; index: number }
+      prescription?: { items: PrescriptionItem[]; index: number }
     }
   | { kind: 'routine'; routine?: Routine }
   | { kind: 'suspend' | 'delete'; item: Medication | Routine }
   | { kind: 'reading' }
-  | { kind: 'unreadable' }
+  | { kind: 'unreadable'; message?: string }
 
 export type PlanHandlers = {
   onView: (view: View) => void
@@ -27,6 +30,7 @@ export type PlanHandlers = {
   onSaveMedication: (
     input: MedicationInput,
     effective: EffectiveChoice,
+    confirmAllergy: boolean,
   ) => Promise<void>
   onSaveRoutine: (
     input: RoutineInput,
@@ -40,4 +44,24 @@ export type PlanHandlers = {
   onDelete: (ref: PlanItemRef) => Promise<void>
   onReactivate: (ref: PlanItemRef) => Promise<void>
   onPhoto: (photo: File) => void
+}
+
+// A mesma vista com o item como está gravado agora; `null` quando ele saiu do
+// plano.
+export function refreshView(view: View, items: (Medication | Routine)[]) {
+  const find = <Item extends Medication | Routine>(item: Item) =>
+    items.find(({ id }) => id === item.id) as Item | undefined
+  if ('item' in view) {
+    const item = find(view.item)
+    return item ? { ...view, item } : null
+  }
+  if (view.kind === 'medication' && view.medication) {
+    const medication = find(view.medication)
+    return medication ? { ...view, medication } : null
+  }
+  if (view.kind === 'routine' && view.routine) {
+    const routine = find(view.routine)
+    return routine ? { ...view, routine } : null
+  }
+  return view
 }

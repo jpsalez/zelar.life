@@ -1,118 +1,87 @@
-// Simulado até o back-end existir: as funções já têm a assinatura da API real,
-// então só o corpo delas muda na integração.
+import { loadPatients, type Role } from './care.ts'
+import { api, hasCode } from './http.ts'
+import {
+  clearSession,
+  getRefreshToken,
+  type Session,
+  saveSession,
+  type User,
+} from './session.ts'
+import { jsonInit, send } from './transport.ts'
 
-export type User = { name: string; email: string; phone: string }
+export { getCurrentUser, subscribeSession, type User } from './session.ts'
 
 export type Invite = {
-  inviterName: string
+  invitedBy: string
   patientName: string
-  role: string
-  email?: string
-  valid: boolean
+  roles: Role[]
+  expiresAt: string
+  status: 'pending' | 'used' | 'expired' | 'canceled'
 }
 
-export type SignUpData = User & { password: string; inviteCode?: string }
-
-const MAX_FAILED_ATTEMPTS = 5
-
-const accounts = new Map<string, { user: User; password: string }>([
-  [
-    'carla@email.com',
-    {
-      user: {
-        name: 'Carla Souza',
-        email: 'carla@email.com',
-        phone: '(11) 91234-5678',
-      },
-      password: 'zelar123',
-    },
-  ],
-])
-
-const invites = new Map<string, Invite>([
-  [
-    'demo',
-    {
-      inviterName: 'Ana',
-      patientName: 'Dona Maria',
-      role: 'Cuidadora',
-      email: 'joana@email.com',
-      valid: true,
-    },
-  ],
-  [
-    'expirado',
-    {
-      inviterName: 'Ana',
-      patientName: 'Dona Maria',
-      role: 'Cuidadora',
-      valid: false,
-    },
-  ],
-])
-
-const failedAttempts = new Map<string, number>()
-const SESSION_KEY = 'zelar-session'
-
-const networkDelay = () => new Promise((resolve) => setTimeout(resolve, 600))
-
-export async function signIn(email: string, password: string) {
-  await networkDelay()
-  const attempts = failedAttempts.get(email) ?? 0
-  if (attempts >= MAX_FAILED_ATTEMPTS) {
-    throw new Error('Muitas tentativas. Tente de novo em 15 minutos.')
-  }
-
-  const account = accounts.get(email)
-  if (account?.password !== password) {
-    failedAttempts.set(email, attempts + 1)
-    throw new Error('E-mail ou senha incorretos.')
-  }
-
-  failedAttempts.delete(email)
-  saveSession(account.user)
+export type SignUpData = Pick<User, 'name' | 'email' | 'phone'> & {
+  password: string
+  inviteCode?: string
 }
 
-export async function signUp({ password, inviteCode, ...user }: SignUpData) {
-  await networkDelay()
-  if (accounts.has(user.email)) {
-    throw new Error(
-      'Já existe uma conta com esse e-mail. Entre com a sua senha.',
-    )
-  }
+// As rotas sem sessão não passam pela renovação do token.
+const post = (path: string, body: unknown) => send(path, jsonInit('POST', body))
 
-  accounts.set(user.email, { user, password })
-  saveSession(user)
-  if (inviteCode) invites.delete(inviteCode)
+async function openSession(path: string, body: unknown) {
+  const response = await post(path, body)
+  saveSession((await response.json()) as Session)
 }
+
+export const signIn = (email: string, password: string) =>
+  openSession('/auth/sign-in', { email, password })
+
+export const signUp = ({ inviteCode, ...data }: SignUpData) =>
+  openSession('/auth/sign-up', {
+    ...data,
+    acceptedTerms: true,
+    inviteCode: inviteCode || undefined,
+  })
 
 export async function getInvite(code: string) {
-  await networkDelay()
-  return invites.get(code) ?? null
+  try {
+    const response = await send(`/invitations/${encodeURIComponent(code)}`, {})
+    return (await response.json()) as Invite
+  } catch (error) {
+    if (hasCode(error, 'not_found', 'invitation_invalid')) return null
+    throw error
+  }
 }
 
 export async function acceptInvite(code: string) {
-  await networkDelay()
-  invites.delete(code)
+  await api(`/invitations/${encodeURIComponent(code)}/accept`, {
+    method: 'POST',
+  })
+  await loadPatients()
 }
 
-export async function requestPasswordReset(_email: string) {
-  await networkDelay()
+export async function requestPasswordReset(email: string) {
+  await post('/auth/password-reset', { email })
 }
 
 export const firstName = ({ name }: Pick<User, 'name'>) => name.split(' ')[0]
 
-const saveSession = (user: User) =>
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user))
+const SIGN_OUT_TIMEOUT_MS = 5000
 
-export function getCurrentUser(): User | null {
+// A sessão só é apagada depois de o servidor revogar a renovação (a chamada
+// pode precisar renovar o acesso antes).
+export async function signOut() {
+  const refreshToken = getRefreshToken()
   try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
+    if (refreshToken) {
+      await api('/auth/sign-out', {
+        method: 'POST',
+        body: { refreshToken },
+        signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
+      })
+    }
   } catch {
-    return null
+    // Sem alcançar o servidor, o aparelho sai assim mesmo.
+  } finally {
+    clearSession()
   }
-}
-
-export function signOut() {
-  localStorage.removeItem(SESSION_KEY)
 }

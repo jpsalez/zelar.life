@@ -8,7 +8,6 @@ type ShiftControlProps = {
   className?: string
 }
 
-// O turno ainda é local, até o back-end existir.
 export default function ShiftControl({
   started,
   elsewhere,

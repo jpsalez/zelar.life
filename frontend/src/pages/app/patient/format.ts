@@ -1,6 +1,6 @@
 import type { Role } from '../../../api/care.ts'
 import type { UpcomingShift } from '../../../api/people.ts'
-import { formatClock } from '../../../utils/date.ts'
+import { formatClock, formatInstant } from '../../../utils/date.ts'
 
 // O que a pessoa pode fazer, em palavras do dia a dia.
 export const ROLE_CHOICES: { value: Role; title: string; text: string }[] = [
@@ -32,11 +32,11 @@ export const describeRoles = (roles: Role[]) =>
 
 // "30 de dezembro"
 export const formatDay = (iso: string) =>
-  new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
+  formatInstant(iso, { day: 'numeric', month: 'long' })
 
 // "sáb., 26/12, 08:00 às 14:00"
 export function formatShift({ start, end }: UpcomingShift) {
-  const day = new Date(start).toLocaleDateString('pt-BR', {
+  const day = formatInstant(start, {
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',

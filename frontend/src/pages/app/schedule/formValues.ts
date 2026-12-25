@@ -1,8 +1,8 @@
 import type { Repeat, Shift, ShiftInput } from '../../../api/schedule.ts'
 import {
+  addDays,
   atClock,
   formatClock,
-  parseISODate,
   toISODate,
 } from '../../../utils/date.ts'
 
@@ -16,6 +16,7 @@ export type FormValues = {
   repeat: RepeatKind
   weekdays: number[]
   every: number
+  rotation: { hoursOn: number; hoursOff: number }
   until: string // "" = nunca
 }
 
@@ -32,14 +33,15 @@ export function valuesFromRange(
     repeat: 'none',
     weekdays: [],
     every: 2,
+    rotation: { hoursOn: 12, hoursOff: 36 },
     until: '',
   }
 }
 
 export function blankValues(date: string, caregiverId: string) {
   return valuesFromRange(
-    atClock('08:00', parseISODate(date)),
-    atClock('18:00', parseISODate(date)),
+    atClock('08:00', date),
+    atClock('18:00', date),
     caregiverId,
   )
 }
@@ -56,6 +58,9 @@ export function valuesFromShift({
     repeat: repeat.kind,
     weekdays: repeat.kind === 'weekdays' ? repeat.days : [],
     every: repeat.kind === 'every_n_days' ? repeat.every : 2,
+    ...(repeat.kind === 'rotation' && {
+      rotation: { hoursOn: repeat.hoursOn, hoursOff: repeat.hoursOff },
+    }),
     until: until ?? '',
   }
 }
@@ -70,19 +75,18 @@ export function endsNextDay({ start, end }: FormValues) {
 }
 
 export function rangeOf(values: FormValues) {
-  const day = parseISODate(values.date)
-  const start = atClock(values.start, day)
-  const end = atClock(values.end, day)
-  if (endsNextDay(values)) end.setDate(end.getDate() + 1)
+  const endDay = endsNextDay(values) ? addDays(values.date, 1) : values.date
+  const start = atClock(values.start, values.date)
+  const end = atClock(values.end, endDay)
   return { start, end }
 }
 
-function repeatOf({ repeat, weekdays, every }: FormValues): Repeat {
+function repeatOf({ repeat, weekdays, every, rotation }: FormValues): Repeat {
   switch (repeat) {
     case 'weekdays':
       return { kind: 'weekdays', days: weekdays }
     case 'rotation':
-      return { kind: 'rotation', hoursOn: 12, hoursOff: 36 }
+      return { kind: 'rotation', ...rotation }
     case 'every_n_days':
       return { kind: 'every_n_days', every }
     default:

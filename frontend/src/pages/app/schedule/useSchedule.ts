@@ -29,12 +29,22 @@ export function useSchedule(patientId: string, from: string, to: string) {
     }
   }, [key, fetchSchedule])
 
-  // Uma resposta de outro período, que chegou atrasada, não entra.
+  // Uma resposta de outro período, que chegou atrasada, não entra; se a busca
+  // falhar, fica o que já estava na tela.
   const reload = useCallback(
     () =>
-      fetchSchedule().then(
-        (result) => currentKey.current === result.key && setLoaded(result),
-      ),
+      fetchSchedule().then((result) => {
+        if (currentKey.current === result.key) {
+          setLoaded((previous) =>
+            !result.schedule &&
+            previous?.key === result.key &&
+            previous.schedule
+              ? previous
+              : result,
+          )
+        }
+        return result.schedule
+      }),
     [fetchSchedule],
   )
 

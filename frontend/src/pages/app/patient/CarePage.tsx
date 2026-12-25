@@ -126,9 +126,9 @@ export default function CarePage() {
               key={invitation.id}
               invitation={invitation}
               onResend={async () => {
-                await resendInvitation(patient.id, invitation.id)
+                const sent = await resendInvitation(patient.id, invitation.id)
                 reload()
-                setResent(invitation)
+                setResent(sent)
               }}
               onCancel={async () => {
                 await cancelInvitation(patient.id, invitation.id)
@@ -156,7 +156,9 @@ export default function CarePage() {
             team={members}
             // Cuidador não vê os plantões dos outros.
             shifts={(shifts[member.id] ?? []).map(formatShift)}
-            showShifts={patient.role !== 'caregiver' || member.isYou}
+            showShifts={
+              member.isYou || patient.roles.some((role) => role !== 'caregiver')
+            }
             onChanged={() => {
               setSelected(null)
               reload()

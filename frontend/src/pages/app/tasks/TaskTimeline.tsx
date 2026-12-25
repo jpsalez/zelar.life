@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Task } from '../../../api/records.ts'
+import { isSkipped, type Task } from '../../../api/records.ts'
 import Timeline from '../../../components/Timeline.tsx'
 import TimelineNow from '../../../components/TimelineNow.tsx'
 import TimelineRow from '../../../components/TimelineRow.tsx'
@@ -23,7 +23,7 @@ function rowStyle(task: Task): {
   detail?: string[]
 } {
   if (task.record) {
-    const variant = task.record.skipped ? 'skipped' : 'done'
+    const variant = isSkipped(task.record) ? 'skipped' : 'done'
     return { variant, detail: doneText(task) }
   }
   if (task.status === 'late') {
@@ -44,12 +44,12 @@ export default function TaskTimeline({
   const finished = tasks.filter((task) => !isOpen(task)).length
   const visible = tasks.filter((task) => showDone || isOpen(task))
   const now = clockNow()
-  const nowIndex = visible.findIndex(({ time }) => time > now)
+  const nowIndex = visible.findIndex(({ time = '' }) => time > now)
 
   const rows = visible.map((task) => (
     <TimelineRow
       key={task.id}
-      time={task.time}
+      time={task.time ?? ''}
       title={task.title}
       {...rowStyle(task)}
       onOpen={() => onOpen(task)}

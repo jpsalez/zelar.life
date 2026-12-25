@@ -1,9 +1,6 @@
-// Simulado até o back-end existir: as funções já têm a assinatura da API real,
-// então só o corpo delas muda na integração.
-import { firstName, getCurrentUser } from './auth.ts'
-import { getPatients } from './care.ts'
-import { formatAddress, getProfile } from './patient.ts'
-import { type Contact, getPlan } from './plan.ts'
+import { api } from './http.ts'
+import { withIntent } from './intent.ts'
+import type { Contact } from './plan.ts'
 
 export type EmergencyResponder = {
   name: string
@@ -13,6 +10,7 @@ export type EmergencyResponder = {
 
 export type EmergencyOutcome = 'resolved' | 'mistake'
 
+// O que cada um pode fazer vem do servidor.
 export type Emergency = {
   id: string // gerado no aparelho
   patientId: string
@@ -20,10 +18,13 @@ export type Emergency = {
   source: 'button' | 'vitals' | 'assistant'
   triggeredBy: string
   startedAt: string
-  receivedAt?: string
-  responders: EmergencyResponder[]
-  escalatedAt?: string // ligação ou SMS após 2 min
+  rangAt: string // o último toque; um toque novo a traz de volta à tela
   closed?: { outcome: EmergencyOutcome; by: string; at: string }
+  responders: EmergencyResponder[]
+  isMine: boolean
+  canRespond: boolean
+  canClose: boolean
+  canMarkMistake: boolean
 }
 
 export type EmergencySheetData = {
@@ -33,86 +34,51 @@ export type EmergencySheetData = {
   contacts: Contact[]
 }
 
-const emergencies = new Map<string, Emergency>()
+const base = (patientId: string) => `/patients/${patientId}`
 
-const networkDelay = () => new Promise((resolve) => setTimeout(resolve, 300))
-const me = () => firstName(getCurrentUser() ?? { name: '' })
+export const getActiveEmergency = async (patientId: string) =>
+  (await api<Emergency | undefined>(`${base(patientId)}/emergencies/active`)) ??
+  null
 
-function findEmergency(id: string) {
-  const emergency = [...emergencies.values()].find((item) => item.id === id)
-  if (!emergency) throw new Error('Emergência não encontrada.')
-  return emergency
-}
+export const emergencyIntent = (patientId: string) => `emergency:${patientId}`
 
-function save(emergency: Emergency) {
-  emergencies.set(emergency.patientId, emergency)
-  return emergency
-}
-
-export async function getActiveEmergency(patientId: string) {
-  await networkDelay()
-  const emergency = emergencies.get(patientId)
-  return emergency && !emergency.closed ? emergency : null
-}
-
+// Avisa a família. Termina com uma emergência aberta ou com erro: o reenvio de
+// um toque cuja resposta se perdeu pode voltar já encerrado, e então vale outro.
 export async function triggerEmergency(
   patientId: string,
-  draft: Pick<Emergency, 'id' | 'reason' | 'source' | 'startedAt'>,
+  draft: Pick<Emergency, 'reason' | 'source'>,
 ) {
-  await networkDelay()
-  return save({ ...draft, patientId, triggeredBy: me(), responders: [] })
+  const send = () =>
+    withIntent(emergencyIntent(patientId), (id, startedAt) =>
+      api<Emergency>(`${base(patientId)}/emergencies`, {
+        method: 'POST',
+        body: { ...draft, id, startedAt },
+        deviceTime: true,
+      }),
+    )
+  let emergency = await send()
+  if (emergency.closed) emergency = await send()
+  if (emergency.closed) throw new Error('Não deu para avisar. Tente de novo.')
+  return emergency
 }
 
-export async function respondToEmergency(
-  id: string,
+export const respondToEmergency = (
+  { patientId, id }: Emergency,
   action: EmergencyResponder['action'],
-) {
-  await networkDelay()
-  const emergency = findEmergency(id)
-  const others = emergency.responders.filter(({ name }) => name !== me())
-  const response = { name: me(), action, at: new Date().toISOString() }
-  return save({ ...emergency, responders: [...others, response] })
-}
+) =>
+  api<Emergency>(`${base(patientId)}/emergencies/${id}/responses`, {
+    method: 'POST',
+    body: { action },
+  })
 
-export const isMyEmergency = ({ triggeredBy }: Emergency) =>
-  triggeredBy === me()
+export const closeEmergency = (
+  { patientId, id }: Emergency,
+  outcome: EmergencyOutcome,
+) =>
+  api(`${base(patientId)}/emergencies/${id}/close`, {
+    method: 'POST',
+    body: { outcome },
+  })
 
-// Quem disparou desfaz o próprio engano, com ou sem turno.
-export const canMarkMistake = (emergency: Emergency) =>
-  isMyEmergency(emergency) || canCloseEmergency(emergency)
-
-// Quem atendeu; o responsável, mesmo sem ninguém ter atendido.
-export function canCloseEmergency(emergency: Emergency) {
-  const patient = getPatients().find(({ id }) => id === emergency.patientId)
-  return (
-    patient?.role === 'responsible' ||
-    emergency.responders.some(({ name }) => name === me())
-  )
-}
-
-export async function closeEmergency(id: string, outcome: EmergencyOutcome) {
-  await networkDelay()
-  const emergency = findEmergency(id)
-  const allowed = outcome === 'mistake' ? canMarkMistake : canCloseEmergency
-  if (!allowed(emergency)) {
-    throw new Error('Só quem atendeu ou o responsável pode encerrar.')
-  }
-  const closed = { outcome, by: me(), at: new Date().toISOString() }
-  return save({ ...emergency, closed })
-}
-
-export async function getEmergencySheet(
-  patientId: string,
-): Promise<EmergencySheetData> {
-  const [{ address, allergies }, { medications, contacts }] = await Promise.all(
-    [getProfile(patientId), getPlan(patientId)],
-  )
-  return {
-    address: formatAddress(address),
-    allergies,
-    medications: medications
-      .filter(({ status }) => status === 'active')
-      .map(({ name, strength }) => `${name} ${strength}`),
-    contacts,
-  }
-}
+export const getEmergencySheet = (patientId: string) =>
+  api<EmergencySheetData>(`${base(patientId)}/emergency-sheet`)

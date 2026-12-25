@@ -65,7 +65,7 @@ export default function Tasks() {
               <ActionCard
                 key={task.id}
                 title={task.title}
-                detail={`Se necessário · ${asNeeded.takenInDay} de ${asNeeded.maxPerDay} em 24 h`}
+                detail={`Se necessário · ${asNeeded.takenLast24h} de ${asNeeded.maxPerDay} em 24 h`}
                 warning={warning}
                 action={warning ? 'Já foi dada' : 'Dar agora'}
                 disabled={!canRecord}
@@ -73,14 +73,17 @@ export default function Tasks() {
               />
             )
           })}
-          <ActionCard
-            title="Outro registro"
-            detail="Sono, ocorrência ou o que não está na lista"
-            action="Registrar"
-            disabled={!canRecord}
-            onAction={chooseType}
-          />
         </>
+      )}
+      {/* Também num dia sem tarefas: uma ocorrência não espera o plano. */}
+      {tasks && (
+        <ActionCard
+          title="Outro registro"
+          detail="Sono, ocorrência ou o que não está na lista"
+          action="Registrar"
+          disabled={!canRecord}
+          onAction={chooseType}
+        />
       )}
       <ExtraRecords />
     </>

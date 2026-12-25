@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CareRecord, RecordDraft, Task } from '../../../../api/records.ts'
+import { hasCode } from '../../../../api/http.ts'
 import InlineNotice from '../../../../components/InlineNotice.tsx'
 import TextField from '../../../../components/TextField.tsx'
 import { useFormSubmit } from '../../../../hooks/useFormSubmit.ts'
-import { atClock, formatClock } from '../../../../utils/date.ts'
+import { atClock, formatClock, toISODate } from '../../../../utils/date.ts'
+import { newId } from '../../../../utils/id.ts'
 import { clockProblem, defaultData } from '../recordData.ts'
 import { type FormType, skipReasons } from '../recordLabels.ts'
 import ReasonField from './ReasonField.tsx'
@@ -11,7 +13,9 @@ import styles from './SkipForm.module.css'
 
 type SkipFormProps = {
   type: FormType
-  task: Task
+  title: string
+  task?: Task
+  record?: CareRecord // o que se corrige
   onSubmit: (draft: RecordDraft, existing?: CareRecord) => Promise<void>
   onDone: () => void
 }
@@ -19,19 +23,26 @@ type SkipFormProps = {
 // "Não fiz": o porquê (frases prontas e texto livre) e a hora do registro.
 export default function SkipForm({
   type,
+  title,
   task,
+  record: existing,
   onSubmit,
   onDone,
 }: SkipFormProps) {
   const form = useRef<HTMLFormElement>(null)
-  const existing = task.record
-  const [reason, setReason] = useState(existing?.skipped?.reason ?? '')
+  const [id] = useState(newId)
+  // O servidor avisou que a dose já foi registrada: salvar de novo confirma.
+  const [duplicate, setDuplicate] = useState(false)
+  const [reason, setReason] = useState(existing?.reason ?? '')
+  const [correction, setCorrection] = useState('')
   const [initialTime] = useState(() =>
     formatClock(existing ? new Date(existing.at) : new Date()),
   )
   const [time, setTime] = useState(initialTime)
   // dia do registro original (na edição só a hora muda)
-  const [day] = useState(() => (existing ? new Date(existing.at) : new Date()))
+  const [day] = useState(() =>
+    toISODate(existing ? new Date(existing.at) : new Date()),
+  )
 
   useEffect(() => {
     form.current?.querySelector('button')?.focus()
@@ -40,15 +51,30 @@ export default function SkipForm({
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
     const problem = clockProblem(time, existing !== undefined)
     if (problem) throw new Error(problem)
-    await onSubmit(
-      {
-        taskId: task.id,
-        at: atClock(time, day).toISOString(),
-        data: existing?.data ?? defaultData(type, task),
-        skipped: { reason: reason.trim() },
-      },
-      existing,
-    )
+    if (existing && !correction.trim()) {
+      throw new Error('Escreva o motivo da correção.')
+    }
+    try {
+      await onSubmit(
+        {
+          id,
+          taskId: task?.id ?? existing?.taskId,
+          planVersion: task?.planVersion,
+          status:
+            existing?.status === 'notObserved' ? 'notObserved' : 'notDone',
+          at: atClock(time, day).toISOString(),
+          data: existing?.data ?? defaultData(type, task),
+          reason: reason.trim(),
+          note: existing?.note,
+          correctionReason: existing && correction.trim(),
+          confirmDuplicate: duplicate,
+        },
+        existing,
+      )
+    } catch (caught) {
+      if (hasCode(caught, 'dose_already_recorded')) setDuplicate(true)
+      throw caught
+    }
     onDone()
   })
 
@@ -58,7 +84,8 @@ export default function SkipForm({
     <form ref={form} className={styles.form} onSubmit={handleSubmit}>
       <div className={styles.fields}>
         <p className={styles.task}>
-          {task.title} · previsto {task.time}
+          {title}
+          {task?.time && ` · previsto ${task.time}`}
         </p>
         <div className={styles.field}>
           <p id="skip-reason" className={styles.label}>
@@ -95,12 +122,21 @@ export default function SkipForm({
               onChange={(event) => setTime(event.target.value)}
             />
           </div>
-          {edited && time !== task.time && (
+          {edited && task?.time && time !== task.time && (
             <p role="status" className={styles.hint}>
               Vai ficar registrado às {time} (previsto {task.time})
             </p>
           )}
         </div>
+        {existing && (
+          <TextField
+            required
+            label="Motivo da correção"
+            maxLength={500}
+            value={correction}
+            onChange={(event) => setCorrection(event.target.value)}
+          />
+        )}
       </div>
       <div className={styles.footer}>
         <InlineNotice message={error} />
@@ -109,7 +145,7 @@ export default function SkipForm({
           className="button"
           disabled={pending || !reason.trim()}
         >
-          Salvar
+          {duplicate ? 'Registrar mesmo assim' : 'Salvar'}
         </button>
         <button
           type="button"

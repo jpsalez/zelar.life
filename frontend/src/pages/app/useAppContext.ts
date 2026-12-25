@@ -19,9 +19,10 @@ export type AppContext = {
   startShiftFor: (patientId: string) => void
   startShift: () => void
   requestEndShift: () => void // pede confirmação
-  endShift: () => void // direto: só quem já confirmou
+  refreshShift: () => void
   refreshSummary: () => void
   callEmergency: () => void
+  checkEmergency: () => void // mostra a que o servidor disparou
 }
 
 // O que o cadastro usa; é o único que abre sem nenhum paciente.

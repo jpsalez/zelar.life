@@ -47,12 +47,11 @@ export function toDraft(routine?: Routine): RoutineDraft {
   }
 }
 
-export function toInput(draft: RoutineDraft, id?: string): RoutineInput {
+export function toInput(draft: RoutineDraft): RoutineInput {
   const critical = Object.fromEntries(
     draft.measure.map((kind) => [kind, draft.critical[kind] ?? {}]),
   )
   return {
-    id,
     type: draft.type,
     name: draft.name.trim(),
     timing:

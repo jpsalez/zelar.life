@@ -13,10 +13,10 @@ import { useDayRecording } from './useDayRecording.ts'
 // do painel e o das telas serem o mesmo. O `data-day` é lido pelo CSS do
 // AppLayout, que esconde a barra do topo no computador.
 export default function DayLayout() {
-  const { patient, shift, today, refreshSummary } = useAppContext()
+  const { patient, today, refreshSummary } = useAppContext()
   const [date, setDate] = useState(today)
   const [revision, setRevision] = useState(0)
-  const recording = useDayRecording(patient.id, shift === null, () => {
+  const recording = useDayRecording(patient.id, () => {
     refreshSummary()
     setRevision((current) => current + 1)
   })
@@ -31,6 +31,7 @@ export default function DayLayout() {
       canRecord: date === today,
       error: recording.error,
       open: recording.open,
+      openRecord: recording.openRecord,
       skip: recording.skip,
       check: recording.check,
       chooseType: recording.chooseType,

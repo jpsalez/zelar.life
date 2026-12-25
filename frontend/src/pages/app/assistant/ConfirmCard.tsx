@@ -1,71 +1,83 @@
-import { useState } from 'react'
-import { confirmChange, type PlanChange } from '../../../api/assistant.ts'
+import { cancelChange, confirmChange } from '../../../api/assistant.ts'
+import type { Message } from '../../../api/assistant.ts'
+import FormError from '../../../components/FormError.tsx'
+import { useAction } from '../../../hooks/useAction.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
+import InvitationLink from './InvitationLink.tsx'
 import Outcome from './Outcome.tsx'
 
+type CardMessage = Extract<Message, { kind: 'confirm' | 'rewrite' }>
+
+const OUTCOMES: Record<NonNullable<CardMessage['resolved']>, string> = {
+  confirmed: 'Alteração salva.',
+  sent: 'Mensagem enviada.',
+  cancelled: 'Alteração cancelada.',
+  undone: 'Alteração desfeita.',
+}
+
 type ConfirmCardProps = {
-  messageId: string
-  change: PlanChange
-  resolved?: string
-  onResolve: (value: 'confirmed' | 'cancelled') => void
+  message: CardMessage
+  onReplace: (message: Message) => void
 }
 
 // Nada é salvo antes do toque em Confirmar.
-export default function ConfirmCard({
-  messageId,
-  change,
-  resolved,
-  onResolve,
-}: ConfirmCardProps) {
+export default function ConfirmCard({ message, onReplace }: ConfirmCardProps) {
   const { patient } = useAppContext()
-  const [saving, setSaving] = useState(false)
-
-  async function confirm() {
-    setSaving(true)
-    await confirmChange(patient.id, messageId)
-    onResolve('confirmed')
-  }
+  const { id, change, resolved, invitationCode } = message
+  const answer = useAction(async (send: typeof confirmChange) => {
+    onReplace(await send(patient.id, id))
+  })
 
   if (resolved) {
     return (
-      <Outcome>
-        {resolved === 'confirmed'
-          ? 'Alteração salva no plano.'
-          : 'Alteração cancelada.'}
-      </Outcome>
+      <>
+        <Outcome>{OUTCOMES[resolved]}</Outcome>
+        {invitationCode && <InvitationLink code={invitationCode} />}
+      </>
     )
   }
 
   return (
-    <section className={styles.card} aria-labelledby={`${messageId}-title`}>
-      <h2 id={`${messageId}-title`}>Confirmar alteração</h2>
-      <div className={styles.diff}>
-        <p>
-          <span className="label">Antes</span>
-          {change.title}
-          <small>{change.before}</small>
-        </p>
-        <p>
-          <span className="label">Depois</span>
-          {change.title}
-          <small>{change.after}</small>
-        </p>
-      </div>
+    <section className={styles.card} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>Confirmar alteração</h2>
+      {message.kind === 'rewrite' && (
+        <>
+          <p className="label">Você escreveu</p>
+          <p className={styles.quote}>{message.original}</p>
+          <p className="label">Vai ficar registrado</p>
+          <p className={styles.quote}>{message.rewritten}</p>
+        </>
+      )}
+      {change && (
+        <div className={styles.diff}>
+          <p>
+            <span className="label">Antes</span>
+            {change.title}
+            <small>{change.before}</small>
+          </p>
+          <p>
+            <span className="label">Depois</span>
+            {change.title}
+            <small>{change.after}</small>
+          </p>
+        </div>
+      )}
+      <FormError message={answer.error} />
       <div className={styles.actions}>
         <button
           type="button"
           className="button"
-          disabled={saving}
-          onClick={confirm}
+          disabled={answer.pending}
+          onClick={() => answer.run(confirmChange)}
         >
           Confirmar
         </button>
         <button
           type="button"
-          className={'button button-secondary'}
-          disabled={saving}
-          onClick={() => onResolve('cancelled')}
+          className="button button-secondary"
+          disabled={answer.pending}
+          onClick={() => answer.run(cancelChange)}
         >
           Cancelar
         </button>

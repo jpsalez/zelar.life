@@ -5,10 +5,12 @@ import type {
   RecordData,
   RecordDraft,
 } from '../../../../api/records.ts'
+import { hasCode } from '../../../../api/http.ts'
 import FormError from '../../../../components/FormError.tsx'
 import TextField from '../../../../components/TextField.tsx'
 import { useFormSubmit } from '../../../../hooks/useFormSubmit.ts'
-import { atClock, formatClock } from '../../../../utils/date.ts'
+import { atClock, formatClock, toISODate } from '../../../../utils/date.ts'
+import { newId } from '../../../../utils/id.ts'
 import Notice from '../../plan/Notice.tsx'
 import { useAppContext } from '../../useAppContext.ts'
 import {
@@ -28,20 +30,22 @@ import styles from './RecordForm.module.css'
 type RecordFormProps = {
   type: FormType
   task?: Task
+  record?: CareRecord // o que se corrige; sem ele, é um registro novo
   onSubmit: (draft: RecordDraft, existing?: CareRecord) => Promise<void>
   onDone: () => void
 }
 
-// Junta os campos do tipo, a hora e grava. Com um registro do task, abre em
-// edição.
+// Junta os campos do tipo, a hora e grava. Com um registro, abre em edição.
 export default function RecordForm({
   type,
   task,
+  record: existing,
   onSubmit,
   onDone,
 }: RecordFormProps) {
   const { patient } = useAppContext()
-  const existing = task?.record
+  // Um id por formulário aberto: salvar de novo depois de uma queda não duplica.
+  const [id] = useState(newId)
   const form = useRef<HTMLFormElement>(null)
   const [data, setData] = useState<RecordData>(
     () => existing?.data ?? defaultData(type, task),
@@ -51,8 +55,14 @@ export default function RecordForm({
   )
   const [confirming, setConfirming] = useState(false)
   const [justification, setJustification] = useState('')
+  const [correction, setCorrection] = useState('')
+  // O servidor avisou que a dose já foi registrada: salvar de novo confirma.
+  const [duplicate, setDuplicate] = useState(false)
   // dia do registro original (na edição só a hora muda)
-  const [day] = useState(() => (existing ? new Date(existing.at) : new Date()))
+  const [openedAt] = useState(() =>
+    existing ? new Date(existing.at) : new Date(),
+  )
+  const day = toISODate(openedAt)
   const ranges = useVitalsRanges(patient.id, type === 'vitals')
 
   useEffect(() => {
@@ -62,7 +72,7 @@ export default function RecordForm({
   }, [])
 
   // O intervalo do "se necessário" vale para a hora digitada.
-  const typed = clockProblem(time, true) ? day : atClock(time, day)
+  const typed = clockProblem(time, true) ? openedAt : atClock(time, day)
   const warning = task && !existing ? asNeededWarning(task, typed) : null
 
   const critical = data.type === 'vitals' ? criticalText(data, ranges) : ''
@@ -78,19 +88,35 @@ export default function RecordForm({
     if (warning && !justification.trim()) {
       throw new Error('Explique por que a dose foi dada.')
     }
+    if (existing && !correction.trim()) {
+      throw new Error('Escreva o motivo da correção.')
+    }
     if (critical && !confirming) {
       setConfirming(true)
       return
     }
-    await onSubmit(
-      {
-        taskId: task?.id,
-        at: atClock(time, day).toISOString(),
-        data,
-        overLimit: warning ? { reason: justification.trim() } : undefined,
-      },
-      existing,
-    )
+    const draft: RecordDraft = {
+      id,
+      taskId: task?.id ?? existing?.taskId,
+      planVersion: task?.planVersion,
+      status: existing?.status === 'partial' ? 'partial' : 'done',
+      reason: existing?.status === 'partial' ? existing.reason : undefined,
+      at: atClock(time, day).toISOString(),
+      data,
+      note: existing?.note,
+      overLimitReason: warning
+        ? justification.trim()
+        : existing?.overLimitReason,
+      correctionReason: existing && correction.trim(),
+      confirmDuplicate: duplicate,
+    }
+    try {
+      await onSubmit(draft, existing)
+    } catch (caught) {
+      setConfirming(false)
+      if (hasCode(caught, 'dose_already_recorded')) setDuplicate(true)
+      throw caught
+    }
     onDone()
   })
 
@@ -103,9 +129,9 @@ export default function RecordForm({
             avisado.
           </Notice>
         )}
-        {existing?.overLimit && (
+        {existing?.overLimitReason && (
           <Notice tone="warning" title="Fora do limite">
-            {existing.overLimit.reason}
+            {existing.overLimitReason}
           </Notice>
         )}
         <RecordFields data={data} ranges={ranges} onChange={change} />
@@ -124,6 +150,15 @@ export default function RecordForm({
             <ReasonField value={justification} onChange={setJustification} />
           </>
         )}
+        {existing && (
+          <TextField
+            required
+            label="Motivo da correção"
+            maxLength={500}
+            value={correction}
+            onChange={(event) => setCorrection(event.target.value)}
+          />
+        )}
         <FormError message={error} />
       </div>
       <div className={styles.footer}>
@@ -135,7 +170,7 @@ export default function RecordForm({
           />
         ) : (
           <button type="submit" className="button" disabled={pending}>
-            Salvar
+            {duplicate ? 'Registrar mesmo assim' : 'Salvar'}
           </button>
         )}
       </div>

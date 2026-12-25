@@ -1,6 +1,7 @@
 import { ArrowUp, Mic } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { useSpeechRecognition } from '../../../hooks/useSpeechRecognition.ts'
+import { useDictation } from '../../../hooks/useDictation.ts'
+import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
 
 type ComposerProps = { onSend: (text: string) => void; disabled: boolean }
@@ -9,11 +10,14 @@ const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 export default function Composer({ onSend, disabled }: ComposerProps) {
+  const { patient } = useAppContext()
   const [text, setText] = useState('')
-  const speech = useSpeechRecognition((heard) =>
+  const dictation = useDictation(patient.id, (heard) =>
     setText((current) => [current, heard].filter(Boolean).join(' ')),
   )
-  const canSend = text.trim() !== '' && !speech.listening
+  const recording = dictation.state === 'recording'
+  const transcribing = dictation.state === 'transcribing'
+  const canSend = text.trim() !== '' && dictation.state === 'idle'
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -24,9 +28,9 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
 
   return (
     <form className={styles.composer} onSubmit={handleSubmit}>
-      {speech.error && (
+      {dictation.error && (
         <p className={styles.hint} role="alert">
-          {speech.error}
+          {dictation.error}
         </p>
       )}
       <div className={styles.field}>
@@ -35,7 +39,14 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
           readOnly={disabled}
           value={text}
           aria-label="Mensagem"
-          placeholder={speech.listening ? 'Ouvindo…' : 'Escreva ou fale…'}
+          maxLength={4000}
+          placeholder={
+            recording
+              ? 'Ouvindo…'
+              : transcribing
+                ? 'Transcrevendo…'
+                : 'Escreva ou fale…'
+          }
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey) return
@@ -43,8 +54,8 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
             event.currentTarget.form?.requestSubmit()
           }}
         />
-        {speech.listening && (
-          <span className={styles.timer}>{formatTime(speech.seconds)}</span>
+        {recording && (
+          <span className={styles.timer}>{formatTime(dictation.seconds)}</span>
         )}
         {canSend ? (
           <button
@@ -59,9 +70,10 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
           <button
             type="button"
             className={styles.mic}
-            aria-pressed={speech.listening}
-            aria-label={speech.listening ? 'Parar de ouvir' : 'Falar'}
-            onClick={speech.toggle}
+            aria-pressed={recording}
+            aria-label={recording ? 'Parar de ouvir' : 'Falar'}
+            disabled={transcribing}
+            onClick={recording ? dictation.stop : dictation.start}
           >
             <Mic size={20} aria-hidden />
           </button>

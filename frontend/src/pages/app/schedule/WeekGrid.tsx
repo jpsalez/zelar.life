@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useState } from 'react'
 import type { Gap, Schedule, Shift } from '../../../api/schedule.ts'
-import { parseISODate } from '../../../utils/date.ts'
+import { minutesOfDay, parseISODate } from '../../../utils/date.ts'
 import {
   dayLabel,
   dayNumber,
@@ -25,7 +25,7 @@ const HOUR_LABELS = Array.from({ length: 12 }, (_, index) => index * 2)
 
 // A hora de agora, em minutos desde 00:00, atualizada a cada minuto.
 function useNowMinutes() {
-  const minutes = () => new Date().getHours() * 60 + new Date().getMinutes()
+  const minutes = () => minutesOfDay(new Date())
   const [now, setNow] = useState(minutes)
   useEffect(() => {
     const timer = setInterval(() => setNow(minutes()), 60_000)

@@ -10,12 +10,9 @@ import { useFormSubmit } from '../../hooks/useFormSubmit.ts'
 import { formatPhone } from '../../utils/formatPhone.ts'
 import styles from './auth.module.css'
 
-type SignUpFormProps = { inviteCode?: string; inviteEmail?: string }
+type SignUpFormProps = { inviteCode?: string }
 
-export default function SignUpForm({
-  inviteCode,
-  inviteEmail,
-}: SignUpFormProps) {
+export default function SignUpForm({ inviteCode }: SignUpFormProps) {
   const navigate = useNavigate()
   const home = useHomePath()
   const [phone, setPhone] = useState('')
@@ -49,7 +46,6 @@ export default function SignUpForm({
         type="email"
         autoComplete="email"
         placeholder="voce@email.com"
-        defaultValue={inviteEmail}
         required
       />
       <TextField

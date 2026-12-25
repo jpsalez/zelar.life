@@ -5,7 +5,8 @@ export function useVitalsRanges(patientId: string, enabled: boolean) {
   const [ranges, setRanges] = useState<Record<string, VitalsRange>>({})
 
   useEffect(() => {
-    if (enabled) getVitalsRanges(patientId).then(setRanges)
+    // Sem as faixas o formulário segue, só sem o aviso.
+    if (enabled) getVitalsRanges(patientId).then(setRanges, () => {})
   }, [patientId, enabled])
 
   return ranges

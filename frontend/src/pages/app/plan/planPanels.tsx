@@ -56,7 +56,7 @@ function medicationPanel(
     size: 'form',
     body: (
       <MedicationForm
-        key={`${medication?.id}-${index}`}
+        key={`${medication?.id}-${medication?.version}-${index}`}
         medication={medication}
         prefill={prescription?.items[index]}
         receipt={prescription && { index, total: prescription.items.length }}
@@ -70,7 +70,13 @@ function routinePanel(routine: Routine | undefined, context: Context): Panel {
   return {
     title: routine ? `Editar ${routine.name}` : 'Nova rotina',
     size: 'form',
-    body: <RoutineForm routine={routine} onSubmit={context.onSaveRoutine} />,
+    body: (
+      <RoutineForm
+        key={`${routine?.id}-${routine?.version}`}
+        routine={routine}
+        onSubmit={context.onSaveRoutine}
+      />
+    ),
   }
 }
 
@@ -132,6 +138,7 @@ export function panelFor(view: View, context: Context): Panel {
         body: (
           <PrescriptionStatus
             state="unreadable"
+            message={view.message}
             onFile={context.onPhoto}
             onManual={() => context.onView({ kind: 'medication' })}
           />

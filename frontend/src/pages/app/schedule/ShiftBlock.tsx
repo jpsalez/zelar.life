@@ -14,7 +14,12 @@ type ShiftBlockProps = {
   busy: boolean // uma gravação em andamento
 }
 
-const SHOWN_STATUSES: ShiftStatus[] = ['in_progress', 'awaiting_approval']
+const SHOWN_STATUSES: ShiftStatus[] = [
+  'awaiting_confirmation',
+  'not_started',
+  'in_progress',
+  'awaiting_approval',
+]
 
 // O bloco de um turno ou de um horário vago, na grade e na lista do dia.
 export default function ShiftBlock({

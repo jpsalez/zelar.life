@@ -11,7 +11,7 @@ import type {
   RoutineType,
   VitalKind,
 } from '../api/plan.ts'
-import { parseISODate } from './date.ts'
+import { parseISODate, toISODate } from './date.ts'
 
 // Rótulos e frases do Plano de cuidados, usados nas telas e no Histórico.
 
@@ -132,7 +132,9 @@ export function joinList(items: string[]) {
 }
 
 export const formatDate = (iso: string) =>
-  parseISODate(iso.slice(0, 10)).toLocaleDateString('pt-BR')
+  parseISODate(
+    iso.includes('T') ? toISODate(new Date(iso)) : iso,
+  ).toLocaleDateString('pt-BR')
 
 export const hoursText = (hours: number) =>
   `${hours} ${hours === 1 ? 'hora' : 'horas'}`

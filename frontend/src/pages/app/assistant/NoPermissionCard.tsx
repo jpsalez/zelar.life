@@ -1,30 +1,30 @@
 import { Lock } from 'lucide-react'
-import { useState } from 'react'
 import { suggestToResponsible } from '../../../api/assistant.ts'
+import FormError from '../../../components/FormError.tsx'
+import { useAction } from '../../../hooks/useAction.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
 import Outcome from './Outcome.tsx'
 
 type NoPermissionCardProps = {
+  messageId: string
   suggestion: string
-  resolved?: string
-  onResolve: (value: 'asking' | 'sent' | '') => void
+  resolved?: 'asking' | 'sent' | 'undone'
+  onResolve: (value: 'asking' | 'sent' | undefined) => void
 }
 
 // Antes de enviar a sugestão ao responsável, pede permissão.
 export default function NoPermissionCard({
+  messageId,
   suggestion,
   resolved,
   onResolve,
 }: NoPermissionCardProps) {
   const { patient } = useAppContext()
-  const [sending, setSending] = useState(false)
-
-  async function send() {
-    setSending(true)
-    await suggestToResponsible(patient.id, suggestion)
+  const send = useAction(async () => {
+    await suggestToResponsible(patient.id, messageId, suggestion)
     onResolve('sent')
-  }
+  })
 
   if (resolved === 'sent') {
     return <Outcome>Enviei ao responsável.</Outcome>
@@ -35,20 +35,21 @@ export default function NoPermissionCard({
       <section className={styles.card}>
         <h2>Posso enviar sua pergunta ao responsável?</h2>
         <p className={styles.quote}>{suggestion}</p>
+        <FormError message={send.error} />
         <div className={styles.actions}>
           <button
             type="button"
             className="button"
-            disabled={sending}
-            onClick={send}
+            disabled={send.pending}
+            onClick={send.run}
           >
             Enviar
           </button>
           <button
             type="button"
             className={'button button-secondary'}
-            disabled={sending}
-            onClick={() => onResolve('')}
+            disabled={send.pending}
+            onClick={() => onResolve(undefined)}
           >
             Agora não
           </button>

@@ -7,7 +7,7 @@ import styles from './Patient.module.css'
 type DeletePatientProps = {
   name: string
   onDownload: () => void
-  onConfirm: () => Promise<void>
+  onConfirm: (confirmation: string) => Promise<void>
 }
 
 export default function DeletePatient({
@@ -16,7 +16,7 @@ export default function DeletePatient({
   onConfirm,
 }: DeletePatientProps) {
   const [typed, setTyped] = useState('')
-  const { handleSubmit, error, pending } = useFormSubmit(onConfirm)
+  const { handleSubmit, error, pending } = useFormSubmit(() => onConfirm(typed))
 
   return (
     <form className={styles.detail} onSubmit={handleSubmit}>

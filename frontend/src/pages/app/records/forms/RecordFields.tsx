@@ -34,7 +34,7 @@ export default function RecordFields({
       return <SleepForm data={data} onChange={onChange} />
     case 'incident':
       return <IncidentForm data={data} onChange={onChange} />
-    case 'mood':
+    default:
       return null
   }
 }

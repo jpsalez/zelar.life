@@ -1,9 +1,4 @@
 import { Phone } from 'lucide-react'
-import {
-  canCloseEmergency,
-  canMarkMistake,
-  isMyEmergency,
-} from '../../../api/emergency.ts'
 import { formatClock } from '../../../utils/date.ts'
 import styles from './EmergencyBanner.module.css'
 import type { EmergencyState } from './useEmergency.ts'
@@ -44,7 +39,7 @@ export default function EmergencyBanner({
           <Phone size={18} aria-hidden />
           Ligar 192
         </a>
-        {!coming && !isMyEmergency(emergency) && (
+        {!coming && emergency.canRespond && (
           <button
             type="button"
             className={styles.action}
@@ -54,7 +49,7 @@ export default function EmergencyBanner({
             Estou indo
           </button>
         )}
-        {canCloseEmergency(emergency) && (
+        {emergency.canClose && (
           <button
             type="button"
             className={styles.action}
@@ -64,7 +59,7 @@ export default function EmergencyBanner({
             Resolvida
           </button>
         )}
-        {canMarkMistake(emergency) && (
+        {emergency.canMarkMistake && (
           <button
             type="button"
             className={styles.action}
