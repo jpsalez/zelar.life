@@ -5,13 +5,16 @@ import { isOwned, readAll, update } from './db.ts'
 export type OutboxItem = {
   id: string // nasce no toque; o reenvio repete e o servidor não duplica
   patientId: string
-  kind: 'emergency' | 'record' | 'assistant_message'
+  kind: 'emergency' | 'record' | 'assistant_message' | 'supply'
+  operation?: 'update' // sem ela, é uma criação
+  dependsOn?: string // o envio que precisa ser aceito antes deste
   title: string // o que a lista de envios mostra
   payload: unknown // o mesmo corpo da API
   occurredAt: string // hora do fato
   createdAt: string // hora do lançamento no aparelho
   status: 'queued' | 'rejected' | 'awaitingConfirmation'
-  rejection?: { code: string; message: string }
+  // `current`: em `conflict`, o que ficou gravado no servidor.
+  rejection?: { code: string; message: string; current?: unknown }
   tried?: boolean // já saiu um pedido: o servidor pode ter gravado
 }
 

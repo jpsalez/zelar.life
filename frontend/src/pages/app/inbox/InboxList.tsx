@@ -36,6 +36,8 @@ const STALE = [
   'shift_locked',
   'not_vacant',
   'not_found',
+  'already_claimed',
+  'item_closed',
 ]
 
 export default function InboxList({ sections, onChanged }: InboxListProps) {

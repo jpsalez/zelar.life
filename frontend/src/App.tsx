@@ -9,6 +9,7 @@ import ReportPage from './pages/app/report/ReportPage.tsx'
 import ReportsPage from './pages/app/report/ReportsPage.tsx'
 import AssistantGate from './pages/app/AssistantGate.tsx'
 import SchedulePage from './pages/app/schedule/SchedulePage.tsx'
+import SuppliesPage from './pages/app/supplies/SuppliesPage.tsx'
 import OutboxPage from './pages/app/sync/OutboxPage.tsx'
 import ChoosePatient from './pages/app/patients/ChoosePatient.tsx'
 import CarePage from './pages/app/patient/CarePage.tsx'
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="/passagem-de-turno" element={<HandoffPage />} />
         <Route path="/relatorio" element={<ReportsPage />} />
         <Route path="/relatorio/:reportId" element={<ReportPage />} />
+        <Route path="/reposicao" element={<SuppliesPage />} />
         <Route path="/envios" element={<OutboxPage />} />
         <Route path="/pacientes" element={<ChoosePatient />} />
         <Route path="/pacientes/novo" element={<NewPatient />} />

@@ -28,6 +28,13 @@
   cursor: pointer;
 }
 
+/* Com a faixa de estado à vista (`SyncStrip`), fica logo abaixo dela. */
+@supports (anchor-name: --sync-strip) {
+  .toast {
+    top: calc(anchor(--sync-strip bottom, 4.25rem) + var(--space-2));
+  }
+}
+
 @keyframes enter {
   from {
     opacity: 0;

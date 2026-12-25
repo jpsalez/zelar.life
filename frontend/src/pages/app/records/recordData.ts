@@ -151,10 +151,16 @@ export function describeData(data: RecordData) {
   }
 }
 
-export const recordMarks = ({ offShift, byFamily, unsent }: CareRecord) =>
+export const recordMarks = ({
+  offShift,
+  byFamily,
+  flags,
+  unsent,
+}: CareRecord) =>
   joinParts(
     offShift ? 'fora do turno' : undefined,
     byFamily ? 'registrado por familiar' : undefined,
+    flags?.includes('planChanged') ? 'para conferir: o plano mudou' : undefined,
     unsent ? 'aguardando envio' : undefined,
   )
 

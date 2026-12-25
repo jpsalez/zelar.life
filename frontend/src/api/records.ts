@@ -28,6 +28,9 @@ export type RecordType =
   | 'walk'
   | 'other'
 
+export type RecordFlag =
+  'possibleDoubleDose' | 'planChanged' | 'overLimit' | 'checkTime'
+
 export type RecordStatus = 'done' | 'partial' | 'notDone' | 'notObserved'
 
 // Na tela, a situação junta o que o servidor disse com o atraso.
@@ -103,6 +106,7 @@ export type CareRecord = {
   by: { name: string; via: 'form' | 'assistant' | 'system' }
   offShift: boolean // "fora do turno"
   byFamily: boolean // "registrado por familiar"
+  flags?: RecordFlag[] // o que o responsável precisa conferir
   data: RecordData
   version: number
   unsent?: boolean // só neste aparelho: aguardando envio

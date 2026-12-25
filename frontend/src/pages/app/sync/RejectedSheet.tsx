@@ -10,8 +10,13 @@ import RecordConflict from './RecordConflict.tsx'
 import styles from './Sync.module.css'
 
 // O que a pessoa lançou, nas palavras da tela de registro.
-function summary({ kind, payload, occurredAt }: OutboxItem) {
+function summary({ kind, operation, payload, occurredAt }: OutboxItem) {
   const when = formatMoment(occurredAt)
+  if (kind === 'supply') {
+    const { action } = payload as { action?: 'claim' | 'complete' }
+    const step = action === 'claim' ? 'Eu compro' : 'Chegou'
+    return `${operation ? step : 'Item novo'} · ${when}`
+  }
   if (kind !== 'record') return when
   const draft = payload as RecordDraft
   const what = isSkipped(draft)
@@ -23,9 +28,11 @@ function summary({ kind, payload, occurredAt }: OutboxItem) {
 type RejectedSheetProps = { item?: OutboxItem; onClose: () => void }
 
 // O envio que o servidor não aceitou: o motivo, o que foi registrado, tentar
-// de novo ou descartar (spec 15).
+// de novo ou descartar (spec 15). Em `conflict`, repetir daria na mesma recusa:
+// resta corrigir ou descartar.
 export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
   const [discarding, setDiscarding] = useState(false)
+  const conflict = item?.rejection?.code === 'conflict'
 
   function close() {
     setDiscarding(false)
@@ -57,7 +64,7 @@ export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
             <p className="label">O que você registrou</p>
             <p>{summary(item)}</p>
           </div>
-          {item.kind === 'record' && item.rejection?.code === 'conflict' && (
+          {item.kind === 'record' && conflict && (
             <RecordConflict key={item.id} item={item} onFixed={close} />
           )}
           {discarding && (
@@ -75,13 +82,17 @@ export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
             >
               {discarding ? 'Descartar mesmo' : 'Descartar'}
             </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => (discarding ? setDiscarding(false) : retry(item))}
-            >
-              {discarding ? 'Voltar' : 'Tentar de novo'}
-            </button>
+            {(discarding || !conflict) && (
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  discarding ? setDiscarding(false) : retry(item)
+                }
+              >
+                {discarding ? 'Voltar' : 'Tentar de novo'}
+              </button>
+            )}
           </div>
         </div>
       )}

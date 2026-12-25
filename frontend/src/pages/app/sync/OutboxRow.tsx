@@ -7,6 +7,7 @@ const KINDS: Record<OutboxItem['kind'], string> = {
   record: 'Registro',
   emergency: 'Emergência',
   assistant_message: 'Mensagem ao assistente',
+  supply: 'Reposição',
 }
 
 type OutboxRowProps = {

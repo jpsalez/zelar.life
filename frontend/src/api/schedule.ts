@@ -187,8 +187,11 @@ export function saveShift(
           version: editing.version,
         },
       })
-    : createOnce(`${path}:${JSON.stringify(input)}`, (id) =>
-        api(path, { method: 'POST', body: { ...input, id } }),
+    : createOnce(
+        `${path}:${JSON.stringify(input)}`,
+        (id) =>
+          api<ServerShift[]>(path, { method: 'POST', body: { ...input, id } }),
+        (shifts) => shifts.every(({ status }) => status === 'canceled'),
       )
 }
 

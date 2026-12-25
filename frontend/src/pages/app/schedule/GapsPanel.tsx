@@ -33,7 +33,7 @@ export default function GapsPanel({
       />
       <h2 className={`label ${styles.title}`}>Sem ninguém esta semana</h2>
       {gaps?.length === 0 && (
-        <p className={styles.empty}>Todos os horários têm alguém.</p>
+        <p className={styles.empty}>Nenhum horário vago.</p>
       )}
       <ul className={styles.list}>
         {gaps?.map((gap) => (

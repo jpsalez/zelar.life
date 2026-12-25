@@ -19,6 +19,7 @@ type Result = {
   outcome: 'accepted' | 'duplicate' | 'flagged' | 'rejected'
   code?: string
   message?: string
+  current?: unknown
 }
 
 const BATCH = 100 // o máximo que o servidor aceita por pedido
@@ -105,6 +106,7 @@ const reject = (
   userId: string,
   code = 'unknown',
   message = '',
+  saved?: unknown, // em `conflict`, o que o servidor tem gravado
 ) =>
   changeItems(
     [item],
@@ -112,7 +114,7 @@ const reject = (
       current && {
         ...current,
         status: 'rejected',
-        rejection: { code, message },
+        rejection: { code, message, current: saved },
       },
     userId,
   )
@@ -139,7 +141,12 @@ async function sendEmergency(queued: OutboxItem, userId: string) {
     userId,
   )
   const at = formatClock(new Date(item.occurredAt))
-  setNotice(`Emergência às ${at}, enviada às ${clockNow()}.`)
+  const { closed } = item.payload as { closed?: { outcome: string } }
+  setNotice(
+    closed?.outcome === 'mistake'
+      ? `Emergência das ${at} encerrada como engano. A família foi avisada.`
+      : `Emergência às ${at}, enviada às ${clockNow()}.`,
+  )
 }
 
 async function sendBatch(queued: OutboxItem[], userId: string) {
@@ -149,13 +156,16 @@ async function sendBatch(queued: OutboxItem[], userId: string) {
     '/sync/outbox',
     {
       sentAt: new Date().toISOString(),
-      items: batch.map(({ id, patientId, kind, payload }) => ({
-        id,
-        patientId,
-        kind,
-        operation: 'create',
-        payload,
-      })),
+      items: batch.map(
+        ({ id, patientId, kind, operation, dependsOn, payload }) => ({
+          id,
+          patientId,
+          kind,
+          operation: operation ?? 'create',
+          dependsOn,
+          payload,
+        }),
+      ),
     },
     userId,
   )
@@ -168,14 +178,25 @@ async function sendBatch(queued: OutboxItem[], userId: string) {
   // O que foi aceito muda o dia: as cópias guardadas dele deixam de valer.
   await forgetDayReads(accepted.map(({ patientId }) => patientId))
   await changeItems(accepted, () => undefined, userId)
-  let failed = batch.some((item) => !resultOf(item))
-  for (const item of batch) {
-    const { outcome, code, message } = resultOf(item) ?? {}
-    if (outcome !== 'rejected') continue
-    // Falha do servidor não é recusa: o item fica na fila e volta a ser
-    // tentado, com a espera crescente.
-    if (code === 'internal_error') failed = true
-    else await reject(item, userId, code, message)
+  // Falha do servidor não é recusa: o item fica na fila e volta a ser tentado,
+  // com a espera crescente. O que dependia dele espera junto.
+  const isTemporary = (item?: OutboxItem): boolean => {
+    if (!item) return false
+    const result = resultOf(item)
+    if (!result) return true
+    if (result.outcome !== 'rejected') return false
+    if (result.code === 'internal_error') return true
+    return (
+      result.code === 'dependency_rejected' &&
+      isTemporary(batch.find(({ id }) => id === item.dependsOn))
+    )
   }
-  if (failed) throw new Error('O servidor falhou em parte da fila.')
+  for (const item of batch) {
+    const { outcome, code, message, current } = resultOf(item) ?? {}
+    if (outcome !== 'rejected' || isTemporary(item)) continue
+    await reject(item, userId, code, message, current)
+  }
+  if (batch.some(isTemporary)) {
+    throw new Error('O servidor falhou em parte da fila.')
+  }
 }

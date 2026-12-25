@@ -47,7 +47,7 @@ export type ConsentInput = Pick<
 
 export type NewPatientInput = Pick<
   PatientProfile,
-  'fullName' | 'nickname' | 'birthDate' | 'address'
+  'fullName' | 'nickname' | 'birthDate' | 'address' | 'noCoverage'
 >
 
 export const formatAddress = ({ street, complement, city }: Address) =>

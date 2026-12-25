@@ -73,25 +73,29 @@ function toUnsent({ patientId, payload }: OutboxItem): Emergency {
   }
 }
 
-function unsentEmergency(patientId: string) {
-  const item = getOutbox().items.find(
+// A que espera envio: a ainda aberta ou a já encerrada no aparelho.
+const queuedEmergency = (patientId: string, closed: boolean) =>
+  getOutbox().items.find(
     (queued) =>
       queued.kind === 'emergency' &&
       queued.patientId === patientId &&
       queued.status === 'queued' &&
-      !(queued.payload as Trigger).closed,
+      Boolean((queued.payload as Trigger).closed) === closed,
   )
-  return item && toUnsent(item)
-}
 
+// A encerrada no aparelho ("Foi engano") cujo primeiro envio chegou não volta
+// à tela: o reenvio, já na fila, a encerra no servidor.
 export async function getActiveEmergency(patientId: string) {
   await whenLoaded()
-  const unsent = unsentEmergency(patientId)
+  const item = queuedEmergency(patientId, false)
+  const unsent = item && toUnsent(item)
   try {
     const active = await api<Emergency | undefined>(
       `${base(patientId)}/emergencies/active`,
     )
-    return active ?? unsent ?? null
+    const closing = queuedEmergency(patientId, true)
+    const open = active?.id === closing?.id ? undefined : active
+    return open ?? unsent ?? null
   } catch (error) {
     if (unsent && error instanceof NetworkError) return unsent
     throw error

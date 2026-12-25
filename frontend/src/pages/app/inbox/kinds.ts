@@ -6,6 +6,7 @@ import {
   FileText,
   type LucideIcon,
   MessageCircle,
+  ShoppingCart,
   Siren,
   Users,
 } from 'lucide-react'
@@ -24,6 +25,8 @@ export const ACTION_LABELS: Record<InboxAction, string> = {
   volunteer: 'Me prontifico',
   start_shift: 'Iniciar turno',
   confirm_following: 'Confirmar este e os seguintes',
+  buy: 'Eu compro',
+  arrived: 'Chegou',
 }
 
 export const KIND_ICONS: Record<InboxKind, LucideIcon> = {
@@ -54,4 +57,5 @@ export const KIND_ICONS: Record<InboxKind, LucideIcon> = {
   record_to_check: CircleAlert,
   care_signal: CircleAlert,
   emergency: Siren,
+  supply_item: ShoppingCart,
 }

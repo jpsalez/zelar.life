@@ -6,7 +6,7 @@ type Read = { path: string; data: unknown; savedAt: string }
 // relatórios não ficam no aparelho.
 const KEPT = [
   /^\/patients$/,
-  /^\/patients\/[^/]+\/(plan|emergency-sheet|vitals-ranges|handoffs\/to-receive)$/,
+  /^\/patients\/[^/]+\/(plan|emergency-sheet|vitals-ranges|supplies|handoffs\/to-receive)$/,
   /^\/patients\/[^/]+\/(tasks|records|schedule)\?/,
   /^\/me\/(shifts\/active|agenda\?.*)$/,
 ]

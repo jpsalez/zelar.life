@@ -26,21 +26,30 @@ export async function withIntent<T>(
   }
 }
 
+const RESEND_MS = 120_000 // depois disso, salvar o mesmo de novo é outra criação
+
+const GONE =
+  'Isso já tinha sido salvo e foi apagado depois. Confira antes de salvar de novo.'
+
 // Criação pelas telas, com o id do aparelho. `id_in_use` num reenvio: o primeiro
 // envio chegou, e o que ele criou já foi apagado; criar de novo é outra decisão.
+// `isGone`: o reenvio devolveu o que foi criado, já cancelado.
 export async function createOnce<T>(
   intent: string,
-  send: (id: string) => Promise<T>,
+  send: (id: string, at: string) => Promise<T>,
+  isGone: (created: T) => boolean = () => false,
 ) {
-  const resent = pending.has(intent)
-  try {
-    return await withIntent(intent, send)
-  } catch (error) {
-    if (!resent || !hasCode(error, 'id_in_use')) throw error
-    throw new Error(
-      'Isso já tinha sido salvo e foi apagado depois. Confira antes de salvar de novo.',
-    )
+  const kept = pending.get(intent)
+  if (kept && Date.now() - Date.parse(kept.at) > RESEND_MS) {
+    pending.delete(intent)
   }
+  const resent = pending.has(intent)
+  const result = await withIntent(intent, send).catch((error) => {
+    if (!resent || !hasCode(error, 'id_in_use')) throw error
+    throw new Error(GONE)
+  })
+  if (resent && isGone(result)) throw new Error(GONE)
+  return result
 }
 
 export const forgetIntent = (intent: string) => {

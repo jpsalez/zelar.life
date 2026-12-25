@@ -8,6 +8,11 @@ import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
 
 const ICONS = { record: Pill, note: NotebookPen, supply: Package }
+const UNDONE: Record<Saved['kind'], string> = {
+  record: 'Registro desfeito',
+  note: 'Registro desfeito',
+  supply: 'Desfeito',
+}
 const MARKS: Record<NonNullable<Saved['mark']>, string> = {
   offShift: 'fora do turno',
   byFamily: 'registrado por familiar',
@@ -39,7 +44,7 @@ export default function RecordCard({ message, onReplace }: RecordCardProps) {
               <strong>{saved.title}</strong>
               <span>
                 {undone
-                  ? 'Registro desfeito'
+                  ? UNDONE[saved.kind]
                   : [saved.detail, saved.mark && MARKS[saved.mark]]
                       .filter(Boolean)
                       .join(' · ')}

@@ -18,7 +18,7 @@ const CLOSED_TITLES: Record<Exclude<Invite['status'], 'pending'>, string> = {
   used: 'Este convite já foi usado',
   expired: 'Este convite venceu',
   canceled: 'Este convite foi cancelado',
-  declined: 'Você recusou este convite',
+  declined: 'Este convite foi recusado',
 }
 
 export default function InviteSignUp() {

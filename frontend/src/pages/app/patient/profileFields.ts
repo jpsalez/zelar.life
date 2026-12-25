@@ -94,6 +94,23 @@ export const identityFields = (profile?: PatientProfile): EditField[] => [
   },
 ]
 
+// No cadastro só há a escolha de não ter cuidador fixo; as faixas ficam para
+// a Ficha.
+export const newPatientFields = (): EditField[] => [
+  ...identityFields(),
+  {
+    name: 'coverage',
+    label: 'Precisa de companhia',
+    value: COVERAGE[0].value,
+    options: [COVERAGE[0], NO_COVERAGE],
+  },
+]
+
+export const newPatientFrom = (values: Values) => ({
+  ...identityFrom(values),
+  noCoverage: values.coverage === NO_COVERAGE.value,
+})
+
 export const identityFrom = ({
   street,
   complement,

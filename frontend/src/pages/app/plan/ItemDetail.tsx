@@ -20,6 +20,7 @@ import {
   VITAL_LABELS,
 } from '../../../utils/planText.ts'
 import styles from './ItemDetail.module.css'
+import RunningLow from './RunningLow.tsx'
 
 type Fact = [label: string, value: string | undefined]
 
@@ -118,7 +119,8 @@ type ItemDetailProps = {
   onReactivate: () => Promise<void>
 }
 
-// O detalhe de uma medicação ou rotina, com as ações do responsável.
+// O detalhe de uma medicação ou rotina, com as ações do responsável e, no
+// remédio, o "Está acabando" de qualquer membro.
 export default function ItemDetail({
   item,
   canEdit,
@@ -156,13 +158,15 @@ export default function ItemDetail({
           </div>
         ))}
       </dl>
-      {canEdit && (
+      {(canEdit || isMedication(item)) && (
         <div className={styles.actions}>
           <FormError message={reactivate.error} />
-          <button type="button" className="button" onClick={onEdit}>
-            Editar
-          </button>
-          {suspended ? (
+          {canEdit && (
+            <button type="button" className="button" onClick={onEdit}>
+              Editar
+            </button>
+          )}
+          {canEdit && suspended && (
             <button
               type="button"
               className="button button-secondary"
@@ -171,7 +175,8 @@ export default function ItemDetail({
             >
               Reativar
             </button>
-          ) : (
+          )}
+          {canEdit && !suspended && (
             <button
               type="button"
               className="button button-secondary"
@@ -180,7 +185,8 @@ export default function ItemDetail({
               Suspender
             </button>
           )}
-          {canDeletePlanItem(item) && (
+          {isMedication(item) && <RunningLow medication={item} />}
+          {canEdit && canDeletePlanItem(item) && (
             <button type="button" className={styles.delete} onClick={onDelete}>
               Excluir
             </button>

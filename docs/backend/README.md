@@ -99,7 +99,7 @@ Detalhe: `11-integracao.md`
 ### Fase 8: Reposição (contrato 4), depois do back-end pronto
 Detalhe: `08-reposicao.md`
 
-- [ ] 8.1 Reposição: lista, avisos, offline, ferramentas do assistente, "Está acabando" e tela.
+- [x] 8.1 Reposição: lista, avisos, offline, ferramentas do assistente, "Está acabando" e tela.
 
 ## Modelo e custo da IA
 

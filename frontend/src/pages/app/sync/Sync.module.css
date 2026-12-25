@@ -8,6 +8,7 @@
   background: var(--rose);
   color: var(--ink-soft);
   font-size: var(--text-body-small);
+  anchor-name: --sync-strip; /* o `UndoToast` desce para não cobrir a faixa */
 }
 
 .strip p {

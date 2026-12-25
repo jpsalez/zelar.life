@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import {
   type CareRecord,
-  getRecord,
   type RecordDraft,
   updateRecord,
 } from '../../../api/records.ts'
@@ -9,20 +8,16 @@ import FormError from '../../../components/FormError.tsx'
 import TextField from '../../../components/TextField.tsx'
 import { useFormSubmit } from '../../../hooks/useFormSubmit.ts'
 import { dropItems, type OutboxItem } from '../../../offline/outbox.ts'
-import { useLoad } from '../patient/useLoad.ts'
 import RecordDetails from '../records/RecordDetails.tsx'
 import styles from './Sync.module.css'
 
 type RecordConflictProps = { item: OutboxItem; onFixed: () => void }
 
 // O servidor já tem um registro com este id e outro conteúdo: mostra o que
-// ficou gravado e deixa trocá-lo, como correção, pelo que está no aparelho.
+// ficou gravado (veio com a recusa) e deixa trocá-lo, como correção, pelo que
+// está no aparelho.
 export default function RecordConflict({ item, onFixed }: RecordConflictProps) {
-  const load = useCallback(
-    () => getRecord(item.patientId, item.id),
-    [item.patientId, item.id],
-  )
-  const { data: saved } = useLoad<CareRecord>(load)
+  const saved = item.rejection?.current as CareRecord | undefined
   const [reason, setReason] = useState('')
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
     if (!saved) return

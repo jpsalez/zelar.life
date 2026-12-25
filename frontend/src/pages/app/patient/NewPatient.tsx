@@ -6,7 +6,7 @@ import type { NewPatientContext } from '../useAppContext.ts'
 import ConsentForm from './ConsentForm.tsx'
 import EditForm from './EditForm.tsx'
 import styles from './Patient.module.css'
-import { identityFields, identityFrom } from './profileFields.ts'
+import { newPatientFields, newPatientFrom } from './profileFields.ts'
 
 const STEPS = ['Dados', 'Consentimento', 'Plano']
 
@@ -15,7 +15,7 @@ export default function NewPatient() {
   const { patients, selectPatient, user } =
     useOutletContext<NewPatientContext>()
   const navigate = useNavigate()
-  const [identity, setIdentity] = useState<ReturnType<typeof identityFrom>>()
+  const [identity, setIdentity] = useState<ReturnType<typeof newPatientFrom>>()
   // O recém-cadastrado vai no histórico: a troca de paciente remonta a tela.
   const { state } = useLocation()
   const created = patients.find(({ id }) => id === state?.createdId)
@@ -45,9 +45,9 @@ export default function NewPatient() {
       {step === 0 && (
         <>
           <EditForm
-            fields={identityFields()}
+            fields={newPatientFields()}
             submitLabel="Continuar"
-            onSubmit={async (values) => setIdentity(identityFrom(values))}
+            onSubmit={async (values) => setIdentity(newPatientFrom(values))}
           />
           <Link to="/pacientes" className={styles.textButton}>
             Cancelar

@@ -28,6 +28,7 @@ export type InboxKind =
   | 'daily_summary'
   | 'emergency'
   | 'private_note'
+  | 'supply_item'
 
 export type InboxAction =
   | 'approve'
@@ -42,6 +43,8 @@ export type InboxAction =
   | 'volunteer'
   | 'start_shift'
   | 'confirm_following' // só no dia de uma série
+  | 'buy' // "Eu compro", no item urgente da Reposição
+  | 'arrived'
 
 export type InboxItem = {
   id: string
