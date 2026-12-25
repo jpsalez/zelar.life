@@ -151,10 +151,11 @@ export function describeData(data: RecordData) {
   }
 }
 
-export const recordMarks = ({ offShift, byFamily }: CareRecord) =>
+export const recordMarks = ({ offShift, byFamily, unsent }: CareRecord) =>
   joinParts(
     offShift ? 'fora do turno' : undefined,
     byFamily ? 'registrado por familiar' : undefined,
+    unsent ? 'aguardando envio' : undefined,
   )
 
 export const skippedLabel = ({ status }: CareRecord) =>

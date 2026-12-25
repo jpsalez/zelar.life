@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router'
 import UndoToast from '../../../components/UndoToast.tsx'
+import { useSyncChange } from '../../../offline/useOffline.ts'
 import RecordSheet from '../records/RecordSheet.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ContextPanel from './ContextPanel.tsx'
@@ -13,13 +14,19 @@ import { useDayRecording } from './useDayRecording.ts'
 // do painel e o das telas serem o mesmo. O `data-day` é lido pelo CSS do
 // AppLayout, que esconde a barra do topo no computador.
 export default function DayLayout() {
-  const { patient, today, refreshSummary } = useAppContext()
+  const { patient, today, refreshSummary, raiseEmergency } = useAppContext()
   const [date, setDate] = useState(today)
   const [revision, setRevision] = useState(0)
-  const recording = useDayRecording(patient.id, () => {
-    refreshSummary()
-    setRevision((current) => current + 1)
-  })
+  const refresh = () => setRevision((current) => current + 1)
+  const recording = useDayRecording(
+    patient.id,
+    () => {
+      refreshSummary()
+      refresh()
+    },
+    raiseEmergency,
+  )
+  useSyncChange(refresh)
 
   const context: DayContext = {
     patient,

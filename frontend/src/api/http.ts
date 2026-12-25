@@ -1,4 +1,5 @@
-import { ApiError } from './errors.ts'
+import { recall, remember } from '../offline/reads.ts'
+import { ApiError, NetworkError } from './errors.ts'
 import {
   getAccessToken,
   getCurrentUser,
@@ -79,11 +80,22 @@ async function forSameUser<T>(work: () => Promise<T>) {
   return result
 }
 
-// A resposta em JSON; 204 vira `undefined`.
+// A resposta em JSON; 204 vira `undefined`. Sem rede, uma leitura devolve a
+// última resposta guardada no aparelho, se houver.
 export const api = <T = void>(path: string, options: Options = {}) =>
   forSameUser(async () => {
-    const response = await request(path, options)
-    return (response.status === 204 ? undefined : await response.json()) as T
+    const isRead = (options.method ?? 'GET') === 'GET'
+    try {
+      const response = await request(path, options)
+      const data = response.status === 204 ? undefined : await response.json()
+      if (isRead) await remember(path, data)
+      return data as T
+    } catch (error) {
+      const kept =
+        isRead && error instanceof NetworkError && (await recall(path))
+      if (!kept) throw error
+      return kept.data as T
+    }
   })
 
 // O nome que o servidor deu ao arquivo (`filename*=UTF-8''...`).

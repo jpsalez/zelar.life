@@ -6,9 +6,16 @@ import {
   HISTORY_PAGE,
   type HistoryEntry,
 } from '../../../api/plan.ts'
+import { NetworkError } from '../../../api/errors.ts'
 import { useAction } from '../../../hooks/useAction.ts'
 
 type PlanData = { plan: CarePlan; history: HistoryEntry[]; hasMore: boolean }
+
+// Sem internet o plano abre do que está no aparelho; o histórico não é guardado.
+const emptyOffline = (error: unknown): HistoryEntry[] => {
+  if (error instanceof NetworkError) return []
+  throw error
+}
 
 // O plano do paciente (e o Histórico, para quem o vê). `reload` busca de novo
 // mantendo o que está na tela; `retry` volta ao "carregando". A página remonta
@@ -22,7 +29,7 @@ export function usePlan(patientId: string, withHistory: boolean) {
     () =>
       Promise.all([
         getPlan(patientId),
-        withHistory ? getPlanHistory(patientId) : [],
+        withHistory ? getPlanHistory(patientId).catch(emptyOffline) : [],
       ]).then(([plan, history]) => ({
         plan,
         history,

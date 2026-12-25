@@ -88,17 +88,19 @@ export function useEmergency(patientId: string) {
     return () => clearTimeout(timer)
   }, [ended])
 
-  const trigger = useAction(async (by: string) => {
-    put(
-      await triggerEmergency(patientId, {
-        reason: `Botão apertado por ${by}`,
-        source: 'button',
-      }),
-    )
+  async function raise(
+    draft: Pick<Emergency, 'reason' | 'source'>,
+    messageId?: string,
+  ) {
+    put(await triggerEmergency(patientId, draft, messageId))
     setCollapsedRing(null)
     setConfirming(false)
     setEnded(null)
-  })
+  }
+
+  const trigger = useAction((by: string) =>
+    raise({ reason: `Botão apertado por ${by}`, source: 'button' }),
+  )
 
   // Outra pessoa encerrou antes: a tela se acerta.
   async function answer<T>(request: Promise<T>) {
@@ -142,6 +144,7 @@ export function useEmergency(patientId: string) {
       (reopened || !answered(emergency)),
     endedMessage: ended && ENDED_LABELS[ended],
     trigger,
+    raise,
     refresh,
     respond,
     close,

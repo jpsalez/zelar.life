@@ -1,4 +1,5 @@
 import { ApiError } from './errors.ts'
+import { inTurn } from './lock.ts'
 import { jsonInit, send } from './transport.ts'
 
 export type User = {
@@ -19,9 +20,6 @@ type StoredSession = Pick<Session, 'refreshToken' | 'user'>
 
 // O token de acesso fica só na memória; o de renovação, no navegador.
 const SESSION_KEY = 'zelar-session'
-const LOCK_KEY = 'zelar-session-lock'
-const LOCK_TTL_MS = 10_000
-const LOCK_CHECK_MS = 100
 const listeners = new Set<() => void>()
 const userListeners = new Set<() => void>()
 
@@ -99,39 +97,10 @@ export function clearSession() {
   notify()
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
-
-const isHeld = () =>
-  Date.now() - Number(localStorage.getItem(LOCK_KEY)?.split(':')[1] ?? 0) <
-  LOCK_TTL_MS
-
-// Sem `navigator.locks` (HTTP pelo IP da rede): a vez é marcada no navegador e
-// conferida logo depois, para o caso de duas abas marcarem juntas.
-async function withStoredLock(run: () => Promise<void>) {
-  const owner = String(Math.random())
-  do {
-    while (isHeld()) await wait(LOCK_CHECK_MS)
-    localStorage.setItem(LOCK_KEY, `${owner}:${Date.now()}`)
-    await wait(LOCK_CHECK_MS)
-  } while (!localStorage.getItem(LOCK_KEY)?.startsWith(owner))
-  const release = () => localStorage.removeItem(LOCK_KEY)
-  // Fechar ou recarregar no meio não pode deixar a vez presa.
-  window.addEventListener('pagehide', release)
-  try {
-    await run()
-  } finally {
-    window.removeEventListener('pagehide', release)
-    release()
-  }
-}
-
 // Usar de novo um token já trocado derruba a sessão: uma renovação por vez,
 // inclusive entre abas.
 export function refreshSession() {
-  const inTurn = navigator.locks
-    ? () => navigator.locks.request(SESSION_KEY, () => renew())
-    : () => withStoredLock(() => renew())
-  refreshing ??= inTurn().finally(() => {
+  refreshing ??= inTurn(SESSION_KEY, () => renew()).finally(() => {
     refreshing = null
   })
   return refreshing

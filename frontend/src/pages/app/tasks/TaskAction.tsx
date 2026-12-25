@@ -1,11 +1,12 @@
-import { Check, Minus } from 'lucide-react'
+import { Check, Clock, Minus } from 'lucide-react'
 import { isSkipped, type Task } from '../../../api/records.ts'
 import styles from './TaskAction.module.css'
 
 type TaskActionProps = { task: Task; canRecord: boolean; onCheck: () => void }
 
 // À direita da linha: o círculo que registra com um toque ou, se já foi
-// registrada, o sinal de feito (ou o traço neutro de "não feita").
+// registrada, o sinal de feito (ou o traço neutro de "não feita"). O relógio é
+// o registro que ainda espera envio.
 export default function TaskAction({
   task,
   canRecord,
@@ -21,7 +22,7 @@ export default function TaskAction({
   if (task.record) {
     return (
       <span className={styles.done} aria-hidden>
-        <Check size={24} />
+        {task.record.unsent ? <Clock size={22} /> : <Check size={24} />}
       </span>
     )
   }

@@ -1,11 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
-import {
-  firstName,
-  getCurrentUser,
-  signOut,
-  subscribeSession,
-} from '../../api/auth.ts'
+import { firstName, getCurrentUser, subscribeSession } from '../../api/auth.ts'
 import {
   canReport,
   getPatientList,
@@ -15,6 +10,7 @@ import {
 import InlineNotice from '../../components/InlineNotice.tsx'
 import StatusMessage from '../../components/StatusMessage.tsx'
 import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
+import { useSyncChange } from '../../offline/useOffline.ts'
 import { setTimeZone, toISODate } from '../../utils/date.ts'
 import AccountMenu from './AccountMenu.tsx'
 import styles from './AppLayout.module.css'
@@ -30,6 +26,10 @@ import { NAV_BY_ROLE, SCREENS } from './navigation.ts'
 import ReadHandoffBanner from './ReadHandoffBanner.tsx'
 import ShiftControl from './ShiftControl.tsx'
 import SideNav from './SideNav.tsx'
+import SignOutConfirm from './sync/SignOutConfirm.tsx'
+import SyncStrip from './sync/SyncStrip.tsx'
+import { useOfflineData } from './sync/useOfflineData.ts'
+import { useSignOut } from './sync/useSignOut.ts'
 import type { AppContext, NewPatientContext } from './useAppContext.ts'
 import { useMenuDrag } from './useMenuDrag.ts'
 import { usePendingCount } from './usePendingCount.ts'
@@ -78,11 +78,18 @@ function AppShell() {
     refreshShift,
   } = useShifts(patientId, openHandoff)
   const emergency = useEmergency(patientId)
+  const leaving = useSignOut(() => navigate('/entrar'))
+  useSyncChange(refreshSummary)
+  useOfflineData(patients)
+
+  function closeMenus() {
+    document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
+    setMenuOpen(false)
+  }
 
   // Onde o turno começa e termina.
   function openHandoff(id: string) {
-    document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
-    setMenuOpen(false)
+    closeMenus()
     setPatientId(id)
     navigate('/passagem-de-turno')
   }
@@ -117,11 +124,6 @@ function AppShell() {
 
   if (!user) return <Navigate to="/entrar" state={{ from: location }} replace />
 
-  async function handleSignOut() {
-    await signOut()
-    navigate('/entrar')
-  }
-
   if (!list.patients) {
     return list.error ? (
       <StatusMessage
@@ -141,11 +143,14 @@ function AppShell() {
       selectPatient: setPatientId,
     }
     return (
-      <NoPatient onSignOut={handleSignOut}>
-        {location.pathname === '/pacientes/novo' && (
-          <Outlet context={newPatient} />
-        )}
-      </NoPatient>
+      <>
+        <NoPatient onSignOut={leaving.request}>
+          {location.pathname === '/pacientes/novo' && (
+            <Outlet context={newPatient} />
+          )}
+        </NoPatient>
+        <SignOutConfirm {...leaving.confirm} />
+      </>
     )
   }
 
@@ -186,6 +191,9 @@ function AppShell() {
     pendingCount,
     callEmergency: emergency.open,
     checkEmergency: emergency.refresh,
+    // Se nem guardar deu, resta pedir de novo, com o 192 à mão.
+    raiseEmergency: (draft, messageId) =>
+      void emergency.raise(draft, messageId).catch(emergency.open),
   }
 
   return (
@@ -203,7 +211,8 @@ function AppShell() {
           shiftElsewhere={shiftElsewhere}
           onStartShift={startShift}
           onEndShift={requestEndShift}
-          onSignOut={handleSignOut}
+          onNavigate={closeMenus}
+          onSignOut={leaving.request}
         />
       </SideNav>
 
@@ -241,6 +250,7 @@ function AppShell() {
             />
           </header>
 
+          <SyncStrip />
           {shift && <ReadHandoffBanner patientId={patient.id} />}
 
           <main className={styles.main}>
@@ -278,6 +288,7 @@ function AppShell() {
         onCancel={emergency.cancel}
       />
       <EmergencyScreen patientName={patient.name} state={emergency} />
+      <SignOutConfirm {...leaving.confirm} />
     </div>
   )
 }

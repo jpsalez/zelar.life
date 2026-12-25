@@ -1,6 +1,16 @@
+import { isOnline } from '../offline/network.ts'
+import { queuedItems, whenLoaded } from '../offline/outbox.ts'
 import { atClock } from '../utils/date.ts'
+import { NetworkError } from './errors.ts'
 import { api } from './http.ts'
 import { withIntent } from './intent.ts'
+import {
+  changeUnsent,
+  dropUnsent,
+  keepRecord,
+  unsentExtras,
+  unsentRecordOf,
+} from './unsentRecords.ts'
 
 export type RecordType =
   | 'medication'
@@ -95,6 +105,7 @@ export type CareRecord = {
   byFamily: boolean // "registrado por familiar"
   data: RecordData
   version: number
+  unsent?: boolean // só neste aparelho: aguardando envio
   corrections: {
     name: string
     at: string
@@ -180,40 +191,76 @@ function statusOf(task: ServerTask & Pick<Task, 'date'>): TaskStatus {
 
 const base = (patientId: string) => `/patients/${patientId}`
 
+// O que espera envio aparece como registrado, junto do que o servidor mandou.
 export async function getTasks(patientId: string, date: string) {
   const tasks = await api<ServerTask[]>(`${base(patientId)}/tasks?date=${date}`)
-  return tasks.map(
-    (task): Task => ({ ...task, date, status: statusOf({ ...task, date }) }),
-  )
+  await whenLoaded()
+  return tasks.map((task): Task => {
+    const unsent = task.record ? undefined : unsentRecordOf(patientId, task.id)
+    const shown = unsent
+      ? { ...task, record: unsent, status: unsent.status }
+      : task
+    return { ...shown, date, status: statusOf({ ...shown, date }) }
+  })
 }
 
-export const getExtraRecords = (patientId: string, date: string) =>
-  api<ExtraRecord[]>(`${base(patientId)}/records?date=${date}&scope=extra`)
-
-// O reenvio repete também as horas: o servidor compara o conteúdo.
-export const saveRecord = (patientId: string, draft: RecordDraft) =>
-  withIntent(`record:${draft.id}:${draft.at}`, (_, createdAt) =>
-    api<CareRecord>(`${base(patientId)}/records`, {
-      method: 'POST',
-      body: { ...draft, createdAt },
-      deviceTime: true,
-    }),
+export async function getExtraRecords(patientId: string, date: string) {
+  const extras = await api<ExtraRecord[]>(
+    `${base(patientId)}/records?date=${date}&scope=extra`,
   )
+  await whenLoaded()
+  return [...extras, ...unsentExtras(patientId, date)]
+}
 
-export const updateRecord = (
-  { patientId, id, version }: CareRecord,
+// Sem rede, ou com a fila ainda por sair, o registro entra na fila: nada passa
+// na frente do que foi feito antes. O reenvio repete também as horas: o
+// servidor compara o conteúdo.
+export const saveRecord = (
+  patientId: string,
   draft: RecordDraft,
+  title: string,
 ) =>
-  api<CareRecord>(`${base(patientId)}/records/${id}`, {
+  withIntent(`record:${draft.id}:${draft.at}`, async (_, createdAt) => {
+    const body = { ...draft, createdAt }
+    if (!isOnline() || queuedItems().length > 0) {
+      return keepRecord(patientId, body, title)
+    }
+    try {
+      return await api<CareRecord>(`${base(patientId)}/records`, {
+        method: 'POST',
+        body,
+        deviceTime: true,
+      })
+    } catch (error) {
+      if (!(error instanceof NetworkError)) throw error
+      return keepRecord(patientId, body, title, true)
+    }
+  })
+
+export async function updateRecord(
+  { patientId, id, version, unsent }: CareRecord,
+  draft: RecordDraft,
+) {
+  if (unsent && (await changeUnsent(id, draft))) return
+  await api(`${base(patientId)}/records/${id}`, {
     method: 'PUT',
     body: { ...draft, version, createdAt: new Date().toISOString() },
   })
+}
 
-export const undoRecord = (patientId: string, recordId: string) =>
+export const undoOnServer = (patientId: string, recordId: string) =>
   api(`${base(patientId)}/records/${recordId}/undo`, {
     method: 'POST',
     body: { createdAt: new Date().toISOString() },
   })
+
+export async function undoRecord(patientId: string, recordId: string) {
+  if (await dropUnsent(recordId)) return
+  await undoOnServer(patientId, recordId)
+}
+
+export const getRecord = (patientId: string, recordId: string) =>
+  api<CareRecord>(`${base(patientId)}/records/${recordId}`)
 
 export const getVitalsRanges = (patientId: string) =>
   api<Record<string, VitalsRange>>(`${base(patientId)}/vitals-ranges`)

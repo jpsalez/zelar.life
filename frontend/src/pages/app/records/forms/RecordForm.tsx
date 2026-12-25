@@ -56,6 +56,8 @@ export default function RecordForm({
   const [confirming, setConfirming] = useState(false)
   const [justification, setJustification] = useState('')
   const [correction, setCorrection] = useState('')
+  // O que ainda não saiu do aparelho muda sem deixar histórico.
+  const correcting = existing !== undefined && !existing.unsent
   // O servidor avisou que a dose já foi registrada: salvar de novo confirma.
   const [duplicate, setDuplicate] = useState(false)
   // dia do registro original (na edição só a hora muda)
@@ -88,7 +90,7 @@ export default function RecordForm({
     if (warning && !justification.trim()) {
       throw new Error('Explique por que a dose foi dada.')
     }
-    if (existing && !correction.trim()) {
+    if (correcting && !correction.trim()) {
       throw new Error('Escreva o motivo da correção.')
     }
     if (critical && !confirming) {
@@ -107,7 +109,7 @@ export default function RecordForm({
       overLimitReason: warning
         ? justification.trim()
         : existing?.overLimitReason,
-      correctionReason: existing && correction.trim(),
+      correctionReason: correcting ? correction.trim() : undefined,
       confirmDuplicate: duplicate,
     }
     try {
@@ -150,7 +152,7 @@ export default function RecordForm({
             <ReasonField value={justification} onChange={setJustification} />
           </>
         )}
-        {existing && (
+        {correcting && (
           <TextField
             required
             label="Motivo da correção"

@@ -4,7 +4,6 @@ import {
   acceptInvite,
   declineInvite,
   type Invite,
-  signOut,
   type User,
 } from '../../api/auth.ts'
 import { getPatientList, loadPatients } from '../../api/care.ts'
@@ -15,6 +14,8 @@ import { useAction } from '../../hooks/useAction.ts'
 import { useHomePath } from '../../hooks/useHomePath.ts'
 import patientStyles from '../app/patient/Patient.module.css'
 import { useLoad } from '../app/patient/useLoad.ts'
+import SignOutConfirm from '../app/sync/SignOutConfirm.tsx'
+import { useSignOut } from '../app/sync/useSignOut.ts'
 import styles from './auth.module.css'
 import DeclineInvite from './DeclineInvite.tsx'
 
@@ -42,6 +43,7 @@ export default function InviteAnswer({
 }: InviteAnswerProps) {
   const navigate = useNavigate()
   const home = useHomePath()
+  const leaving = useSignOut()
   const [declining, setDeclining] = useState(false)
   const [declined, setDeclined] = useState(false)
   const load = useCallback(
@@ -116,11 +118,12 @@ export default function InviteAnswer({
         <button
           type="button"
           className={patientStyles.textButton}
-          onClick={signOut}
+          onClick={leaving.request}
         >
           Não é você? Sair
         </button>
       </p>
+      <SignOutConfirm {...leaving.confirm} />
       <DeclineInvite
         open={declining}
         pending={decline.pending}

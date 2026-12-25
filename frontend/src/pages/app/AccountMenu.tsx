@@ -1,5 +1,6 @@
-import { LogOut } from 'lucide-react'
+import { LogOut, Send } from 'lucide-react'
 import { useId } from 'react'
+import { Link } from 'react-router'
 import { type User } from '../../api/auth.ts'
 import Avatar from '../../components/Avatar.tsx'
 import { initials } from '../../utils/initials.ts'
@@ -13,16 +14,19 @@ type AccountMenuProps = {
   shiftElsewhere: string | null
   onStartShift: () => void
   onEndShift: () => void
+  onNavigate: () => void
   onSignOut: () => void
 }
 
-// Quem está usando o app e o turno; o menu tem "Iniciar/Encerrar turno" e "Sair".
+// Quem está usando o app e o turno; o menu tem "Iniciar/Encerrar turno",
+// "Envios" (a caixa de saída) e "Sair".
 export default function AccountMenu({
   user,
   shift,
   shiftElsewhere,
   onStartShift,
   onEndShift,
+  onNavigate,
   onSignOut,
 }: AccountMenuProps) {
   const menuId = useId()
@@ -52,6 +56,10 @@ export default function AccountMenu({
           onClick={shift ? onEndShift : onStartShift}
           className={styles.shift}
         />
+        <Link to="/envios" className={styles.signOut} onClick={onNavigate}>
+          <Send size={20} aria-hidden />
+          Envios
+        </Link>
         <button type="button" className={styles.signOut} onClick={onSignOut}>
           <LogOut size={20} aria-hidden />
           Sair

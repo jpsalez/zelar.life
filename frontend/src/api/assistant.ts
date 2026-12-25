@@ -1,3 +1,4 @@
+import { type OutboxItem, putItem } from '../offline/outbox.ts'
 import { api } from './http.ts'
 
 export type AgentAction = {
@@ -74,6 +75,28 @@ export const sendMessage = (
     method: 'POST',
     body: { id, text, choiceOf },
   })
+
+// Sem internet a mensagem fica no aparelho, à espera de a pessoa confirmar.
+export const keepMessage = (
+  patientId: string,
+  { id, text, choiceOf, createdAt }: Message,
+) =>
+  putItem({
+    id,
+    patientId,
+    kind: 'assistant_message',
+    title: text,
+    payload: { id, text, choiceOf },
+    occurredAt: createdAt,
+    createdAt,
+    status: 'awaitingConfirmation',
+  })
+
+export const keptMessage = ({ payload, createdAt }: OutboxItem): Message => ({
+  ...(payload as Pick<Message, 'id' | 'text' | 'choiceOf'>),
+  from: 'person',
+  createdAt,
+})
 
 const answerCard = (
   patientId: string,

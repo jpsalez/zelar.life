@@ -1,4 +1,4 @@
-import { Copy, Phone } from 'lucide-react'
+import { Copy, MessageSquare, Phone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   type EmergencySheetData,
@@ -10,6 +10,14 @@ import styles from './EmergencyScreen.module.css'
 import type { EmergencyState } from './useEmergency.ts'
 
 const COPIED_MS = 3000
+
+// A mensagem já escrita aos contatos; a pessoa confirma no app de mensagens.
+function smsLink(patientName: string, sheet?: EmergencySheetData | null) {
+  const phones = sheet?.contacts.map(({ phone }) => phone).join(',') ?? ''
+  const address = sheet?.address ? ` Endereço: ${sheet.address}.` : ''
+  const text = `Emergência com ${patientName}. Preciso de ajuda agora.${address}`
+  return `sms:${phones}?body=${encodeURIComponent(text)}`
+}
 
 type EmergencyScreenProps = { patientName: string; state: EmergencyState }
 
@@ -78,6 +86,12 @@ export default function EmergencyScreen({
             <p>
               {emergency.reason} às {formatClock(new Date(emergency.startedAt))}
             </p>
+            {emergency.unsent && (
+              <p role="status">
+                Sem internet. A família só recebe o aviso do app quando a
+                conexão voltar.
+              </p>
+            )}
             <h3>Endereço para informar ao 192</h3>
             {record && !record.address && (
               <p>Endereço não cadastrado. Peça ao responsável.</p>
@@ -109,6 +123,12 @@ export default function EmergencyScreen({
               <Phone size={24} aria-hidden />
               Ligar 192
             </a>
+            {emergency.unsent && (
+              <a href={smsLink(patientName, record)} className={styles.outline}>
+                <MessageSquare size={22} aria-hidden />
+                Enviar SMS
+              </a>
+            )}
             {emergency.canRespond && (
               <div className={styles.pair}>
                 <button

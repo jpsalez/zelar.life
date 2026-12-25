@@ -35,6 +35,8 @@ export default function SkipForm({
   const [duplicate, setDuplicate] = useState(false)
   const [reason, setReason] = useState(existing?.reason ?? '')
   const [correction, setCorrection] = useState('')
+  // O que ainda não saiu do aparelho muda sem deixar histórico.
+  const correcting = existing !== undefined && !existing.unsent
   const [initialTime] = useState(() =>
     formatClock(existing ? new Date(existing.at) : new Date()),
   )
@@ -51,7 +53,7 @@ export default function SkipForm({
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
     const problem = clockProblem(time, existing !== undefined)
     if (problem) throw new Error(problem)
-    if (existing && !correction.trim()) {
+    if (correcting && !correction.trim()) {
       throw new Error('Escreva o motivo da correção.')
     }
     try {
@@ -66,7 +68,7 @@ export default function SkipForm({
           data: existing?.data ?? defaultData(type, task),
           reason: reason.trim(),
           note: existing?.note,
-          correctionReason: existing && correction.trim(),
+          correctionReason: correcting ? correction.trim() : undefined,
           confirmDuplicate: duplicate,
         },
         existing,
@@ -128,7 +130,7 @@ export default function SkipForm({
             </p>
           )}
         </div>
-        {existing && (
+        {correcting && (
           <TextField
             required
             label="Motivo da correção"

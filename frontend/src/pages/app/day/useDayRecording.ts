@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   type CareRecord,
   type ExtraRecord,
+  getVitalsRanges,
   type RecordDraft,
   isSkipped,
   saveRecord,
@@ -24,6 +25,8 @@ import {
   toFormType,
 } from '../records/recordLabels.ts'
 import type { Selection, Step } from '../records/RecordSheet.tsx'
+import { criticalText } from '../records/vitals.ts'
+import type { AppContext } from '../useAppContext.ts'
 
 // Depois de gravar, a próxima tarefa sobe para o lugar da anterior: um segundo
 // toque só vale depois que dá para ler o que mudou.
@@ -33,7 +36,11 @@ const LOCK_MS = 1500
 // valores padrão, o detalhe, o formulário, o "Não fiz", a escolha do tipo e o
 // "Desfazer". `onChange`
 // avisa as telas de que algo mudou, para buscarem de novo.
-export function useDayRecording(patientId: string, onChange: () => void) {
+export function useDayRecording(
+  patientId: string,
+  onChange: () => void,
+  raiseEmergency: AppContext['raiseEmergency'],
+) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [choosingType, setChoosingType] = useState(false)
   const [error, setError] = useState('')
@@ -85,6 +92,15 @@ export function useDayRecording(patientId: string, onChange: () => void) {
     if (hasCode(error, 'conflict', 'dose_already_recorded')) onChange()
   }
 
+  // Sem internet o servidor não vê o sinal crítico: a emergência dispara no
+  // aparelho (contrato 10).
+  async function raiseIfCritical({ data }: CareRecord) {
+    if (data.type !== 'vitals') return
+    const ranges = await getVitalsRanges(patientId).catch(() => ({}))
+    const reason = criticalText(data, ranges)
+    if (reason) raiseEmergency({ reason, source: 'vitals' })
+  }
+
   async function save(
     draft: RecordDraft,
     existing?: CareRecord,
@@ -94,9 +110,10 @@ export function useDayRecording(patientId: string, onChange: () => void) {
     try {
       if (existing) await updateRecord(existing, draft)
       else {
-        const { id } = await saveRecord(patientId, draft)
+        const saved = await saveRecord(patientId, draft, title)
         const verb = draft.status === 'notDone' ? 'Não feito' : 'Registrado'
-        setLast({ id, message: `${verb}: ${title}` })
+        setLast({ id: saved.id, message: `${verb}: ${title}` })
+        if (saved.unsent) void raiseIfCritical(saved)
       }
     } catch (error) {
       setLocked(false)

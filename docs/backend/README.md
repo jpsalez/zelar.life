@@ -94,7 +94,7 @@ Detalhe: `11-integracao.md`
 - [x] 7.1 Trocar o corpo das funções de `frontend/src/api/` pela API real, módulo por módulo.
 - [x] 7.2 Construir as telas que dependem do back-end: aceitar convite, confirmar plantão, aprovar pedido, Caixa de entrada, Passagem e Relatório.
 - [ ] 7.3 Hospedagem, segredos, backup do banco e HTTPS.
-- [ ] 7.4 App Android: offline, caixa de saída e APK.
+- [x] 7.4 App Android: offline, caixa de saída e APK.
 
 ### Fase 8: Reposição (contrato 4), depois do back-end pronto
 Detalhe: `08-reposicao.md`

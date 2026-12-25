@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   getConversation,
+  keepMessage,
+  keptMessage,
   type Message,
   sendMessage,
 } from '../../../api/assistant.ts'
 import { firstName } from '../../../api/auth.ts'
 import type { Role } from '../../../api/care.ts'
+import { NetworkError } from '../../../api/errors.ts'
 import { errorMessage } from '../../../api/http.ts'
 import FormError from '../../../components/FormError.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
+import { isEmergencyText } from '../../../offline/emergencyTerms.ts'
+import { dropItems, type OutboxItem } from '../../../offline/outbox.ts'
+import {
+  useOnline,
+  useOutbox,
+  useReconnect,
+} from '../../../offline/useOffline.ts'
 import { toISODate } from '../../../utils/date.ts'
 import { newId } from '../../../utils/id.ts'
 import { openTasks } from '../records/recordData.ts'
@@ -19,6 +29,7 @@ import ChatMessage from './ChatMessage.tsx'
 import Composer from './Composer.tsx'
 import DayDivider from './DayDivider.tsx'
 import LateCard from './LateCard.tsx'
+import WaitingMessage from './WaitingMessage.tsx'
 
 const SUGGESTIONS: Record<Role, string[]> = {
   caregiver: [
@@ -55,8 +66,19 @@ const personMessage = (text: string, choiceOf?: string): Message => ({
 
 // A tela Início (6.8): o chat com o assistente.
 export default function Assistant() {
-  const { user, patient, todayTasks, checkEmergency, refreshSummary } =
-    useAppContext()
+  const {
+    user,
+    patient,
+    todayTasks,
+    checkEmergency,
+    raiseEmergency,
+    refreshSummary,
+  } = useAppContext()
+  const online = useOnline()
+  const waiting = useOutbox().items.filter(
+    ({ kind, patientId }) =>
+      kind === 'assistant_message' && patientId === patient.id,
+  )
   const [messages, setMessages] = useState<Message[] | null>(null)
   // Há mensagens mais antigas antes deste cursor.
   const [olderCursor, setOlderCursor] = useState<string | null>(null)
@@ -71,9 +93,14 @@ export default function Assistant() {
         setMessages(page.messages)
         setOlderCursor(page.nextCursor ?? null)
       },
-      (error) => setLoadError(errorMessage(error)),
+      // Sem internet a conversa não abre, mas dá para escrever.
+      (error) =>
+        error instanceof NetworkError
+          ? setMessages((list) => list ?? [])
+          : setLoadError(errorMessage(error)),
     )
   }, [patient.id, attempt])
+  useReconnect(() => setAttempt((current) => current + 1))
 
   // Só mensagem nova (no fim) desce a conversa; as antigas entram no alto.
   const newest = messages?.at(-1)
@@ -127,14 +154,37 @@ export default function Assistant() {
     refreshSummary()
   }
 
+  // Sem internet a mensagem fica guardada e não é executada sozinha; os termos
+  // graves valem no aparelho, com o id da mensagem (spec 15).
+  async function hold(message: Message) {
+    if (isEmergencyText(message.text)) {
+      raiseEmergency(
+        { reason: 'Aviso pelo assistente', source: 'assistant' },
+        message.id,
+      )
+    }
+    await keepMessage(patient.id, message)
+    setMessages((list) => list?.filter(({ id }) => id !== message.id) ?? null)
+  }
+
+  function show(reply: Message) {
+    append(reply)
+    if (reply.emergency) checkEmergency()
+    if (reply.saved) refreshSummary()
+  }
+
   async function ask(message: Message) {
     setThinking(true)
     try {
-      const reply = await sendMessage(patient.id, message)
-      append(reply)
-      if (reply.emergency) checkEmergency()
-      if (reply.saved) refreshSummary()
+      show(await sendMessage(patient.id, message))
     } catch (error) {
+      const held =
+        error instanceof NetworkError &&
+        (await hold(message).then(
+          () => true,
+          () => false,
+        ))
+      if (held) return
       patch(message.id, { failure: errorMessage(error) })
       // Uma mensagem de emergência dispara mesmo sem resposta.
       checkEmergency()
@@ -147,6 +197,24 @@ export default function Assistant() {
     const message = personMessage(text, choiceOf)
     append(message)
     return ask(message)
+  }
+
+  // A guardada só sai do aparelho depois de enviada; sem rede, segue guardada.
+  async function sendKept(item: OutboxItem) {
+    const message = keptMessage(item)
+    setThinking(true)
+    try {
+      const reply = await sendMessage(patient.id, message)
+      await dropItems([item])
+      append(message)
+      show(reply)
+    } catch (error) {
+      if (error instanceof NetworkError) return
+      await dropItems([item])
+      append({ ...message, failure: errorMessage(error) })
+    } finally {
+      setThinking(false)
+    }
   }
 
   function retry(message: Message) {
@@ -225,6 +293,16 @@ export default function Assistant() {
               </div>
             )
           })}
+
+          {waiting.map((item) => (
+            <WaitingMessage
+              key={item.id}
+              item={item}
+              online={online}
+              onSend={() => sendKept(item)}
+              onDiscard={() => void dropItems([item])}
+            />
+          ))}
 
           <p className={styles.thinking} role="status">
             {thinking && (

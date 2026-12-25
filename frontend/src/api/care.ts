@@ -1,3 +1,4 @@
+import { forgetLostPatients } from '../offline/access.ts'
 import { api, errorMessage, setAccessLostHandler } from './http.ts'
 import { getCurrentUser, onUserChange } from './session.ts'
 
@@ -58,6 +59,7 @@ export async function loadPatients() {
       role: mainRole(item.roles),
     }))
     setList({ patients, error: '' })
+    void forgetLostPatients(patients.map(({ id }) => id)).catch(() => {})
   } catch (error) {
     if (getCurrentUser()?.id !== userId) return
     setList({ patients: list.patients, error: errorMessage(error) })
