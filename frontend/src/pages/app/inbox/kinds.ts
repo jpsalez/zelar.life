@@ -23,6 +23,7 @@ export const ACTION_LABELS: Record<InboxAction, string> = {
   view: 'Ver',
   volunteer: 'Me prontifico',
   start_shift: 'Iniciar turno',
+  confirm_following: 'Confirmar este e os seguintes',
 }
 
 export const KIND_ICONS: Record<InboxKind, LucideIcon> = {

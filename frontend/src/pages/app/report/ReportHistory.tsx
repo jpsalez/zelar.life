@@ -9,7 +9,7 @@ import { useAppContext } from '../useAppContext.ts'
 import { formatPeriod, typeLabel } from './labels.ts'
 import styles from './Report.module.css'
 
-// Uma palavra sobre a situação, quando a API a informa.
+// Uma palavra sobre a situação: link ativo ou conferido.
 function status({ reviewedAt, linkExpiresAt }: ReportSummary) {
   if (linkExpiresAt && !isPast(linkExpiresAt)) {
     return ' · Link ativo'

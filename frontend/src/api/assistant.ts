@@ -36,7 +36,7 @@ export type Reply = {
   | Card<'confirm', 'confirmed' | 'cancelled', { change: PlanChange }>
   // Na escolha, `resolved` é o texto da opção tocada.
   | Card<'choice', string, { question: string; options: string[] }>
-  // "asking" e "sent" só existem neste aparelho: a API não guarda o envio.
+  // "asking" só existe neste aparelho; "sent" vem gravado do servidor.
   | Card<'no-permission', 'asking' | 'sent', { suggestion: string }>
   | Card<
       'rewrite',

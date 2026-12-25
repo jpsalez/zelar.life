@@ -106,6 +106,7 @@ export type CareRecord = {
   data: RecordData
   version: number
   unsent?: boolean // só neste aparelho: aguardando envio
+  deletedAt?: string // só no gravado que um conflito devolve: foi desfeito
   corrections: {
     name: string
     at: string

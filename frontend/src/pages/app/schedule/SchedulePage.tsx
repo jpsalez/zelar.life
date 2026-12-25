@@ -180,13 +180,14 @@ export default function SchedulePage() {
     )
   }
 
-  function confirm(shift: Shift) {
+  function confirm(shift: Shift, scope: Scope) {
     setPanel(null)
-    mutation.run(() => confirmShift(patient.id, shift.id))
+    mutation.run(() => confirmShift(patient.id, shift.id, scope))
   }
 
   function askScope(action: ScopeAction, shift: Shift) {
     if (action === 'edit' && !shift.seriesId) return edit(shift)
+    if (action === 'confirm' && !shift.seriesId) return confirm(shift, 'this')
     setPanel({ kind: 'scope', action, shift, anchor })
   }
 
@@ -194,6 +195,7 @@ export default function SchedulePage() {
     if (panel?.kind !== 'scope') return
     const { action, shift } = panel
     if (action === 'edit') return edit(shift, scope)
+    if (action === 'confirm') return confirm(shift, scope)
     setPanel(null)
     const change = action === 'cancel' ? cancelShift : declineShift
     mutation.run(() => change(patient.id, shift.id, scope))
@@ -316,7 +318,7 @@ export default function SchedulePage() {
             }
             onConfirm={
               ownShift && card.shift.status === 'awaiting_confirmation'
-                ? confirm
+                ? (shift) => askScope('confirm', shift)
                 : undefined
             }
             onDecline={

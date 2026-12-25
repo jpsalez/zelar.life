@@ -31,6 +31,9 @@ import type { AppContext } from '../useAppContext.ts'
 // Depois de gravar, a próxima tarefa sobe para o lugar da anterior: um segundo
 // toque só vale depois que dá para ler o que mudou.
 const LOCK_MS = 1500
+// O formulário aberto repete o id: outro lançamento pede outro formulário.
+const UNDONE =
+  'Este registro foi desfeito. Feche e abra de novo para lançar outro.'
 
 // Tudo o que as telas do dia fazem para registrar: o toque que grava com os
 // valores padrão, o detalhe, o formulário, o "Não fiz", a escolha do tipo e o
@@ -74,18 +77,21 @@ export function useDayRecording(
     if (type) setSelection({ type, task, record: task.record, step: 'skip' })
   }
 
-  // O servidor tem algo que a tela ainda não mostra: busca de novo e, numa
-  // correção, abre o registro como está agora.
-  function catchUp(error: unknown) {
+  // O servidor tem algo que a tela ainda não mostra: busca de novo e abre o
+  // registro como está gravado, para corrigir. `resent`: era um lançamento, e
+  // o id dele já tinha sido gravado com outro conteúdo.
+  function catchUp(error: unknown, resent: boolean) {
     const current = conflictOf<CareRecord>(error)?.current
-    if (current) {
+    if (current?.deletedAt) {
+      setSelection((open) => open && { ...open, notice: UNDONE })
+    } else if (current) {
       setSelection(
         (open) =>
           open && {
             ...open,
             record: current,
             step: isSkipped(current) ? 'skip' : 'form',
-            notice: CHANGED_MEANWHILE,
+            notice: resent ? errorMessage(error) : CHANGED_MEANWHILE,
           },
       )
     }
@@ -117,7 +123,7 @@ export function useDayRecording(
       }
     } catch (error) {
       setLocked(false)
-      catchUp(error)
+      catchUp(error, !existing)
       throw error
     }
     if (!existing) setTimeout(() => setLocked(false), LOCK_MS)

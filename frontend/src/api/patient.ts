@@ -1,5 +1,6 @@
 import { loadPatients } from './care.ts'
 import { api, download } from './http.ts'
+import { createOnce } from './intent.ts'
 
 export type Address = { street: string; complement: string; city: string }
 
@@ -16,6 +17,7 @@ export type PatientProfile = {
   mobility: string
   personality: string
   coverage: CoverageWindow[]
+  noCoverage: boolean // sem cuidador fixo: a Escala não tem horário vago
   routine: { wakeUp: string; meals: string; bedtime: string }
   version: number
 }
@@ -72,10 +74,14 @@ export async function createPatient(
   identity: NewPatientInput,
   consent: ConsentInput,
 ) {
-  const patient = await api<{ id: string }>('/patients', {
-    method: 'POST',
-    body: { ...identity, consent },
-  })
+  const patient = await createOnce(
+    `patient:${JSON.stringify([identity, consent])}`,
+    (id) =>
+      api<{ id: string }>('/patients', {
+        method: 'POST',
+        body: { ...identity, consent, id },
+      }),
+  )
   await loadPatients()
   return patient
 }

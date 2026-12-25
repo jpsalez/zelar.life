@@ -4,7 +4,7 @@ import {
   getActiveShift,
   startShift,
 } from '../../api/schedule.ts'
-import { getPatientList } from '../../api/care.ts'
+import { getPatientList, loadPatients } from '../../api/care.ts'
 import { hasCode } from '../../api/http.ts'
 import { useAction } from '../../hooks/useAction.ts'
 import { formatClock } from '../../utils/date.ts'
@@ -29,6 +29,7 @@ export function useShifts(
   const start = useAction(async (id: string) => {
     try {
       setCurrent(await startShift(id))
+      void loadPatients() // `hadShift` passa a valer
       onStarted(id)
     } catch (error) {
       if (hasCode(error, 'shift_already_active')) refreshShift()

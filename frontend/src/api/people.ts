@@ -1,6 +1,7 @@
 import { addDays, todayISO } from '../utils/date.ts'
 import { loadPatients, type Role } from './care.ts'
 import { api } from './http.ts'
+import { createOnce } from './intent.ts'
 import { getSchedule } from './schedule.ts'
 
 export type Member = {
@@ -20,7 +21,7 @@ export type Invitation = {
   contact: string // telefone ou e-mail
   expiresAt: string
   expired: boolean
-  code?: string // só ao criar e ao reenviar
+  code?: string | null // só ao criar e ao reenviar
 }
 
 export type InvitationInput = Pick<
@@ -56,16 +57,23 @@ export async function getUpcomingShifts(patientId: string) {
   return byMember
 }
 
-export const createInvitation = (patientId: string, input: InvitationInput) =>
-  api<Invitation>(`${base(patientId)}/invitations`, {
-    method: 'POST',
-    body: input,
-  })
-
 export const resendInvitation = (patientId: string, id: string) =>
   api<Invitation>(`${base(patientId)}/invitations/${id}/resend`, {
     method: 'POST',
   })
+
+// A criação reenviada depois de uma resposta perdida volta sem o código: o
+// link vem do reenvio do convite, que recusa o que já foi cancelado.
+export function createInvitation(patientId: string, input: InvitationInput) {
+  const path = `${base(patientId)}/invitations`
+  return createOnce(`${path}:${JSON.stringify(input)}`, async (id) => {
+    const created = await api<Invitation>(path, {
+      method: 'POST',
+      body: { ...input, id },
+    })
+    return created.code ? created : resendInvitation(patientId, created.id)
+  })
+}
 
 export const cancelInvitation = (patientId: string, id: string) =>
   api(`${base(patientId)}/invitations/${id}`, { method: 'DELETE' })

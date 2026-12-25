@@ -11,6 +11,7 @@ type PatientItem = {
   assistantOff: boolean
   consentRevoked: boolean
   deleteAt?: string // ISO; exclusão pedida, ainda dá para desfazer
+  hadShift?: boolean // já fez um turno com o paciente: lê as próprias passagens
   timeZone?: string // IANA, "America/Sao_Paulo"; o "hoje" e as horas são nele
 }
 

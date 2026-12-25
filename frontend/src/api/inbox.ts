@@ -41,6 +41,7 @@ export type InboxAction =
   | 'view'
   | 'volunteer'
   | 'start_shift'
+  | 'confirm_following' // só no dia de uma série
 
 export type InboxItem = {
   id: string

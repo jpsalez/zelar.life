@@ -1,8 +1,4 @@
-import type {
-  CoverageWindow,
-  PatientProfile,
-  ProfileChanges,
-} from '../../../api/patient.ts'
+import type { PatientProfile, ProfileChanges } from '../../../api/patient.ts'
 import { joinList } from '../../../utils/planText.ts'
 import { WEEKDAYS } from '../schedule/dates.ts'
 import type { EditField } from './EditForm.tsx'
@@ -28,19 +24,26 @@ const COVERAGE = [
   },
 ]
 
-const coverageChoice = (windows: CoverageWindow[]) =>
-  COVERAGE.find(
-    (choice) => JSON.stringify(choice.windows) === JSON.stringify(windows),
-  )
+// Sem cuidador fixo: a Escala não mostra horário vago.
+const NO_COVERAGE = { value: 'none', label: 'Sem cuidador fixo' }
+
+type Coverage = Pick<PatientProfile, 'coverage' | 'noCoverage'>
+
+const coverageChoice = ({ coverage, noCoverage }: Coverage) =>
+  noCoverage
+    ? NO_COVERAGE
+    : COVERAGE.find(
+        ({ windows }) => JSON.stringify(windows) === JSON.stringify(coverage),
+      )
 
 const describeDays = (days: number[]) =>
   days.length === EVERY_DAY.length
     ? 'todo dia'
     : joinList(days.map((day) => WEEKDAYS[day]))
 
-export const describeCoverage = (windows: CoverageWindow[]) =>
-  coverageChoice(windows)?.label ??
-  windows
+export const describeCoverage = (profile: Coverage) =>
+  coverageChoice(profile)?.label ??
+  profile.coverage
     .map(({ days, from, to }) => `${describeDays(days)}, ${from} às ${to}`)
     .join('; ')
 
@@ -175,20 +178,25 @@ export const BLOCKS: Record<
       {
         name: 'coverage',
         label: 'Precisa de companhia',
-        value: coverageChoice(profile.coverage)?.value ?? 'custom',
-        options: coverageChoice(profile.coverage)
-          ? COVERAGE
-          : [
-              ...COVERAGE,
-              { value: 'custom', label: describeCoverage(profile.coverage) },
-            ],
+        value: coverageChoice(profile)?.value ?? 'custom',
+        options: [
+          ...COVERAGE,
+          NO_COVERAGE,
+          ...(coverageChoice(profile)
+            ? []
+            : [{ value: 'custom', label: describeCoverage(profile) }]),
+        ],
       },
     ],
     toProfile: ({ personality, coverage, wakeUp, bedtime }, profile) => ({
       personality,
+      noCoverage: coverage === NO_COVERAGE.value,
+      // Ligado com faixas o servidor recusa: vão vazias junto.
       coverage:
-        COVERAGE.find(({ value }) => value === coverage)?.windows ??
-        profile.coverage,
+        coverage === NO_COVERAGE.value
+          ? []
+          : (COVERAGE.find(({ value }) => value === coverage)?.windows ??
+            profile.coverage),
       routine: { wakeUp, bedtime },
     }),
   },

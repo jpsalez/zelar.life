@@ -168,7 +168,7 @@ export default function FilePage() {
           ['Acorda', routine.wakeUp],
           ['Refeições', routine.meals, 'Vêm do plano de cuidados.'],
           ['Dorme', routine.bedtime],
-          ['Precisa de companhia', describeCoverage(profile.coverage)],
+          ['Precisa de companhia', describeCoverage(profile)],
         ])}
       </PlanSection>
 

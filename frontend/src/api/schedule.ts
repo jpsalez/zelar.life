@@ -1,6 +1,6 @@
 import { getPatientList } from './care.ts'
 import { api } from './http.ts'
-import { withIntent } from './intent.ts'
+import { createOnce, withIntent } from './intent.ts'
 import { getCurrentUser } from './session.ts'
 
 export type ShiftStatus =
@@ -187,7 +187,9 @@ export function saveShift(
           version: editing.version,
         },
       })
-    : api(path, { method: 'POST', body: input })
+    : createOnce(`${path}:${JSON.stringify(input)}`, (id) =>
+        api(path, { method: 'POST', body: { ...input, id } }),
+      )
 }
 
 export const cancelShift = (patientId: string, shiftId: string, scope: Scope) =>
@@ -202,8 +204,16 @@ export const checkRequest = ({ patientId, from, start, end }: ShiftRequest) =>
     body: { caregiverId: from.id, start, end, repeat: { kind: 'none' } },
   })
 
-export const confirmShift = (patientId: string, shiftId: string) =>
-  api(`${base(patientId)}/shifts/${shiftId}/confirm`, { method: 'POST' })
+// Com `following`, a série toda: os dias gerados depois já nascem confirmados.
+export const confirmShift = (
+  patientId: string,
+  shiftId: string,
+  scope: Scope,
+) =>
+  api(`${base(patientId)}/shifts/${shiftId}/confirm`, {
+    method: 'POST',
+    body: { scope },
+  })
 
 // "Não posso": o horário volta a ficar vago.
 export const declineShift = (

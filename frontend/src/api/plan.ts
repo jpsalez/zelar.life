@@ -1,4 +1,5 @@
 import { api } from './http.ts'
+import { createOnce } from './intent.ts'
 
 export type Days =
   | { kind: 'every_day' }
@@ -194,7 +195,9 @@ function saveItem(
         method: 'PUT',
         body: { input, version: current.version, ...options },
       })
-    : api(path, { method: 'POST', body: { input, ...options } })
+    : createOnce(`${path}:${JSON.stringify(input)}`, (id) =>
+        api(path, { method: 'POST', body: { id, input, ...options } }),
+      )
 }
 
 export const saveMedication = (
@@ -239,17 +242,21 @@ export const deletePlanItem = (
     method: 'DELETE',
   })
 
-export const saveContact = (
+export function saveContact(
   patientId: string,
   input: ContactInput,
   current?: Contact,
-) =>
-  current
-    ? api(`${base(patientId)}/contacts/${current.id}`, {
+) {
+  const path = `${base(patientId)}/contacts`
+  return current
+    ? api(`${path}/${current.id}`, {
         method: 'PUT',
         body: { ...input, version: current.version },
       })
-    : api(`${base(patientId)}/contacts`, { method: 'POST', body: input })
+    : createOnce(`${path}:${JSON.stringify(input)}`, (id) =>
+        api(path, { method: 'POST', body: { ...input, id } }),
+      )
+}
 
 export const deleteContact = (patientId: string, { id, version }: Contact) =>
   api(`${base(patientId)}/contacts/${id}?version=${version}`, {

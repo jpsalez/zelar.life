@@ -156,12 +156,13 @@ function AppShell() {
 
   const shiftElsewhere =
     patients.find(({ id }) => id === elsewherePatientId)?.name ?? null
-  // A passagem não é do familiar que não está cuidando; o relatório não é de
-  // quem só cuida.
+  // A passagem não é do familiar que nunca cuidou; o relatório não é de quem
+  // só cuida.
   const screens = NAV_BY_ROLE[patient.role].filter(
     (screen) =>
       (screen !== SCREENS.handoff ||
         patient.role !== 'family' ||
+        patient.hadShift ||
         shift !== null) &&
       (screen !== SCREENS.report || canReport(patient)),
   )

@@ -3,7 +3,9 @@ import { loadPatients, type Role } from './care.ts'
 import { api, hasCode } from './http.ts'
 import {
   clearSession,
+  getCurrentUser,
   getRefreshToken,
+  refreshSession,
   type Session,
   saveSession,
   type User,
@@ -17,7 +19,8 @@ export type Invite = {
   patientName: string
   roles: Role[]
   expiresAt: string
-  status: 'pending' | 'used' | 'expired' | 'canceled'
+  status: 'pending' | 'used' | 'expired' | 'canceled' | 'declined'
+  alreadyMember?: boolean // só vem para quem entrou: já faz parte do cuidado
 }
 
 export type SignUpData = Pick<User, 'name' | 'email' | 'phone'> & {
@@ -43,10 +46,19 @@ export const signUp = ({ inviteCode, ...data }: SignUpData) =>
     inviteCode: inviteCode || undefined,
   })
 
+// Com o acesso vencido a rota responde como a quem não entrou, sem 401: quem
+// está logado e não recebeu `alreadyMember` renova a sessão e repete.
+async function readInvite(path: string) {
+  if (!getCurrentUser()) return (await send(path, {})).json() as Promise<Invite>
+  const invite = await api<Invite>(path)
+  if (invite.alreadyMember !== undefined) return invite
+  await refreshSession()
+  return api<Invite>(path)
+}
+
 export async function getInvite(code: string) {
   try {
-    const response = await send(`/invitations/${encodeURIComponent(code)}`, {})
-    return (await response.json()) as Invite
+    return await readInvite(`/invitations/${encodeURIComponent(code)}`)
   } catch (error) {
     if (hasCode(error, 'not_found', 'invitation_invalid')) return null
     throw error

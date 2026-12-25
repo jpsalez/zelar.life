@@ -3,12 +3,13 @@ import Sheet from '../../../components/Sheet.tsx'
 import { periodLabel } from './dates.ts'
 import styles from './ScopeDialog.module.css'
 
-export type ScopeAction = 'edit' | 'cancel' | 'decline'
+export type ScopeAction = 'edit' | 'cancel' | 'decline' | 'confirm'
 
 const WORDS: Record<ScopeAction, { verb: string; title: string }> = {
   edit: { verb: 'Mudar', title: 'Mudar turno' },
   cancel: { verb: 'Cancelar', title: 'Cancelar turno' },
   decline: { verb: 'Recusar', title: 'Avisar que não pode?' },
+  confirm: { verb: 'Confirmar', title: 'Confirmar turno' },
 }
 
 type ScopeDialogProps = {

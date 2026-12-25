@@ -1,18 +1,12 @@
-import { useCallback, useState } from 'react'
-import {
-  type CareRecord,
-  getRecord,
-  isSkipped,
-  type RecordDraft,
-} from '../../../api/records.ts'
+import { useState } from 'react'
+import { isSkipped, type RecordDraft } from '../../../api/records.ts'
 import Sheet from '../../../components/Sheet.tsx'
 import { dropItems, type OutboxItem, putItem } from '../../../offline/outbox.ts'
 import { flush } from '../../../offline/sender.ts'
 import { formatMoment } from '../../../utils/date.ts'
-import { useLoad } from '../patient/useLoad.ts'
 import dialogStyles from '../plan/DialogForm.module.css'
-import RecordDetails from '../records/RecordDetails.tsx'
 import { describeData } from '../records/recordData.ts'
+import RecordConflict from './RecordConflict.tsx'
 import styles from './Sync.module.css'
 
 // O que a pessoa lançou, nas palavras da tela de registro.
@@ -24,23 +18,6 @@ function summary({ kind, payload, occurredAt }: OutboxItem) {
     ? `Não feito · ${draft.reason}`
     : describeData(draft.data)
   return [what, when].filter(Boolean).join(' · ')
-}
-
-// Com `conflict`, o que o servidor guardou com o mesmo id.
-function ServerRecord({ item }: { item: OutboxItem }) {
-  const load = useCallback(
-    () => getRecord(item.patientId, item.id),
-    [item.patientId, item.id],
-  )
-  const { data } = useLoad<CareRecord>(load)
-  if (!data) return null
-
-  return (
-    <div className={styles.kept}>
-      <p className="label">O que ficou gravado</p>
-      <RecordDetails record={data} />
-    </div>
-  )
 }
 
 type RejectedSheetProps = { item?: OutboxItem; onClose: () => void }
@@ -81,7 +58,7 @@ export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
             <p>{summary(item)}</p>
           </div>
           {item.kind === 'record' && item.rejection?.code === 'conflict' && (
-            <ServerRecord key={item.id} item={item} />
+            <RecordConflict key={item.id} item={item} onFixed={close} />
           )}
           {discarding && (
             <p role="alert">

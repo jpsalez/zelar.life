@@ -18,6 +18,7 @@ const CLOSED_TITLES: Record<Exclude<Invite['status'], 'pending'>, string> = {
   used: 'Este convite já foi usado',
   expired: 'Este convite venceu',
   canceled: 'Este convite foi cancelado',
+  declined: 'Você recusou este convite',
 }
 
 export default function InviteSignUp() {
@@ -31,7 +32,7 @@ export default function InviteSignUp() {
 
   useEffect(() => {
     getInvite(code).then(setInvite, (caught) => setError(errorMessage(caught)))
-  }, [code, attempt])
+  }, [code, attempt, user?.id])
 
   if (error) {
     return (
