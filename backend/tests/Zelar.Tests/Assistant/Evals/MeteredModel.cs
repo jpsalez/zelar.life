@@ -21,7 +21,8 @@ public sealed class MeteredModel(IAssistantModel model) : IAssistantModel
     /// <summary>Uma resposta de roteiro para a preparação, que não conta.</summary>
     public BetaMessage? Scripted { get; set; }
 
-    public async Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken)
+    public async Task<BetaMessage> CreateAsync(
+        MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         if (Scripted is { } scripted)
         {
@@ -32,7 +33,7 @@ public sealed class MeteredModel(IAssistantModel model) : IAssistantModel
         BetaMessage response;
         try
         {
-            response = await model.CreateAsync(request, cancellationToken);
+            response = await model.CreateAsync(request, cancellationToken, timeout);
         }
         catch (Exception exception)
         {

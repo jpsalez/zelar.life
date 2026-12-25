@@ -23,7 +23,8 @@ public class PrescriptionReader(
         Guid patientId, Guid userId, IFormFile photo, CancellationToken cancellationToken)
     {
         var (contentType, content) = await ReadImageAsync(photo, cancellationToken);
-        var patient = await turns.CountReadingAsync(patientId, userId, cancellationToken);
+        var patient = await turns.CountPaidCallAsync(
+            patientId, userId, Permission.Edit, cancellationToken);
         var request = PrescriptionRequest.Build(options.Value, contentType, content);
         var response = await AskAsync(patientId, request, cancellationToken);
         // Uma resposta fora do formato pode vir certa na segunda vez.

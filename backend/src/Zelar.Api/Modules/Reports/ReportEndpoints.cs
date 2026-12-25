@@ -20,18 +20,18 @@ public static class ReportEndpoints
         report.MapGet("", GetAsync);
         report.MapPost("/sources", GetSourcesAsync);
         report.MapGet("/selectable-accounts", GetSelectableAccountsAsync);
+        report.MapPut("/sentences/{sentenceId:guid}", PutSentenceAsync);
         report.MapPut("/questions", PutQuestionsAsync);
         report.MapPut("/accounts", PutAccountsAsync);
     }
 
     private static async Task<IResult> CreateAsync(
-        Guid patientId, ReportDraft draft, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        ReportLimiter limiter, CancellationToken cancellationToken)
+        Guid patientId, ReportDraft draft, ClaimsPrincipal principal, ZelarDbContext database,
+        ReportGeneration generation, ReportLimiter limiter, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
         limiter.Take(userId);
-        var report = await ReportRules.CreateAsync(
-            database, userId, patientId, draft, clock.GetUtcNow(), cancellationToken);
+        var report = await generation.CreateAsync(userId, patientId, draft, cancellationToken);
         return Results.Json(
             await ReportQueries.ResponseAsync(database, report, cancellationToken),
             statusCode: StatusCodes.Status201Created);
@@ -67,6 +67,12 @@ public static class ReportEndpoints
         await ReportQueries.SelectableAccountsAsync(
             database, await ReportQueries.FindAsync(database, principal.UserId(), reportId, cancellationToken),
             cancellationToken);
+
+    private static Task<ReportResponse> PutSentenceAsync(
+        Guid reportId, Guid sentenceId, SentenceRequest request, ClaimsPrincipal principal,
+        ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
+        ReportEdits.SetSentenceAsync(
+            database, principal.UserId(), reportId, sentenceId, request, clock.GetUtcNow(), cancellationToken);
 
     private static Task<ReportResponse> PutQuestionsAsync(
         Guid reportId, QuestionsRequest request, ClaimsPrincipal principal, ZelarDbContext database,

@@ -8,6 +8,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Modules/Assistant/Instructions.md" LogicalName="Instructions.md" />
+        <EmbeddedResource Include="Modules/Reports/Knowledge/*" LogicalName="Reports.%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

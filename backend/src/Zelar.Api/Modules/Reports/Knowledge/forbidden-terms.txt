@@ -1,0 +1,103 @@
+# Uma frase do agente com um destes termos é descartada (contrato 9.3).
+# Um termo por linha, sem precisar de acento ou maiúscula; o plural em "s" e "es" já vale.
+# Um "*" no fim da palavra aceita qualquer terminação: "caus*" pega "causa", "causou" e "causado".
+# Ajuste a lista pela avaliação com o modelo real.
+
+# Diagnóstico
+diagnos*
+infecc*
+demencia
+depressao
+quadro de
+indica
+indicam
+indicando
+indicativo*
+indicio
+suger*
+sugest*
+suspeita*
+compativel com
+
+pneumonia
+avc
+alzheimer
+desidrat*
+hipertens*
+parece
+parecem
+aparenta*
+
+# Coincidência entre registros
+coincid*
+relacionad*
+relacao com
+associad*
+ligad* ao
+ligad* a queda
+esta ligad* a
+estao ligad* a
+depois d*
+logo depois
+apos
+desde que
+
+# Causa
+isso levou
+o que levou
+levou a queda
+levou ao
+levou a um*
+por isso
+explica*
+gracas a*
+em funcao d*
+caus*
+devido
+em razao de
+em decorrencia
+decorrente
+por conta de
+consequencia
+provoc*
+result*
+desencad*
+provavel*
+possivelmente
+talvez
+
+# Juízo e conselho
+neglig*
+descuid*
+desaten*
+irresponsa*
+culp*
+falha*
+falhou
+deveria
+deveriam
+devia
+deviam
+inadequad*
+e preciso
+e importante
+convem
+vale a pena
+preocup*
+excelente
+demorou
+precisa melhorar
+recomend*
+aconselh*
+
+# Contagem e data relativa, que não dá para conferir
+nenhum*
+maioria
+dobrou
+dobraram
+quase tod*
+ontem
+anteontem
+hoje
+amanha
+semana passada

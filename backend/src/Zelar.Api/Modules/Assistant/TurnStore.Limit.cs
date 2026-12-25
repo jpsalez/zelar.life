@@ -8,15 +8,15 @@ namespace Zelar.Api.Modules.Assistant;
 public partial class TurnStore
 {
     /// <summary>
-    /// A foto da receita é uma chamada paga fora da conversa: conta no mesmo limite diário, como um turno já
+    /// A chamada paga fora da conversa (receita e relatório) conta no mesmo limite diário, como um turno já
     /// encerrado e sem mensagens.
     /// </summary>
-    public async Task<Patient> CountReadingAsync(
-        Guid patientId, Guid userId, CancellationToken cancellationToken)
+    public async Task<Patient> CountPaidCallAsync(
+        Guid patientId, Guid userId, Permission permission, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
-            database, userId, patientId, Permission.Edit, cancellationToken);
+            database, userId, patientId, permission, cancellationToken);
         await PatientAccess.RequireAiConsentAsync(database, patientId, cancellationToken);
         var now = clock.GetUtcNow();
         await RequireWithinDailyLimitAsync(userId, now, cancellationToken);

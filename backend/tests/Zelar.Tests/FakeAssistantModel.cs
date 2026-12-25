@@ -13,7 +13,8 @@ public sealed class FakeAssistantModel : IAssistantModel
 
     public List<JsonNode> Requests { get; } = [];
 
-    public Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken)
+    public Task<BetaMessage> CreateAsync(
+        MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         lock (Requests)
         {

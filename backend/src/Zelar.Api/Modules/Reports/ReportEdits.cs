@@ -5,7 +5,7 @@ using Zelar.Api.Modules.Records;
 
 namespace Zelar.Api.Modules.Reports;
 
-/// <summary>O que uma pessoa muda num relatório: as perguntas ao médico e os relatos marcados.</summary>
+/// <summary>O que uma pessoa muda num relatório: frases, perguntas ao médico e relatos marcados.</summary>
 public static class ReportEdits
 {
     private const int MaxQuestions = 20;
@@ -31,6 +31,60 @@ public static class ReportEdits
             report.Questions = questions;
             return new { questions = questions.Length };
         }, cancellationToken);
+
+    /// <summary>
+    /// Editar ou tirar uma frase do agente. O texto da pessoa não passa pelos filtros dele, e o do agente fica em
+    /// <see cref="Report.AiDraft"/> como veio.
+    /// </summary>
+    public static Task<ReportResponse> SetSentenceAsync(
+        ZelarDbContext database, Guid userId, Guid reportId, Guid sentenceId, SentenceRequest request,
+        DateTimeOffset now, CancellationToken cancellationToken) =>
+        EditAsync(database, userId, reportId, request.Version, now, async report =>
+        {
+            var current = report.Blocks.SelectMany(block => block.Sentences)
+                .SingleOrDefault(sentence => sentence.Id == sentenceId) ?? throw ApiError.NotFound();
+            var text = ReadSentence(request) ?? current.Text;
+            var removed = request.Removed ?? current.Removed;
+            if (text == current.Text && removed == current.Removed)
+            {
+                return null;
+            }
+
+            await PatientAccess.RequireConsentAsync(database, report.PatientId, cancellationToken);
+            var changed = current with { Removed = removed };
+            if (text != current.Text)
+            {
+                changed = changed with
+                {
+                    Text = text,
+                    OriginalText = current.OriginalText ?? current.Text,
+                    EditedBy = await database.Users.Where(user => user.Id == userId)
+                        .Select(user => user.Name).SingleAsync(cancellationToken),
+                    EditedAt = now,
+                };
+            }
+
+            report.Blocks =
+            [
+                .. report.Blocks.Select(block => block with
+                {
+                    Sentences = [.. block.Sentences.Select(sentence => sentence.Id == sentenceId ? changed : sentence)],
+                }),
+            ];
+            return new { sentenceId, edited = text != current.Text, removed };
+        }, cancellationToken);
+
+    private static string? ReadSentence(SentenceRequest request)
+    {
+        if (request.Text is null)
+        {
+            return request.Removed is null ? throw RecordRules.Invalid() : null;
+        }
+
+        var text = request.Text.Trim();
+        RecordRules.CheckLength(text, SentenceFilter.MaxLength);
+        return text.Length > 0 ? text : throw RecordRules.Invalid("Escreva a frase ou tire-a.");
+    }
 
     /// <summary>Os marcados entram como citação, na ordem do fato, sem reescrever (contrato 9.3a).</summary>
     public static Task<ReportResponse> SetAccountsAsync(
@@ -79,6 +133,8 @@ public static class ReportEdits
             throw new ApiError(409, "conflict", "Alguém alterou isto antes de você.", before);
         }
 
+        // Mudou depois de conferido: é preciso conferir de novo (spec 07).
+        (report.ReviewedByUserId, report.ReviewedAt, report.Snapshot) = (null, null, null);
         database.AddAudit(patientId, userId, "update", nameof(Report), report.Id, now, after: audited);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

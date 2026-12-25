@@ -42,6 +42,8 @@ builder.Services.AddSingleton<ISmsSender, FakeSmsSender>();
 builder.Services.AddSingleton<ITranscriber, FakeTranscriber>();
 builder.Services.AddSingleton<DeliveryBell>();
 builder.Services.AddSingleton<ReportLimiter>();
+builder.Services.AddScoped<ReportWriter>();
+builder.Services.AddScoped<ReportGeneration>();
 builder.Services.AddAssistant(builder.Configuration);
 builder.Services.AddHostedService<ScheduledJobs>();
 builder.Services.AddHostedService<DeliveryDispatcher>();

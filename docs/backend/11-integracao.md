@@ -268,7 +268,7 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - `generateReport`: POST `/patients/{patientId}/reports` com `{ id, type, from, to, withoutAi, allowIncomplete }` (`id` gerado no aparelho: o reenvio não cria outro); `type` é `doctor`, `family`, `care` ou `incidents`. O texto por IA está na seção da 6.2, abaixo.
 - `no_records` e `few_records` (409) e `rate_limited` (429) mostram a `message`; em `few_records`, "Gerar mesmo assim" repete com `allowIncomplete: true`.
 - Lista (GET, mesmo caminho): `{ id, type, from, to, generatedBy, generatedAt }`. Um: GET `/reports/{id}`, com `header { name, age, conditions, allergies }`, `blocks[]`, `questions[]`, `noteIds[]`, `withoutAi`, `incomplete`, `version`.
-- Cada bloco tem `key`, `title`, `facts { label, value, sources }`, `items { at, text, by, sources }`, `charts { measure, label, normal, points { at, value, outOfRange, sources } }` (é uma lista, um por sinal), `quotes { at, text, involved, by, sources }` e `sentences` (vazio até a 6.2). Os ids das fontes são Guids.
+- Cada bloco tem `key`, `title`, `facts { label, value, sources }`, `items { at, text, by, sources }`, `charts { measure, label, normal, points { at, value, outOfRange, sources } }` (é uma lista, um por sinal), `quotes { at, text, involved, by, sources }` e `sentences` (seção da 6.2, abaixo). Os ids das fontes são Guids.
 - `getSources`: POST `/reports/{id}/sources` com `{ ids }` (até 10 000), devolve `{ id, at, by, description }`.
 - `setQuestions` (só médico) e `setNotes` (só família): PUT `/reports/{id}/questions` `{ questions, version }` e `/accounts` `{ accountIds, version }`; `conflict` traz `current`. "Escolher": GET `/reports/{id}/selectable-accounts`.
 - Familiar que não é responsável só vê os próprios relatórios; cuidador não tem o menu.
@@ -283,6 +283,10 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - `sentences`: `{ id, text, sources, originalText?, editedBy?, editedAt?, removed }`. `text` é texto puro (não interpretar HTML nem markdown). Bloco sem frase visível (vazio ou todas tiradas): "Sem registros neste período."; os `facts` aparecem mesmo assim. `removed` não aparece no relatório (o servidor devolve para o **Desfazer**).
 - `editSentence` e `setSentenceRemoved`: PUT `/reports/{id}/sentences/{sentenceId}` com `{ text, version }` ou `{ removed, version }`; devolve o relatório. Texto de até 500 caracteres. Erros: `conflict` (com `current`), `validation`, `consent_required`, `not_found`.
 - `withoutAi: false` no relatório mostra a faixa "Feito por IA. Confira antes de baixar.".
+
+## Migrações na publicação (para a 7.3)
+
+A API **não** aplica migrações ao subir (não há `Migrate` no `Program.cs`). Em desenvolvimento é `dotnet ef database update --project src/Zelar.Api` (com `dotnet tool restore`); os testes chamam `MigrateAsync`. A publicação precisa aplicá-las antes de trocar a versão em execução: por exemplo, um pacote de `dotnet ef migrations bundle` rodado no passo de publicação, com cópia do banco antes.
 
 ## 7.1, como ficou
 
@@ -312,3 +316,27 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 - Atalho para "Privacidade e dados" nos erros de consentimento, redução da foto antes do envio, marca de "mudança vista" (`unseenChangeId`) e escolha de "amanhã" ao reativar.
 - Carga de dados de desenvolvimento no back-end.
 - Telas da 7.2: os turnos aparecem como "Aguardando confirmação" e o responsável ainda não vê os pedidos de "Me prontifico".
+
+## 7.2 (parte 1), como ficou
+
+**O que entrou.** Convite (`/convite/{código}`: aceitar e recusar, também por quem já tem conta), confirmar plantão e aprovar pedido (na Escala e na Caixa), Caixa de entrada (`/caixa-de-entrada`), Passagem de turno (`/passagem-de-turno`) e "Jeito de {nome}" na Ficha. Encerrar turno passou a ser feito na tela de passagem; `EndShiftConfirm.tsx` saiu. Relatório é da parte 2.
+
+**Decisões de tela**
+
+- A Escala mostra "Precisa de você" com os mesmos avisos da Caixa (confirmar e aprovar), de todos os pacientes.
+- "Convite de outra pessoa" aparece como convite já usado ou "Você já faz parte do cuidado", com "Você está como {e-mail}. Não é você? Sair".
+- "Resumir com IA" não aparece com o resumo por regra vazio nem com o assistente desligado.
+- O familiar só vê "Passagem de turno" no menu enquanto está em turno.
+
+**Limites da API**
+
+- Recusar convite exige conta.
+- Não há pedido de troca: só "Não posso".
+- Confirmar uma série de uma vez só existe pelo aviso da Caixa; as rotas da Escala confirmam um turno.
+- Desfazer na Caixa só existe para aprovar e recusar um pedido (`volunteer_requested`, 1 minuto); confirmar plantão, "Não posso" e "Me prontifico" não têm.
+- A Caixa não tem ação de convite nem de emergência (só "Ligar 192" e abrir).
+
+**Ficou de fora**
+
+- "Vou cuidar agora", em `/pacientes`, segue levando às Tarefas, com a faixa "Leia a passagem".
+- Fazer uma pergunta pela Caixa (as dúvidas nascem no assistente).

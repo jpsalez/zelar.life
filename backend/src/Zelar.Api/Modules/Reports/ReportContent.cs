@@ -18,8 +18,15 @@ public record ReportChart(string Measure, string Label, double[]? Normal, ChartP
 /// <summary>Um relato marcado, igual ao original (contrato 9.3a).</summary>
 public record ReportQuote(DateTimeOffset At, string Text, string? Involved, string By, Guid[] Sources);
 
-/// <summary>Frase escrita pela IA, a partir da 6.2.</summary>
-public record ReportSentence(string Id, string Text, Guid[] Sources);
+/// <summary>Frase escrita pela IA; editada ou tirada por uma pessoa, diz isso.</summary>
+public record ReportSentence(Guid Id, string Text, Guid[] Sources)
+{
+    /// <summary>O texto do agente, guardado na primeira edição.</summary>
+    public string? OriginalText { get; init; }
+    public string? EditedBy { get; init; }
+    public DateTimeOffset? EditedAt { get; init; }
+    public bool Removed { get; init; }
+}
 
 public record ReportBlock(string Key, string Title)
 {

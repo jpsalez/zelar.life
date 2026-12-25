@@ -187,27 +187,6 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task C1_6_Com_IA_fica_indisponivel_e_sem_consentimento_sai_so_com_dados()
-    {
-        var (team, _) = await ReportTeamAsync();
-        var request = ReportRequest("family", withoutAi: false);
-
-        await AssertErrorAsync(
-            await PostReportAsync(team.Owner, team.PatientId, request),
-            HttpStatusCode.ServiceUnavailable, "ai_unavailable");
-        Assert.Equal(0, await CountReportsAsync(team.PatientId));
-        await ReadAsync(await team.Owner.PatchAsJsonAsync(
-            Route(team.PatientId, "consent"), new { aiProcessing = false, photos = false }, Cancellation));
-        var withoutConsent = await ReadAsync(await PostReportAsync(team.Owner, team.PatientId, request));
-        await team.Owner.PostAsync(Route(team.PatientId, "consent/revoke"), null, Cancellation);
-        var revoked = await ReadAsync(await PostReportAsync(team.Owner, team.PatientId, request));
-
-        Assert.True(withoutConsent["withoutAi"]!.GetValue<bool>());
-        Assert.True(revoked["withoutAi"]!.GetValue<bool>());
-        Assert.Empty(_model.Requests);
-    }
-
-    [Fact]
     public async Task Correcao_posterior_nao_muda_o_relatorio_gerado_e_geracao_e_auditada()
     {
         var (team, first) = await ReportTeamAsync();

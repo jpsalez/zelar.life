@@ -16,7 +16,9 @@ public class AiOptions
 
 public interface IAssistantModel
 {
-    Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken);
+    /// <param name="timeout">Para a chamada que demora mais que a da conversa.</param>
+    Task<BetaMessage> CreateAsync(
+        MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null);
 }
 
 public sealed class ClaudeModel(IOptions<AiOptions> options) : IAssistantModel
@@ -25,8 +27,15 @@ public sealed class ClaudeModel(IOptions<AiOptions> options) : IAssistantModel
         ? null
         : new() { ApiKey = options.Value.ApiKey, MaxRetries = 1, Timeout = TimeSpan.FromSeconds(60) };
 
-    public Task<BetaMessage> CreateAsync(MessageCreateParams request, CancellationToken cancellationToken) =>
-        _client?.Beta.Messages.Create(request, cancellationToken) ?? throw AssistantErrors.Unavailable();
+    public Task<BetaMessage> CreateAsync(
+        MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null)
+    {
+        var client = _client ?? throw AssistantErrors.Unavailable();
+        var messages = timeout is null
+            ? client.Beta.Messages
+            : client.WithOptions(current => current with { Timeout = timeout }).Beta.Messages;
+        return messages.Create(request, cancellationToken);
+    }
 }
 
 public static class AssistantModelCalls
@@ -36,11 +45,11 @@ public static class AssistantModelCalls
     /// </summary>
     public static async Task<BetaMessage> AskAsync(
         this IAssistantModel model, MessageCreateParams request, ILogger logger, string purpose, Guid patientId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         try
         {
-            return await model.CreateAsync(request, cancellationToken);
+            return await model.CreateAsync(request, cancellationToken, timeout);
         }
         catch (Exception exception) when (exception is AnthropicException or OperationCanceledException)
         {

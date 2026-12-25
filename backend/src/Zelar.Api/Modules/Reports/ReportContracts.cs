@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Zelar.Api.Modules.Reports;
 
 /// <summary>O pedido de um relatório; as datas são locais e as duas entram.</summary>
@@ -7,6 +9,9 @@ public record ReportDraft(
     Guid? Id = null);
 
 public record SourcesRequest(Guid[] Ids);
+
+/// <summary>O que não vem não muda.</summary>
+public record SentenceRequest(uint Version, string? Text = null, bool? Removed = null);
 
 public record QuestionsRequest(string[] Questions, uint Version);
 
@@ -26,4 +31,4 @@ public record ReportResponse(
         report.Version);
 }
 
-public record ExportedReport(ReportResponse Report, SourceRecord[] Sources);
+public record ExportedReport(ReportResponse Report, SourceRecord[] Sources, JsonElement? AiDraft);

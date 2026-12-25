@@ -35,7 +35,7 @@ public class Report
 
     /// <summary>Os relatos marcados.</summary>
     public Guid[] AccountIds { get; set; } = [];
-    public required bool WithoutAi { get; init; }
+    public required bool WithoutAi { get; set; }
     public required bool Incomplete { get; init; }
     public string? AiDraft { get; set; }
     public string? KnowledgeVersion { get; set; }

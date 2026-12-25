@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
@@ -78,6 +79,7 @@ public static class ReportQueries
             select new { report, user.Name })
             .ToListAsync(cancellationToken);
         return [.. rows.Select(row => new ExportedReport(
-            ReportResponse.Of(row.report, row.Name), row.report.Sources))];
+            ReportResponse.Of(row.report, row.Name), row.report.Sources,
+            row.report.AiDraft is { } draft ? JsonSerializer.Deserialize<JsonElement>(draft) : null))];
     }
 }

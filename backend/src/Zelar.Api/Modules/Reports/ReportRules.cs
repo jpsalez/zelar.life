@@ -13,30 +13,59 @@ public static class ReportRules
     private const int MaxDays = 90;
     private const int MinDaysWithRecords = 3;
 
+    /// <summary>Só com os dados, numa transação só (a da proposta confirmada).</summary>
     public static async Task<Report> CreateAsync(
         ZelarDbContext database, Guid userId, Guid patientId, ReportDraft draft, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        // Travado, o que o relatório lê é do mesmo momento.
         var patient = await PatientAccess.LockAsync(
             database, userId, patientId, Permission.GenerateReport, cancellationToken);
-        if (draft.Id is { } id && await ExistingAsync(database, userId, patientId, id, cancellationToken) is { } sent)
+        if (await FindSentAsync(database, userId, patientId, draft.Id, cancellationToken) is { } sent)
         {
             return sent;
         }
 
+        var (report, _) = await BuildAsync(database, userId, patient, draft, now, cancellationToken);
+        await SaveAsync(database, report, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return report;
+    }
+
+    /// <summary>O reenvio devolve o que já foi gerado, se a pessoa ainda o alcança.</summary>
+    public static async Task<Report?> FindSentAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, Guid? reportId, CancellationToken cancellationToken)
+    {
+        var existing = await database.Reports.AsNoTracking()
+            .Where(report => report.Id == reportId)
+            .Select(report => new { report.Id, report.PatientId, report.CreatedByUserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        return existing.PatientId == patientId && existing.CreatedByUserId == userId
+            ? await ReportQueries.FindAsync(database, userId, existing.Id, cancellationToken)
+            : throw ClientIds.InUse();
+    }
+
+    /// <summary>Monta o relatório só com os dados, sem gravar. Travado, o que ele lê é do mesmo momento.</summary>
+    /// <returns>Também os papéis de quem gera, que decidiram o que ele leu.</returns>
+    public static async Task<(Report Report, Role[] Roles)> BuildAsync(
+        ZelarDbContext database, Guid userId, Patient patient, ReportDraft draft, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
         CheckPeriod(draft, PatientTime.ToDate(now, patient.TimeZone));
         var period = ReportPeriod.Of(draft.From, draft.To, patient.TimeZone);
         var data = await ReportData.LoadAsync(database, patient, userId, period, now, cancellationToken);
         var book = new SourceBook(data);
         var blocks = await ReportBuilder.BuildAsync(draft.Type, data, book, cancellationToken);
         var incomplete = CheckRecords(data, book, draft.AllowIncomplete);
-        await CheckAiAsync(database, patientId, draft.WithoutAi, cancellationToken);
         var report = new Report
         {
             Id = draft.Id ?? Guid.CreateVersion7(),
-            PatientId = patientId,
+            PatientId = patient.Id,
             Type = draft.Type,
             From = draft.From,
             To = draft.To,
@@ -50,31 +79,18 @@ public static class ReportRules
             WithoutAi = true,
             Incomplete = incomplete,
         };
-        database.Add(report);
-        database.AddAudit(
-            patientId, userId, "create", nameof(Report), report.Id, now,
-            after: new { report.Type, report.From, report.To, report.WithoutAi });
-        await database.SaveNewAsync("PK_Reports", cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return report;
+        return (report, data.Roles);
     }
 
-    /// <summary>O reenvio devolve o que já foi gerado, se a pessoa ainda o alcança.</summary>
-    private static async Task<Report?> ExistingAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, Guid reportId, CancellationToken cancellationToken)
+    public static async Task SaveAsync(
+        ZelarDbContext database, Report report, CancellationToken cancellationToken)
     {
-        var existing = await database.Reports.AsNoTracking()
-            .Where(report => report.Id == reportId)
-            .Select(report => new { report.PatientId, report.CreatedByUserId })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (existing is null)
-        {
-            return null;
-        }
-
-        return existing.PatientId == patientId && existing.CreatedByUserId == userId
-            ? await ReportQueries.FindAsync(database, userId, reportId, cancellationToken)
-            : throw ClientIds.InUse();
+        database.Add(report);
+        // O texto do agente e o final ficam no relatório; a auditoria, que dura mais, só aponta para ele.
+        database.AddAudit(
+            report.PatientId, report.CreatedByUserId, "create", nameof(Report), report.Id, report.CreatedAt,
+            after: new { report.Type, report.From, report.To, report.WithoutAi });
+        await database.SaveNewAsync("PK_Reports", cancellationToken);
     }
 
     private static void CheckPeriod(ReportDraft draft, DateOnly today)
@@ -99,17 +115,6 @@ public static class ReportRules
         return !incomplete || allowIncomplete
             ? incomplete
             : throw new ApiError(409, "few_records", "Há poucos registros neste período.");
-    }
-
-    /// <summary>O texto por IA chega na 6.2: até lá, quem o pede e o consentiu recebe "indisponível".</summary>
-    private static async Task CheckAiAsync(
-        ZelarDbContext database, Guid patientId, bool withoutAi, CancellationToken cancellationToken)
-    {
-        if (!withoutAi
-            && await PatientAccess.FindConsentAsync(database, patientId, cancellationToken) is { AiProcessing: true })
-        {
-            throw new ApiError(503, "ai_unavailable", "O texto por IA não está disponível agora.");
-        }
     }
 
     private static ReportHeader Header(Patient patient, DateOnly today)

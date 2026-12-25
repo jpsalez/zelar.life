@@ -27,7 +27,7 @@ public class ProposeReportTool(ZelarDbContext database, Proposer proposer) : Pro
         ToolCall call, ProposalContext context, CancellationToken cancellationToken)
     {
         var type = RecordCareData.Choice<ReportType>(call.Text("type"));
-        // Sem o texto por IA, que chega na 6.2.
+        // Sem o texto por IA: a confirmação grava numa transação, e a chamada ao modelo não cabe nela.
         return Task.FromResult(new ReportDraft(type!.Value, call.Day("from"), call.Day("to"), WithoutAi: true));
     }
 

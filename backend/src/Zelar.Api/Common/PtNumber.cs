@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Zelar.Api.Modules.Assistant.Tools;
+namespace Zelar.Api.Common;
 
 /// <summary>
 /// Um número como se escreve em pt-BR: o ponto entre grupos de três dígitos é de milhar e a vírgula é decimal.
