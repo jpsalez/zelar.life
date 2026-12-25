@@ -16,7 +16,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225081609_ShoppingItems";
+    public override string LastMigrationId => "20261225165630_SignInFailures";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -382,6 +382,22 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("RefreshTokens");
             });
 
+        modelBuilder.Entity("Zelar.Api.Modules.Auth.SignInFailure", b =>
+            {
+                b.Property<string>("EmailHash")
+                    .HasColumnType("text");
+
+                b.Property<int>("Count")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("EmailHash");
+
+                b.ToTable("SignInFailures");
+            });
+
         modelBuilder.Entity("Zelar.Api.Modules.Auth.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -397,12 +413,6 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(254)");
 
                 b.Property<DateTimeOffset?>("EmailConfirmedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<int>("FailedAttempts")
-                    .HasColumnType("integer");
-
-                b.Property<DateTimeOffset?>("LockedUntil")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Name")

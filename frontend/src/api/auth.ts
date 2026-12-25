@@ -4,10 +4,9 @@ import { api, hasCode } from './http.ts'
 import {
   clearSession,
   getCurrentUser,
-  getRefreshToken,
+  openSession,
   refreshSession,
-  type Session,
-  saveSession,
+  revokeSession,
   type User,
 } from './session.ts'
 import { jsonInit, send } from './transport.ts'
@@ -26,14 +25,6 @@ export type Invite = {
 export type SignUpData = Pick<User, 'name' | 'email' | 'phone'> & {
   password: string
   inviteCode?: string
-}
-
-// As rotas sem sessão não passam pela renovação do token.
-const post = (path: string, body: unknown) => send(path, jsonInit('POST', body))
-
-async function openSession(path: string, body: unknown) {
-  const response = await post(path, body)
-  saveSession((await response.json()) as Session)
 }
 
 export const signIn = (email: string, password: string) =>
@@ -79,33 +70,19 @@ export const declineInvite = (code: string, note?: string) =>
   })
 
 export async function requestPasswordReset(email: string) {
-  await post('/auth/password-reset', { email })
+  // Rota sem sessão: não passa pela renovação do token.
+  await send('/auth/password-reset', jsonInit('POST', { email }))
 }
 
 export const firstName = ({ name }: Pick<User, 'name'>) => name.split(' ')[0]
 
-const SIGN_OUT_TIMEOUT_MS = 5000
-
-// A sessão só é apagada depois de o servidor revogar a renovação (a chamada
-// pode precisar renovar o acesso antes). Sair apaga o que estava guardado no
-// aparelho, inclusive a fila (spec 15): antes do pedido, para valer mesmo se a
-// aba fechar na espera, e depois, pelo que alguma tela tenha guardado no meio.
-// Se a limpeza falhar, fica marcada e é refeita na próxima abertura.
+// Sair apaga o que estava guardado no aparelho, inclusive a fila (spec 15):
+// antes do pedido, para valer mesmo se a aba fechar na espera, e depois, pelo
+// que alguma tela tenha guardado no meio. Se a limpeza falhar, fica marcada e é
+// refeita na próxima abertura.
 export async function signOut() {
-  const refreshToken = getRefreshToken()
   await wipe().catch(() => {})
-  try {
-    if (refreshToken) {
-      await api('/auth/sign-out', {
-        method: 'POST',
-        body: { refreshToken },
-        signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
-      })
-    }
-  } catch {
-    // Sem alcançar o servidor, o aparelho sai assim mesmo.
-  } finally {
-    await wipe().catch(() => {})
-    clearSession()
-  }
+  await revokeSession()
+  await wipe().catch(() => {})
+  clearSession()
 }

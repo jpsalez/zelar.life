@@ -12,8 +12,6 @@ namespace Zelar.Api.Modules.Auth;
 
 public static class AuthEndpoints
 {
-    private const int MaxFailedAttempts = 5;
-    private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ResetLifetime = TimeSpan.FromHours(1);
 
     // Quem pede sem parar não enche a caixa de entrada de outra pessoa.
@@ -29,7 +27,7 @@ public static class AuthEndpoints
         auth.MapPost("/sign-up", SignUpAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/sign-in", SignInAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/refresh", RefreshAsync).AllowAnonymous();
-        auth.MapPost("/sign-out", SignOutAsync);
+        auth.MapPost("/sign-out", SignOutAsync).AllowAnonymous();
         auth.MapPost("/password-reset", RequestReset).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/password-reset/confirm", ResetPasswordAsync).AllowAnonymous().LimitByAddress<AuthLimit>();
         auth.MapPost("/confirm-email", ConfirmEmailAsync).AllowAnonymous();
@@ -37,7 +35,7 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> SignUpAsync(
-        SignUpRequest request, ZelarDbContext database, Sessions sessions, TimeProvider clock,
+        SignUpRequest request, HttpContext http, ZelarDbContext database, Sessions sessions, TimeProvider clock,
         IDataProtectionProvider protection, EmailQueue emails, IConfiguration configuration,
         CancellationToken cancellationToken)
     {
@@ -60,7 +58,7 @@ public static class AuthEndpoints
         // Convite recusado desfaz a conta: ou entram os dois, ou nenhum.
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         database.Add(user);
-        var (session, _) = sessions.Issue(user, now + Sessions.Lifetime);
+        var (session, refresh) = sessions.Issue(user, now + Sessions.Lifetime);
         try
         {
             await database.SaveChangesAsync(cancellationToken);
@@ -81,43 +79,27 @@ public static class AuthEndpoints
         emails.Enqueue(new Email(
             user.Email, "Confirme seu e-mail no Zelar",
             $"{configuration["App:WebUrl"]}/confirmar-email#token={token}"));
-        return Results.Json(session, statusCode: StatusCodes.Status201Created);
+        return Results.Json(
+            http.Deliver(session, refresh.ExpiresAt),
+            statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<Session> SignInAsync(
-        SignInRequest request, ZelarDbContext database, Sessions sessions, TimeProvider clock,
-        CancellationToken cancellationToken)
+        SignInRequest request, HttpContext http, ZelarDbContext database, Sessions sessions, SignInLock signInLock,
+        TimeProvider clock, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var address = Normalize(request.Email);
+        await signInLock.EnterAsync(address, cancellationToken);
         var user = (await database.Users
             .FromSql($"""SELECT * FROM "Users" WHERE "Email" = {address} FOR NO KEY UPDATE""")
             .ToListAsync(cancellationToken)).SingleOrDefault();
-        if (user is null)
+        var result = Hasher.VerifyHashedPassword(user!, user?.PasswordHash ?? UnknownUserHash, request.Password);
+        if (user is null || result == PasswordVerificationResult.Failed)
         {
-            Hasher.VerifyHashedPassword(null!, UnknownUserHash, request.Password);
-            throw WrongCredentials();
-        }
-
-        var now = clock.GetUtcNow();
-        if (user.LockedUntil > now)
-        {
-            throw TooManyAttempts();
-        }
-
-        var result = Hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
-        if (result == PasswordVerificationResult.Failed)
-        {
-            var locks = ++user.FailedAttempts >= MaxFailedAttempts;
-            if (locks)
-            {
-                user.FailedAttempts = 0;
-                user.LockedUntil = now + LockDuration;
-            }
-
-            await database.SaveChangesAsync(cancellationToken);
+            var locked = await signInLock.FailAsync(address, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            throw locks ? TooManyAttempts() : WrongCredentials();
+            throw locked ?? WrongCredentials();
         }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
@@ -125,27 +107,21 @@ public static class AuthEndpoints
             user.PasswordHash = Hasher.HashPassword(user, request.Password);
         }
 
-        user.FailedAttempts = 0;
-        user.LockedUntil = null;
-        var (session, _) = sessions.Issue(user, now + Sessions.Lifetime);
+        await signInLock.ClearAsync(address, cancellationToken);
+        var (session, refresh) = sessions.Issue(user, clock.GetUtcNow() + Sessions.Lifetime);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return session;
+        return http.Deliver(session, refresh.ExpiresAt);
     }
 
+    /// <summary>Quem manda o token no corpo recebe o novo no corpo; o do cookie volta só no cookie.</summary>
     private static async Task<Session> RefreshAsync(
-        RefreshTokenRequest request, ZelarDbContext database, Sessions sessions, TimeProvider clock,
-        CancellationToken cancellationToken)
+        RefreshTokenRequest? request, HttpContext http, ZelarDbContext database, Sessions sessions,
+        TimeProvider clock, CancellationToken cancellationToken)
     {
+        var secret = request?.RefreshToken ?? RefreshCookie.Read(http) ?? throw InvalidSession();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var hash = Sessions.Hash(request.RefreshToken);
-        var userId = await database.RefreshTokens
-            .Where(token => token.TokenHash == hash)
-            .Select(token => (Guid?)token.UserId)
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw InvalidSession();
-        var user = await LockUserAsync(database, userId, cancellationToken);
-        var current = await database.RefreshTokens.SingleAsync(token => token.TokenHash == hash, cancellationToken);
+        var (user, current) = await LockSessionAsync(database, secret, cancellationToken) ?? throw InvalidSession();
         var now = clock.GetUtcNow();
         if (current.RevokedAt is not null)
         {
@@ -167,20 +143,30 @@ public static class AuthEndpoints
         current.ReplacedById = next.Id;
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return session;
+        return http.Deliver(session, next.ExpiresAt, inBody: request is not null);
     }
 
+    /// <summary>
+    /// Sem token de acesso: quem sai sem rede só alcança o servidor depois, já sem ele. Ter o token de renovação
+    /// basta para encerrá-lo.
+    /// </summary>
     private static async Task<IResult> SignOutAsync(
-        RefreshTokenRequest request, ClaimsPrincipal principal, ZelarDbContext database, Sessions sessions,
+        RefreshTokenRequest? request, HttpContext http, ZelarDbContext database, Sessions sessions,
         CancellationToken cancellationToken)
     {
+        var secret = request?.RefreshToken ?? RefreshCookie.Read(http);
+        if (request is null)
+        {
+            RefreshCookie.Delete(http);
+        }
+
+        if (secret is null)
+        {
+            return Results.NoContent();
+        }
+
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var userId = principal.UserId();
-        await LockUserAsync(database, userId, cancellationToken);
-        var hash = Sessions.Hash(request.RefreshToken);
-        var token = await database.RefreshTokens.SingleOrDefaultAsync(
-            token => token.TokenHash == hash && token.UserId == userId, cancellationToken);
-        if (token is not null)
+        if (await LockSessionAsync(database, secret, cancellationToken) is (_, var token))
         {
             await sessions.RevokeChainAsync(token, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
@@ -236,7 +222,7 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> ResetPasswordAsync(
-        NewPasswordRequest request, ZelarDbContext database, TimeProvider clock,
+        NewPasswordRequest request, ZelarDbContext database, SignInLock signInLock, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -257,9 +243,8 @@ public static class AuthEndpoints
 
         user.PasswordHash = Hasher.HashPassword(user, request.Password);
         user.EmailConfirmedAt ??= now;
-        user.FailedAttempts = 0;
-        user.LockedUntil = null;
         await database.SaveChangesAsync(cancellationToken);
+        await signInLock.ClearAsync(user.Email, cancellationToken);
         // Os outros links pendentes também deixam de valer.
         await database.PasswordResets
             .Where(reset => reset.UserId == userId && reset.UsedAt == null)
@@ -300,6 +285,24 @@ public static class AuthEndpoints
         return UserResponse.From(user);
     }
 
+    /// <returns>O dono do token de renovação, com a linha travada, e o token; nulo se o token não existe.</returns>
+    private static async Task<(User User, RefreshToken Token)?> LockSessionAsync(
+        ZelarDbContext database, string secret, CancellationToken cancellationToken)
+    {
+        var hash = Sessions.Hash(secret);
+        var userId = await database.RefreshTokens
+            .Where(token => token.TokenHash == hash)
+            .Select(token => (Guid?)token.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (userId is not { } id)
+        {
+            return null;
+        }
+
+        var user = await LockUserAsync(database, id, cancellationToken);
+        return (user, await database.RefreshTokens.SingleAsync(token => token.TokenHash == hash, cancellationToken));
+    }
+
     private static async Task<User> LockUserAsync(
         ZelarDbContext database, Guid userId, CancellationToken cancellationToken) =>
         (await database.Users
@@ -317,9 +320,6 @@ public static class AuthEndpoints
     private static ApiError WrongCredentials() => new(401, "unauthenticated", "E-mail ou senha incorretos.");
 
     private static ApiError InvalidSession() => new(401, "unauthenticated", "Entre novamente para continuar.");
-
-    private static ApiError TooManyAttempts() =>
-        new(429, "too_many_attempts", "Muitas tentativas. Tente de novo em 15 minutos.");
 
     private static ApiError InvalidReset() =>
         new(400, "reset_invalid", "Este link não vale mais. Peça um novo.");

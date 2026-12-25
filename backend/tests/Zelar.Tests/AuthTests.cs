@@ -16,7 +16,7 @@ using Zelar.Api.Modules.Auth;
 
 namespace Zelar.Tests;
 
-public sealed class AuthTests : IDisposable
+public sealed partial class AuthTests : IDisposable
 {
     private const string Password = "senha-boa-1";
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 3, 0, 0, TimeSpan.Zero));
@@ -36,6 +36,8 @@ public sealed class AuthTests : IDisposable
                 services.AddSingleton<IEmailSender>(_outbox);
             }));
         _client = _api.CreateClient();
+        // Como o app Android: a renovação vai e volta no corpo. O cookie do site está em AuthTests.Cookie.cs.
+        _client.DefaultRequestHeaders.Add("X-Refresh-Token", "body");
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -60,7 +62,7 @@ public sealed class AuthTests : IDisposable
 
         var renewed = await ReadSessionAsync(await RefreshAsync(session.RefreshToken));
         Assert.NotEqual(session.RefreshToken, renewed.RefreshToken);
-        Assert.Equal(HttpStatusCode.NoContent, (await SignOutAsync(renewed)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SignOutAsync(renewed.RefreshToken)).StatusCode);
 
         await AssertErrorAsync(await RefreshAsync(renewed.RefreshToken), HttpStatusCode.Unauthorized, "unauthenticated");
     }
@@ -131,48 +133,6 @@ public sealed class AuthTests : IDisposable
     }
 
     [Fact]
-    public async Task Fifth_wrong_password_locks_the_account_for_15_minutes()
-    {
-        await SignUpAsync();
-        for (var attempt = 0; attempt < 4; attempt++)
-        {
-            await AssertErrorAsync(await SignInAsync("errada"), HttpStatusCode.Unauthorized, "unauthenticated");
-        }
-
-        await AssertErrorAsync(await SignInAsync("errada"), HttpStatusCode.TooManyRequests, "too_many_attempts");
-        _clock.Now += TimeSpan.FromMinutes(14);
-        await AssertErrorAsync(await SignInAsync(Password), HttpStatusCode.TooManyRequests, "too_many_attempts");
-        _clock.Now += TimeSpan.FromMinutes(1);
-
-        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(Password)).StatusCode);
-    }
-
-    [Fact]
-    public async Task Successful_sign_in_resets_the_failed_attempts()
-    {
-        await SignUpAsync();
-        for (var attempt = 0; attempt < 4; attempt++)
-        {
-            await SignInAsync("errada");
-        }
-
-        await SignInAsync(Password);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync("errada")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Simultaneous_guesses_do_not_get_past_the_limit()
-    {
-        await SignUpAsync();
-
-        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => SignInAsync("errada")));
-
-        Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized));
-        Assert.Equal(8, responses.Count(response => response.StatusCode == HttpStatusCode.TooManyRequests));
-    }
-
-    [Fact]
     public async Task Unknown_email_and_wrong_password_get_the_same_answer()
     {
         await SignUpAsync();
@@ -227,22 +187,20 @@ public sealed class AuthTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData("qualquer-coisa")]
-    public async Task Me_and_sign_out_require_a_valid_access_token(string? token)
-    {
+    public async Task Me_requires_a_valid_access_token(string? token) =>
         await AssertErrorAsync(await GetMeAsync(token), HttpStatusCode.Unauthorized, "unauthenticated");
-        var signOut = await PostAsync("sign-out", new { refreshToken = "x" });
-        await AssertErrorAsync(signOut, HttpStatusCode.Unauthorized, "unauthenticated");
-    }
 
     [Fact]
-    public async Task Sign_out_does_not_revoke_another_account_session()
+    public async Task Sign_out_needs_only_the_refresh_token_and_ignores_an_unknown_one()
     {
-        var mine = await ReadSessionAsync(await SignUpAsync());
-        var other = await ReadSessionAsync(await SignUpAsync(email: $"outra-{_email}"));
+        var session = await ReadSessionAsync(await SignUpAsync());
 
-        await SignOutAsync(mine with { RefreshToken = other.RefreshToken });
+        var unknown = await SignOutAsync("desconhecido");
+        Assert.Equal(HttpStatusCode.NoContent, unknown.StatusCode);
+        var renewed = await ReadSessionAsync(await RefreshAsync(session.RefreshToken));
 
-        Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(other.RefreshToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SignOutAsync(renewed.RefreshToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(renewed.RefreshToken)).StatusCode);
     }
 
     [Fact]
@@ -375,7 +333,7 @@ public sealed class AuthTests : IDisposable
     private Task<HttpResponseMessage> SignInAsync(string password, string? email = null) =>
         PostAsync("sign-in", new { email = email ?? _email, password });
 
-    private Task<HttpResponseMessage> RefreshAsync(string refreshToken) => PostAsync("refresh", new { refreshToken });
+    private Task<HttpResponseMessage> RefreshAsync(string? refreshToken) => PostAsync("refresh", new { refreshToken });
 
     private Task<HttpResponseMessage> ResetAsync(string token, string password) =>
         PostAsync("password-reset/confirm", new { token, password });
@@ -383,10 +341,8 @@ public sealed class AuthTests : IDisposable
     private Task<HttpResponseMessage> GetMeAsync(string? accessToken) =>
         SendAsync(HttpMethod.Get, "me", accessToken, null);
 
-    private Task<HttpResponseMessage> SignOutAsync(Session session) =>
-        SendAsync(
-            HttpMethod.Post, "sign-out", session.AccessToken,
-            JsonContent.Create(new { refreshToken = session.RefreshToken }));
+    private Task<HttpResponseMessage> SignOutAsync(string? refreshToken) =>
+        PostAsync("sign-out", new { refreshToken });
 
     private Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string route, string? accessToken, HttpContent? content)

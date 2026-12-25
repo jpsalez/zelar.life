@@ -3,7 +3,6 @@ import { ApiError, NetworkError } from './errors.ts'
 import {
   getAccessToken,
   getCurrentUser,
-  getRefreshToken,
   refreshSession,
   syncUser,
 } from './session.ts'
@@ -41,32 +40,32 @@ function toInit({ method = 'GET', body, deviceTime, signal }: Options) {
   return { method, headers, signal, body: payload as BodyInit | undefined }
 }
 
-function sendAuthorized(path: string, init: ReturnType<typeof toInit>) {
-  init.headers.set('Authorization', `Bearer ${getAccessToken()}`)
-  return send(path, init)
-}
-
-const isExpired = (error: unknown) =>
-  error instanceof ApiError && error.status === 401
-
 const lostPatient = (path: string, error: unknown) =>
   path.startsWith('/patients/') &&
   error instanceof ApiError &&
   (error.code === 'forbidden' || error.code === 'not_found')
 
-async function request(path: string, options: Options) {
-  const init = toInit(options)
-  try {
-    if (!getAccessToken() && getRefreshToken()) await refreshSession()
-    return await sendAuthorized(path, init).catch(async (error) => {
-      if (!isExpired(error)) throw error
-      await refreshSession()
-      return sendAuthorized(path, init)
-    })
-  } catch (error) {
+function sendAuthorized(path: string, init: ReturnType<typeof toInit>) {
+  init.headers.set('Authorization', `Bearer ${getAccessToken()}`)
+  return send(path, init).catch((error) => {
     if (lostPatient(path, error)) onAccessLost()
     throw error
-  }
+  })
+}
+
+const isExpired = (error: unknown) =>
+  error instanceof ApiError && error.status === 401
+
+// A recusa da renovação não passa por `lostPatient`: é da sessão, não do
+// paciente.
+async function request(path: string, options: Options) {
+  const init = toInit(options)
+  if (!getAccessToken() && getCurrentUser()) await refreshSession()
+  return sendAuthorized(path, init).catch(async (error) => {
+    if (!isExpired(error)) throw error
+    await refreshSession()
+    return sendAuthorized(path, init)
+  })
 }
 
 // Resposta pedida por uma conta e chegada depois de ela sair não é entregue.

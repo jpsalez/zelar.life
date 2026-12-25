@@ -45,6 +45,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<Sessions>();
+builder.Services.AddScoped<SignInLock>();
 builder.Services.AddSingleton<AuthLimit>();
 builder.Services.AddSingleton<IEmailSender, FakeEmailSender>();
 builder.Services.AddSingleton<EmailQueue>();

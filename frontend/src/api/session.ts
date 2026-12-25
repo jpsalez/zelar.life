@@ -10,44 +10,49 @@ export type User = {
   emailConfirmed: boolean
 }
 
+// O que entrar e renovar devolvem. O token de renovação não vem: fica num
+// cookie que a página não lê.
 export type Session = {
   accessToken: string
-  refreshToken: string
   user: User
 }
 
-type StoredSession = Pick<Session, 'refreshToken' | 'user'>
-
-// O token de acesso fica só na memória; o de renovação, no navegador.
-const SESSION_KEY = 'zelar-session'
+// O token de acesso fica só na memória. No navegador fica só quem é a pessoa,
+// para o app abrir sem rede.
+const USER_KEY = 'zelar-user'
+const SESSION_TURN = 'zelar-session-turn'
+const SIGN_OUT_PENDING = 'zelar-sign-out-pending'
+const SIGN_OUT_TIMEOUT_MS = 5000
 const listeners = new Set<() => void>()
 const userListeners = new Set<() => void>()
+
+// Até 12/2026 a sessão ficava aqui, com o token de renovação: quem a tinha
+// entra de novo.
+localStorage.removeItem('zelar-session')
 
 let accessToken = ''
 let refreshing: Promise<void> | null = null
 let cachedRaw: string | null = null
-let cachedSession: StoredSession | null = null
+let cachedUser: User | null = null
 
 // Devolve o mesmo objeto enquanto nada mudar, para servir de "snapshot".
-function readSession() {
-  const raw = localStorage.getItem(SESSION_KEY)
+export function getCurrentUser() {
+  const raw = localStorage.getItem(USER_KEY)
   if (raw !== cachedRaw) {
     cachedRaw = raw
-    cachedSession = parseSession(raw)
+    cachedUser = parseUser(raw)
   }
-  return cachedSession
+  return cachedUser
 }
 
-function parseSession(raw: string | null): StoredSession | null {
+function parseUser(raw: string | null): User | null {
   try {
-    const session = JSON.parse(raw ?? 'null')
-    return session?.refreshToken ? session : null
+    const user = JSON.parse(raw ?? 'null')
+    return user?.id ? user : null
   } catch {
     return null
   }
 }
-
-export const getCurrentUser = () => readSession()?.user ?? null
 
 let userId = getCurrentUser()?.id ?? null
 
@@ -81,10 +86,10 @@ export function subscribeSession(listener: () => void) {
 }
 
 export const getAccessToken = () => accessToken
-export const getRefreshToken = () => readSession()?.refreshToken
 
-export function saveSession({ accessToken: access, ...stored }: Session) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(stored))
+export function saveSession({ accessToken: access, user }: Session) {
+  localStorage.setItem(USER_KEY, JSON.stringify(user))
+  localStorage.removeItem(SIGN_OUT_PENDING)
   syncUser()
   accessToken = access
   notify()
@@ -92,37 +97,72 @@ export function saveSession({ accessToken: access, ...stored }: Session) {
 
 export function clearSession() {
   accessToken = ''
-  localStorage.removeItem(SESSION_KEY)
+  localStorage.removeItem(USER_KEY)
   syncUser()
   notify()
 }
 
-// Usar de novo um token já trocado derruba a sessão: uma renovação por vez,
-// inclusive entre abas.
+// Entrar, renovar e sair mexem no mesmo cookie, dividido entre as abas: um por
+// vez. Usar de novo um token já trocado derruba a sessão, e a resposta atrasada
+// de uma saída apagaria o cookie de quem entrou em seguida.
+const inSessionTurn = <T>(run: () => Promise<T>) => inTurn(SESSION_TURN, run)
+
+// Entrar e cadastrar.
+export const openSession = (path: string, body: unknown) =>
+  inSessionTurn(async () => {
+    const response = await send(path, jsonInit('POST', body))
+    saveSession(await response.json())
+  })
+
 export function refreshSession() {
-  refreshing ??= inTurn(SESSION_KEY, () => renew()).finally(() => {
+  refreshing ??= inSessionTurn(renew).finally(() => {
     refreshing = null
   })
   return refreshing
 }
 
-async function renew(retried = false): Promise<void> {
-  const refreshToken = getRefreshToken()
-  if (!refreshToken) return
+async function renew() {
+  const userId = getCurrentUser()?.id
+  if (!userId) return
   try {
-    const response = await send(
-      '/auth/refresh',
-      jsonInit('POST', { refreshToken }),
-    )
-    const session = await response.json()
-    // Outra aba entrou ou saiu enquanto isso: esta resposta já não vale.
-    if (getRefreshToken() === refreshToken) saveSession(session)
+    const response = await send('/auth/refresh', { method: 'POST' })
+    const session: Session = await response.json()
+    // Outra aba saiu ou trocou de conta enquanto isso: esta resposta já não vale.
+    if (getCurrentUser()?.id !== userId) return
+    // O cookie era de outra conta (duas abas trocaram de conta juntas).
+    if (session.user.id !== userId) return clearSession()
+    saveSession(session)
   } catch (error) {
-    // Só a recusa encerra: rede, 408, 429 e falha do servidor mantêm a sessão.
-    if (!(error instanceof ApiError && error.status === 401)) throw error
-    // Outra aba pode ter trocado o token: tenta uma vez com o que está guardado.
-    if (!retried && getRefreshToken() !== refreshToken) return renew(true)
-    if (getRefreshToken() === refreshToken) clearSession()
+    // Só a recusa encerra (403: o servidor não aceitou a origem do pedido, e
+    // repetir não muda): rede, 408, 429 e falha do servidor mantêm a sessão.
+    const refused =
+      error instanceof ApiError && [401, 403].includes(error.status)
+    if (refused && getCurrentUser()?.id === userId) clearSession()
     throw error
   }
 }
+
+// O cookie só o servidor apaga. Sem alcançá-lo, a saída fica marcada e é
+// refeita depois (`finishSignOut`); até lá, sem a pessoa guardada, ninguém
+// renova.
+export function revokeSession() {
+  localStorage.setItem(SIGN_OUT_PENDING, '1')
+  return finishSignOut()
+}
+
+// A marca é conferida já na vez: outra aba pode ter concluído a saída, ou
+// alguém pode ter entrado, e aí o cookie é de quem entrou. O pedido que estoura
+// o tempo é abortado antes de a vez passar.
+export const finishSignOut = () =>
+  inSessionTurn(async () => {
+    if (!localStorage.getItem(SIGN_OUT_PENDING)) return
+    try {
+      await send('/auth/sign-out', {
+        method: 'POST',
+        signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
+      })
+      localStorage.removeItem(SIGN_OUT_PENDING)
+    } catch {
+      // Sem alcançar o servidor, o aparelho sai assim mesmo.
+    }
+  })

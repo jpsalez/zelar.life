@@ -17,8 +17,9 @@ Todas com `Id` Guid v7; `?` marca nulo permitido.
 
 | Entidade | Campos | Índices e restrições |
 |---|---|---|
-| `User` | `Name` string(120); `Email` string(254), minúsculas; `PasswordHash` (`PasswordHasher<User>`); `Phone` string(11), só dígitos; `TermsAcceptedAt`; `EmailConfirmedAt?`; `FailedAttempts` int; `LockedUntil?`; `CreatedAt` | único `Email` |
+| `User` | `Name` string(120); `Email` string(254), minúsculas; `PasswordHash` (`PasswordHasher<User>`); `Phone` string(11), só dígitos; `TermsAcceptedAt`; `EmailConfirmedAt?`; `CreatedAt` | único `Email` |
 | `RefreshToken` | `UserId`; `TokenHash`; `ExpiresAt`; `RevokedAt?`; `ReplacedById?` | único `TokenHash`; índice `UserId` |
+| `SignInFailure` | `EmailHash` (HMAC-SHA256 do e-mail digitado, em minúsculas, tenha ele conta ou não; a chave é derivada de `Reports:LinkKey`); `Count` int; `ExpiresAt` | chave `EmailHash` |
 | `PasswordReset` | `UserId`; `TokenHash`; `ExpiresAt`; `UsedAt?` | único `TokenHash` |
 | `Patient` | `FullName`, `Nickname`; `BirthDate` date; `Street`, `Complement`, `City`; `HealthPlanName?`, `HealthPlanNumber?`; `Conditions`, `Allergies` text[]; `Mobility`, `Personality`; `WakeUp?`, `Bedtime?` time; `TimeZone` (`America/Sao_Paulo`); `PlanVersion` int, começa em 0 (usado a partir da 2.1, ver `02-plano.md`); `DeleteAt?`; `CreatedAt`, `CreatedByUserId`; `xmin` | índice `DeleteAt` onde não nulo |
 | `CoverageWindow` | `PatientId`; `Days` int[] (0 = domingo); `From`, `To` time (`To <= From` cruza a meia-noite; `00:00` a `00:00` = 24 h) | índice `PatientId` |
@@ -32,14 +33,14 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 
 ### 3.1 Auth (1.1)
 
-`Session` = `{accessToken, refreshToken, user}`; `user` = `{id, name, email, phone, emailConfirmed}`.
+`Session` = `{accessToken, user}`; `user` = `{id, name, email, phone, emailConfirmed}`. O token de renovação não vem no corpo: vai no cookie `zelar_refresh` (R4a). Só quem pede com o cabeçalho `X-Refresh-Token: body` (o app Android) recebe `Session` com `refreshToken` e nenhum cookie.
 
 | Método e rota | Permissão | Corpo | Resposta | Erros |
 |---|---|---|---|---|
 | POST `/auth/sign-up` | anônimo | `{name, email, phone, password, acceptedTerms, inviteCode?}` | 201 `Session` | `email_taken`, `invitation_invalid` |
 | POST `/auth/sign-in` | anônimo | `{email, password}` | `Session` | 401 `unauthenticated`, `too_many_attempts` |
-| POST `/auth/refresh` | anônimo | `{refreshToken}` | `Session` | 401 |
-| POST `/auth/sign-out` | conta | `{refreshToken}` | 204 | |
+| POST `/auth/refresh` | anônimo | vazio (cookie) ou `{refreshToken}` | `Session` | 401; 403 `forbidden` (cookie vindo de outra origem) |
+| POST `/auth/sign-out` | anônimo | vazio (cookie) ou `{refreshToken}` | 204, sempre | 403 `forbidden` (cookie vindo de outra origem) |
 | POST `/auth/password-reset` | anônimo | `{email}` | 202, sempre | `email_unavailable` (503, publicado sem fornecedor de e-mail) |
 | POST `/auth/password-reset/confirm` | anônimo | `{token, password}` | 204 | `reset_invalid` |
 | POST `/auth/confirm-email` | anônimo | `{token}` | 204 | `token_invalid` |
@@ -94,8 +95,11 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 **Conta e sessão**
 - R1 (C1.1): uma conta por e-mail, comparado em minúsculas.
 - R2 (planejamento 6.9): senha com 8 caracteres ou mais, sem outra exigência; celular obrigatório (10 ou 11 dígitos); aceite dos termos obrigatório.
-- R3 (6.9): 5 erros seguidos bloqueiam o login por 15 min; acerto zera. A mensagem não diz se o erro é no e-mail ou na senha.
+- R3 (6.9): 5 senhas erradas seguidas para o mesmo e-mail bloqueiam o login com esse e-mail por 15 min, mesmo com a senha certa (429 `too_many_attempts`, na 5ª errada e enquanto durar); acerto zera; trocar a senha pelo link libera. Valores em `Auth:MaxFailedSignIns` e `Auth:SignInLockMinutes`. A contagem é do e-mail digitado, não da conta (`SignInFailure`): o e-mail sem cadastro conta e bloqueia igual, então ao entrar nem a mensagem nem o bloqueio dizem se a conta existe (o cadastro continua dizendo, com `email_taken`). Do e-mail fica o HMAC com chave do servidor: não é anonimização, é só para o banco vazado sozinho não servir de lista de e-mails tentados; quem tem a chave confere qualquer e-mail. Trocar `Reports:LinkKey` zera as contagens. Erros com mais de 15 min sem outro erro deixam de contar; o laço de `Jobs` apaga os registros vencidos. As tentativas do mesmo e-mail passam uma por vez (trava consultiva do PostgreSQL na transação), para as paralelas não verem todas a contagem antiga. O bloqueio não derruba as sessões já abertas.
 - R4 (6.9): sessão de 30 dias. Token de acesso curto (15 min) e de renovação com rotação, guardado só o hash; reuso de um token trocado revoga a cadeia.
+- R4a: no site, o token de renovação vive só no cookie `zelar_refresh`: `HttpOnly`, `Secure` (fora de Development), `SameSite=Strict`, `Path=/api/v1/auth`, com a validade do token. Entrar, cadastrar e renovar o gravam; a resposta não o traz. Renovar e sair sem corpo usam o cookie, e só em pedido da página do próprio site: `Sec-Fetch-Site: same-origin` ou, no navegador que não manda esse cabeçalho, `Origin` com o mesmo endereço (host e porta) do `Host`. Fora disso, 403 e nada muda. O token que chegou pelo cookie nunca volta no corpo, peça o cliente o que pedir. As respostas de entrar, cadastrar e renovar saem com `Cache-Control: no-store`.
+- R4b: o app Android abre em outra origem e não usa o cookie. Pede a sessão com `X-Refresh-Token: body` (entrar e cadastrar) e manda `{refreshToken}` no corpo de renovar e de sair; aí a resposta traz o token novo no corpo e nenhum cookie.
+- R4c: sair não exige token de acesso: quem sai sem rede só alcança o servidor depois, já sem ele. Ter o token de renovação basta para revogar a cadeia dele. Token desconhecido ou ausente responde 204 igual; no modo do site, o cookie é apagado.
 - R5 (6.9): link de senha vale 1 h e uma vez; o pedido responde igual exista ou não a conta; trocar a senha revoga todas as sessões. O e-mail sai pelo `IEmailSender`, fora da transação e depois da resposta (`EmailQueue`, na memória: o que estiver na fila numa queda se perde e a pessoa pede de novo). A busca da conta e a gravação do pedido também são feitas pela fila, e há no máximo um link por conta por minuto (o pedido repetido responde 202 igual).
 
 **Paciente e consentimento**
@@ -133,7 +137,7 @@ Base `/api/v1`; `{p}` = `/patients/{patientId}`. Permissões: `anônimo`, `conta
 | Função | Endpoint |
 |---|---|
 | `auth.signIn` / `signUp` / `signOut` | sign-in / sign-up / sign-out |
-| `auth.getCurrentUser` | cache local do `user` da `Session`; `/auth/me` revalida |
+| `auth.getCurrentUser` | cache local do `user` da `Session` (`localStorage`, sem token); `/auth/me` revalida |
 | `auth.firstName` | só no front |
 | `auth.getInvite` / `acceptInvite` | GET `/invitations/{code}` / accept (no cadastro, vai em `inviteCode`) |
 | `auth.requestPasswordReset` | password-reset (a tela de nova senha não existe) |
@@ -158,7 +162,7 @@ Ajustes na fase 7: `Patient.role` vira `roles[]` (o principal é responsável, d
 ### 1.1 Cadastro, login, renovação e sair
 Construir: entidades de Auth, endpoints 3.1, autenticação Bearer, `IEmailSender` falso (confirmação e senha).
 **Pronto quando:** cadastrar, entrar, chamar `/auth/me`, renovar e sair funcionam; depois de sair, a renovação dá 401.
-Testes: e-mail repetido com outra caixa; senha de 7 caracteres; bloqueio no 5º erro e liberação após 15 min; rotação e reuso; link de senha usado e vencido; resposta igual para e-mail inexistente.
+Testes: e-mail repetido com outra caixa; senha de 7 caracteres; bloqueio no 5º erro e liberação após 15 min, com e sem conta, em paralelo e pela configuração (`AuthTests.Lock.cs`); rotação e reuso; cookie, origem e modo do app (`SessionCookieTests`); link de senha usado e vencido; resposta igual para e-mail inexistente.
 
 ### 1.2 Pacientes, ficha e consentimento
 Construir: `Patient`, `Consent`, `CoverageWindow`, `Membership` e o `PatientAccess` mínimos (membro e responsável; a 1.3 completa), endpoints 3.2.
@@ -205,6 +209,9 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **"Já cuidou".** O item de paciente (`GET /patients`, criar e aceitar convite) traz `hadShift`: a conta já iniciou algum turno com aquele paciente. É a mesma consulta que libera a lista de passagens ao familiar (`ShiftRules.HadShiftAsync`).
 
 ### Anotado para depois
+
+- O cookie da sessão não leva o prefixo `__Host-` (exigiria `Path=/`, e ele iria em todo pedido). Sem o prefixo, um subdomínio irmão do site, se um dia existir e for comprometido, consegue gravar um cookie com o mesmo nome. Não criar subdomínio com conteúdo de terceiros sem rever isso.
+- O que o cookie protege: o script injetado na página não lê o token de renovação, então não leva a sessão de 30 dias embora. O que não protege: com a página aberta, esse script consegue pedir a renovação e usar o token de acesso de 15 min que volta. A defesa contra o script injetado é a CSP (`StaticSite.cs`), não o cookie.
 
 - Dois `POST /patients` simultâneos com o mesmo id e a mesma conta: não há paciente para travar antes de ele existir, então o que esbarra na chave primária procura de novo e devolve 201 com o paciente que o outro criou. `id_in_use` fica só para o id de outra conta.
 - `hadShift` não é recalculado no aparelho: muda quando a lista de pacientes é lida de novo.

@@ -1,4 +1,4 @@
-import { onUserChange } from '../api/session.ts'
+import { finishSignOut, onUserChange } from '../api/session.ts'
 import { finishWipe } from './db.ts'
 import { onReconnect } from './network.ts'
 import { loadOutbox } from './outbox.ts'
@@ -15,7 +15,11 @@ export function startOffline() {
       .then(flush, () => {})
   restart()
   onUserChange(restart)
-  onReconnect(() => void flush())
+  void finishSignOut()
+  onReconnect(() => {
+    void finishSignOut()
+    void flush()
+  })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void flush()
   })

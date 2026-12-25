@@ -29,10 +29,10 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 ### Autenticação (conforme 01)
 
-7. `Session = { accessToken, refreshToken, user }`. Acesso de 15 min só na memória; renovação (30 dias, com rotação) em `localStorage` no site e em armazenamento seguro no Android.
+7. `Session = { accessToken, user }`. Acesso de 15 min só na memória; renovação (30 dias, com rotação) num cookie `HttpOnly` no site e em armazenamento seguro no Android, que a recebe no corpo (01, R4a e R4b; "Endurecimento da sessão, como ficou"). No `localStorage` fica só o `user`.
 8. 401: renovar **uma vez** e repetir. A renovação é única em voo, inclusive entre abas (`navigator.locks`): reusar um token já trocado derruba a cadeia (01, R4).
 9. Renovação recusada: limpar a sessão e ir para `/entrar`, guardando a rota. Sem rede não é recusa: manter a sessão.
-10. `getCurrentUser()` continua síncrono: `user` em cache (agora com `id`). Sair: POST sign-out, DELETE do aparelho de push, limpar cache.
+10. `getCurrentUser()` continua síncrono: `user` em cache (agora com `id`). Sair: limpar o aparelho, POST sign-out (sem corpo e sem token de acesso; o servidor apaga o cookie), DELETE do aparelho de push.
 
 ### Tratamento de erros
 
@@ -200,7 +200,7 @@ Testes: modo avião com fechar e reabrir; reenvio não duplica; ordem com emerg�
 ## 7. Dúvidas
 
 1. **Hospedagem** não decidida (README). **Recomendo** uma VPS com Docker Compose (API, PostgreSQL, Caddy), em região do Brasil.
-2. **Token de renovação no `localStorage`** é legível por script injetado. 01 devolve no corpo. **Recomendo** manter com CSP estrita na v1; a alternativa é cookie `HttpOnly` no site, o que muda 01.
+2. **Token de renovação no `localStorage`** é legível por script injetado. 01 devolve no corpo. **Recomendo** manter com CSP estrita na v1; a alternativa é cookie `HttpOnly` no site, o que muda 01. **Decidido depois:** cookie `HttpOnly` no site ("Endurecimento da sessão, como ficou").
 3. **Backup contra exclusão:** dados apagados (9.5) sobrevivem nos backups. **Recomendo** 30 dias de retenção, dito no termo; confirmar com o advogado.
 4. **O front não tem testes automáticos.** **Recomendo** Vitest só para `http.ts` e a caixa de saída (dependência a combinar); o resto é roteiro manual.
 5. **Versão antiga do app:** sem `code` definido. **Decidido:** 426 `app_outdated` (00), sem descartar a fila.
@@ -769,3 +769,42 @@ Nada foi publicado nem contratado. O roteiro do dono é `deploy/README.md`.
 - A fila de e-mails não sobrevive a uma queda nem repete o envio que falhou.
 - O limite por endereço em IPv6 é por endereço, não por /64 (já anotado em `10-relatorios.md`).
 
+## Endurecimento da sessão, como ficou
+
+Dois pontos fracos fechados, no back-end e no front. Regras em `01-acesso.md` (R3, R4a, R4b, R4c). Migração `SignInFailures` (tira `FailedAttempts` e `LockedUntil` de `Users`, cria a tabela).
+
+**Token fora do `localStorage`**
+
+- **Site:** o token de renovação vive só no cookie `zelar_refresh` (`HttpOnly`, `Secure` fora de Development, `SameSite=Strict`, `Path=/api/v1/auth`), que o script da página não lê. O token de acesso fica só na memória da página. No `localStorage` fica só quem é a pessoa (`zelar-user`: id, nome, e-mail, telefone), que é o que deixa o app abrir sem rede. Nada de token em `localStorage`, `sessionStorage` ou IndexedDB.
+- **Abrir e recarregar:** havendo pessoa guardada, o primeiro pedido à API renova pelo cookie (`POST /auth/refresh` sem corpo) e segue. Sem rede a renovação falha como falta de rede, a sessão fica e as leituras guardadas respondem; quando a rede volta, a fila renova e envia.
+- **Pedido forjado:** além do `SameSite=Strict`, renovar e sair pelo cookie só valem em pedido da página do próprio site (`RefreshCookie.cs`): o navegador atual diz isso em `Sec-Fetch-Site: same-origin`; para o que não manda esse cabeçalho (antigo, ou página aberta por HTTP pelo IP da rede), vale `Origin` com o mesmo endereço do `Host`. Fora disso, 403. A comparação é de host e porta, não do esquema, porque atrás do proxy o pedido pode chegar à API por HTTP. O proxy do Vite passou a manter o `Host` da página (`changeOrigin: false` em `vite.config.ts`); o proxy da publicação tem de fazer o mesmo (o Caddy faz).
+- **App Android:** escolhe o modo antigo com o cabeçalho `X-Refresh-Token: body` ao entrar e ao cadastrar, e manda `{refreshToken}` no corpo de renovar e de sair. Nesse modo não há cookie. Na renovação quem decide é de onde o token veio: o que chegou pelo cookie volta só no cookie, mesmo que o pedido traga o cabeçalho; uma página do site não consegue trocar o cookie por um token legível. O front ainda não tem esse modo: entra com o embrulho do APK (7.4).
+- **Sair:** `POST /auth/sign-out` passou a ser anônimo e sem corpo no site: revoga a cadeia do token do cookie e apaga o cookie. O aparelho é limpo antes, como na 7.4. Sem alcançar o servidor (sem rede), a pessoa sai do aparelho assim mesmo e fica a marca `zelar-sign-out-pending`: ao abrir o app e quando a rede volta, a saída é refeita. Enquanto isso o cookie ainda existe, mas sem pessoa guardada o app não renova.
+- **Sessão derrubada** (renovação recusada com 401 ou 403): a pessoa guardada é apagada e os dados do aparelho ficam para a mesma conta voltar, como antes.
+- **Duas abas:** dividem o cookie; entrar, renovar e sair passam um por vez entre abas (`api/lock.ts`, trava `zelar-session-turn`) e cada aba guarda o seu token de acesso. A saída pendente confere a marca já na vez e o pedido dela é abortado em 5 s antes de a vez passar: a resposta atrasada de uma saída não apaga o cookie de quem entrou em seguida, e não saem dois pedidos de saída juntos. Se a resposta da renovação for de outra conta (duas abas trocaram de conta ao mesmo tempo), a aba encerra a sessão em vez de mudar de conta.
+- **Service worker:** não mudou. Ele não toca em `/api`, e o cookie só acompanha `/api/v1/auth`.
+- **Quem já tinha sessão:** a chave antiga `zelar-session` é apagada ao abrir o app e a pessoa entra de novo; os dados guardados no aparelho, inclusive a fila, ficam para ela. O token antigo não é revogado no servidor: vence sozinho em até 30 dias, sem ninguém que o tenha.
+
+**Bloqueio por senhas erradas** (01, R3)
+
+- Já existia por conta (5 erros, 15 min), mas e-mail sem cadastro nunca bloqueava: o bloqueio revelava se a conta existia. Agora conta pelo e-mail digitado, com ou sem conta, numa tabela que guarda o HMAC do e-mail (chave derivada de `Reports:LinkKey`, que já é obrigatória para a API subir; não é anonimização). Vale para entrar: o cadastro continua respondendo `email_taken`; valores em `Auth:MaxFailedSignIns` e `Auth:SignInLockMinutes`.
+- A tela de entrar mostra a mensagem do servidor: "Muitas tentativas. Tente de novo em 15 min."
+- O limite de 20 pedidos por minuto por endereço continua valendo antes.
+
+**Testes:** `SessionCookieTests`, `AuthTests.Lock.cs` e os ajustados em `AuthTests`. Pela tela, o roteiro de fumaça da sessão (fora do repositório).
+
+**Mudou para quem usa a API**
+
+- `Session` sem `refreshToken`, salvo no modo do app. `sign-out` não exige mais token de acesso; antes recusava (sem efeito) o token de renovação de outra conta, agora quem tem o token o encerra.
+- `too_many_attempts`: a mensagem diz "15 min." e também vale para e-mail sem conta.
+
+**Anotado**
+
+- Quem conhece o e-mail de alguém consegue mantê-lo bloqueado com 5 erros a cada 15 min, de vários endereços. É o custo do bloqueio por conta; as sessões abertas continuam, e a nova senha por e-mail libera. O segundo fator e a confirmação de e-mail são outra tarefa.
+- Se a resposta de uma renovação se perde (aba fechada ou rede caindo no meio), o cookie fica com o token já trocado e a próxima renovação derruba a sessão. Já era assim com o `localStorage`. Uma tolerância curta para o token recém-trocado resolveria; não foi feita.
+- O 401 da renovação não apaga o cookie morto (o tratamento de erros limpa os cabeçalhos da resposta); ele some ao entrar de novo, ao sair ou ao vencer.
+- O cookie não leva o prefixo `__Host-`, que exigiria `Path=/` e o mandaria em todo pedido; sem ele, um subdomínio irmão comprometido poderia gravar um cookie de mesmo nome (`01-acesso.md`, "Anotado para depois").
+- O cookie tira do script injetado o token de renovação, não o uso da sessão enquanto a página está aberta (ele pode pedir um token de acesso de 15 min). A defesa disso é a CSP.
+- As respostas com token saem com `Cache-Control: no-store`.
+- Fora de desenvolvimento a API não pode ser exposta por HTTP puro: o navegador descarta o cookie `Secure` e a sessão some ao recarregar (`deploy/README.md`, seção 9).
+- Entrar e cadastrar não conferem `Origin`: não agem por cookie, e o corpo em JSON de outra origem já esbarra no CORS.

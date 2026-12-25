@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Zelar.Api.Modules.Auth;
 
@@ -49,4 +50,8 @@ public record UserResponse(Guid Id, string Name, string Email, string Phone, boo
         new(user.Id, user.Name, user.Email, user.Phone, user.EmailConfirmedAt is not null);
 }
 
-public record Session(string AccessToken, string RefreshToken, UserResponse User);
+/// <param name="RefreshToken">Só vem para quem pediu a renovação pelo corpo; no site ela vai no cookie.</param>
+public record Session(
+    string AccessToken,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RefreshToken,
+    UserResponse User);

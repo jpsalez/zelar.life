@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
@@ -69,6 +70,7 @@ public class ScheduledJobs(
         await AssistantJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AccountRules.PurgeTextAsync(database, clock.GetUtcNow(), cancellationToken);
         await ReportJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
+        await SignInLock.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

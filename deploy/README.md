@@ -125,6 +125,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 ## 9. O que há de segurança, em uma lista
 
 - Só o Caddy publica porta. O banco e a API ficam na rede interna.
+- A sessão do site vai num cookie `Secure`: fora de desenvolvimento a API não pode ser exposta por HTTP puro (o navegador descarta o cookie e a sessão some ao recarregar), e o proxy tem de repassar o `Host` do pedido sem trocar (o Caddy repassa), senão o navegador sem `Sec-Fetch-Site` tem a renovação recusada.
 - HSTS e `nosniff` em toda resposta, pelo Caddy; CSP, `X-Frame-Options` e `Referrer-Policy` nas páginas, pela API.
 - O endereço de quem pede (`X-Forwarded-For`) só é aceito vindo da rede interna do compose. Cadastro, login e nova senha: 20 pedidos por minuto por endereço (`Auth__RequestsPerMinute`).
 - Os caminhos com chave (`/r/...`, `/convite/...`) não vão para o log do Caddy, e o log não guarda cabeçalhos. O log da API não registra pedidos.

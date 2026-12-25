@@ -42,14 +42,15 @@ function stampServiceWorker(): Plugin {
   }
 }
 
+// O `Host` da página segue até a API, que confere por ele a origem dos pedidos
+// feitos com o cookie da sessão.
+const api = { target: 'http://localhost:5080', changeOrigin: false }
+
 export default defineConfig({
   plugins: [react(), stampServiceWorker()],
   // Em produção a API serve o front; em desenvolvimento, o Vite repassa.
   // `/r/{token}` é o link público do relatório, servido pela API.
   server: {
-    proxy: {
-      '/api': 'http://localhost:5080',
-      '/r/': 'http://localhost:5080',
-    },
+    proxy: { '/api': api, '/r/': api },
   },
 })
