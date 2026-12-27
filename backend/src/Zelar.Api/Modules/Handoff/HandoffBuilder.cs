@@ -26,7 +26,8 @@ public static class HandoffBuilder
         ZelarDbContext database, Patient patient, Shift shift, DateTimeOffset end, DateTimeOffset factsEnd,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var start = shift.StartedAt!.Value;
+        var start = PatientTime.ToMinute(shift.StartedAt!.Value);
+        var deliveredUntil = await DeliveredUntilAsync(database, shift, start, cancellationToken);
         var items = await PlanQueries.ItemsAsync(database, patient.Id, cancellationToken);
         var planned = DayTasks.Doses(items, start, end, patient.TimeZone).ToList();
         var carried = await CarriedAsync(database, shift, end, items, cancellationToken);
@@ -41,7 +42,8 @@ public static class HandoffBuilder
             .ToLookup(record => CareRecordResponse.TaskIdOf(
                 record.PlanItemId!.Value, record.ScheduledDate!.Value, record.ScheduledTime));
         var facts = new SummaryFacts(
-            [.. records.Where(record => record.At >= start && record.At <= factsEnd)],
+            [.. records.Where(record => record.At >= start && record.At <= factsEnd
+                && !(record.CreatedAt <= deliveredUntil))],
             planned.Count(dose => recorded[dose.TaskId].Any(record => record.Status == RecordStatus.Done)),
             planned.Count, VitalsRules.Ranges(items, now), patient.TimeZone);
         return new(
@@ -50,6 +52,16 @@ public static class HandoffBuilder
                 .OrderBy(pending => pending.DueAt)],
             Upcoming(items, end, patient.TimeZone), items);
     }
+
+    /// <summary>
+    /// Na troca dentro do mesmo minuto, o fim do turno anterior: o que foi lançado até ali já está no resumo dele.
+    /// </summary>
+    private static Task<DateTimeOffset?> DeliveredUntilAsync(
+        ZelarDbContext database, Shift shift, DateTimeOffset start, CancellationToken cancellationToken) =>
+        database.Shifts
+            .Where(other => other.PatientId == shift.PatientId && other.Id != shift.Id
+                && other.EndedAt >= start && other.EndedAt <= shift.StartedAt)
+            .MaxAsync(other => other.EndedAt, cancellationToken);
 
     /// <summary>
     /// O que a passagem anterior passou adiante, menos o que tem mais de 24 horas e o de item suspenso ou excluído.
@@ -108,6 +120,7 @@ public static class HandoffBuilder
         var (earliest, latest) = (end - NextShiftEarliest, end + NextShiftLatest);
         var next = await database.Shifts
             .Where(other => other.PatientId == shift.PatientId && other.Id != shift.Id && other.CanceledAt == null
+                && (other.EndedAt == null || other.EndedAt > end)
                 && (other.PlannedStart ?? other.StartedAt) >= earliest
                 && (other.PlannedStart ?? other.StartedAt) <= latest)
             .OrderBy(other => other.PlannedStart ?? other.StartedAt)

@@ -8,7 +8,6 @@
   background: var(--rose);
   color: var(--ink-soft);
   font-size: var(--text-body-small);
-  anchor-name: --sync-strip; /* o `UndoToast` desce para não cobrir a faixa */
 }
 
 .strip p {
@@ -31,8 +30,7 @@
   background: none;
   color: var(--ink);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -44,10 +42,6 @@
 
 .warning {
   color: var(--warning);
-}
-
-.page {
-  max-width: 44rem;
 }
 
 .top {
@@ -121,4 +115,24 @@ button.row {
   button.row:hover {
     background: var(--white);
   }
+}
+
+.unsent {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.unsent li {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+}
+
+.unsent small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+  font-weight: 500;
 }

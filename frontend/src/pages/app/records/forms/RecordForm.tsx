@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type {
-  Task,
-  CareRecord,
-  RecordData,
-  RecordDraft,
+import {
+  type CareRecord,
+  isBeyondTolerance,
+  isSkipped,
+  type RecordData,
+  type RecordDraft,
+  type Task,
 } from '../../../../api/records.ts'
 import { hasCode } from '../../../../api/http.ts'
 import FormError from '../../../../components/FormError.tsx'
 import TextField from '../../../../components/TextField.tsx'
 import { useFormSubmit } from '../../../../hooks/useFormSubmit.ts'
-import { atClock, formatClock, toISODate } from '../../../../utils/date.ts'
+import { atClock, dayName } from '../../../../utils/date.ts'
 import { newId } from '../../../../utils/id.ts'
 import Notice from '../../plan/Notice.tsx'
 import { useAppContext } from '../../useAppContext.ts'
@@ -17,21 +19,30 @@ import {
   asNeededWarning,
   clockProblem,
   defaultData,
+  recordDay,
+  startMoment,
   validate,
 } from '../recordData.ts'
 import type { FormType } from '../recordLabels.ts'
-import { criticalText } from '../vitals.ts'
+import { alarmText, criticalText } from '../vitals.ts'
 import { useVitalsRanges } from '../useVitalsRanges.ts'
 import CriticalConfirm from './CriticalConfirm.tsx'
+import QuickReasons from './QuickReasons.tsx'
 import ReasonField from './ReasonField.tsx'
 import RecordFields from './RecordFields.tsx'
 import styles from './RecordForm.module.css'
+
+const DELAY_REASONS = ['Estava dormindo', 'Não quis na hora', 'Esqueci']
 
 type RecordFormProps = {
   type: FormType
   task?: Task
   record?: CareRecord // o que se corrige; sem ele, é um registro novo
-  onSubmit: (draft: RecordDraft, existing?: CareRecord) => Promise<void>
+  onSubmit: (
+    draft: RecordDraft,
+    existing?: CareRecord,
+    alarm?: string, // o motivo da emergência que gravar isto dispara
+  ) => Promise<void>
   onDone: () => void
 }
 
@@ -50,21 +61,21 @@ export default function RecordForm({
   const [data, setData] = useState<RecordData>(
     () => existing?.data ?? defaultData(type, task),
   )
-  const [time, setTime] = useState(() =>
-    formatClock(existing ? new Date(existing.at) : new Date()),
+  const [start] = useState(() => startMoment(task, existing))
+  const [time, setTime] = useState(start.time)
+  const day = recordDay(time, start, task, existing)
+  const [delayReason, setDelayReason] = useState(
+    existing?.status === 'done' ? (existing.reason ?? '') : '',
   )
   const [confirming, setConfirming] = useState(false)
   const [justification, setJustification] = useState('')
   const [correction, setCorrection] = useState('')
   // O que ainda não saiu do aparelho muda sem deixar histórico.
-  const correcting = existing !== undefined && !existing.unsent
+  // De "não feito" para "feito": o motivo da correção é a própria troca.
+  const switching = existing !== undefined && isSkipped(existing)
+  const correcting = existing !== undefined && !existing.unsent && !switching
   // O servidor avisou que a dose já foi registrada: salvar de novo confirma.
   const [duplicate, setDuplicate] = useState(false)
-  // dia do registro original (na edição só a hora muda)
-  const [openedAt] = useState(() =>
-    existing ? new Date(existing.at) : new Date(),
-  )
-  const day = toISODate(openedAt)
   const ranges = useVitalsRanges(patient.id, type === 'vitals')
 
   useEffect(() => {
@@ -74,10 +85,27 @@ export default function RecordForm({
   }, [])
 
   // O intervalo do "se necessário" vale para a hora digitada.
-  const typed = clockProblem(time, true) ? openedAt : atClock(time, day)
+  const typed = atClock(clockProblem(time, true) ? start.time : time, day)
   const warning = task && !existing ? asNeededWarning(task, typed) : null
+  const partial = existing?.status === 'partial'
+  const delayed =
+    !partial &&
+    task !== undefined &&
+    isBeyondTolerance(task, typed.toISOString())
+  // Só a tarefa sabe se atrasou; o avulso mantém o que já tinha.
+  const doneReason = task
+    ? (delayed && delayReason.trim()) || undefined
+    : switching
+      ? undefined
+      : existing?.reason
 
   const critical = data.type === 'vitals' ? criticalText(data, ranges) : ''
+
+  const alarms = alarmText(
+    { data, at: typed.toISOString() },
+    ranges,
+    existing?.data,
+  )
 
   function change(next: RecordData) {
     setData(next)
@@ -85,7 +113,8 @@ export default function RecordForm({
   }
 
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
-    const problem = validate(data) ?? clockProblem(time, existing !== undefined)
+    const problem =
+      validate(data) ?? clockProblem(time, existing !== undefined, day)
     if (problem) throw new Error(problem)
     if (warning && !justification.trim()) {
       throw new Error('Explique por que a dose foi dada.')
@@ -101,19 +130,23 @@ export default function RecordForm({
       id,
       taskId: task?.id ?? existing?.taskId,
       planVersion: task?.planVersion,
-      status: existing?.status === 'partial' ? 'partial' : 'done',
-      reason: existing?.status === 'partial' ? existing.reason : undefined,
+      status: partial ? 'partial' : 'done',
+      reason: partial ? existing.reason : doneReason,
       at: atClock(time, day).toISOString(),
       data,
       note: existing?.note,
       overLimitReason: warning
         ? justification.trim()
         : existing?.overLimitReason,
-      correctionReason: correcting ? correction.trim() : undefined,
+      correctionReason: switching
+        ? 'Marcado como feito'
+        : correcting
+          ? correction.trim()
+          : undefined,
       confirmDuplicate: duplicate,
     }
     try {
-      await onSubmit(draft, existing)
+      await onSubmit(draft, existing, alarms)
     } catch (caught) {
       setConfirming(false)
       if (hasCode(caught, 'dose_already_recorded')) setDuplicate(true)
@@ -146,6 +179,22 @@ export default function RecordForm({
           value={time}
           onChange={(event) => setTime(event.target.value)}
         />
+        {delayed && (
+          <>
+            <QuickReasons
+              label="Por que atrasou? (opcional)"
+              options={DELAY_REASONS}
+              value={delayReason}
+              onChange={setDelayReason}
+            />
+            <ReasonField
+              value={delayReason}
+              onChange={setDelayReason}
+              label="Motivo do atraso"
+              placeholder="Ou escreva o motivo"
+            />
+          </>
+        )}
         {warning && (
           <>
             <p className="label">Por que foi dada?</p>
@@ -161,12 +210,18 @@ export default function RecordForm({
             onChange={(event) => setCorrection(event.target.value)}
           />
         )}
-        <FormError message={error} />
       </div>
       <div className={styles.footer}>
+        {task && day !== task.date && !clockProblem(time, true) && (
+          <p role="status" className={styles.day}>
+            {dayName(day)}, {time}
+          </p>
+        )}
+        <FormError message={error} />
         {confirming ? (
           <CriticalConfirm
             message={critical}
+            alarms={alarms !== ''}
             pending={pending}
             onFix={() => setConfirming(false)}
           />

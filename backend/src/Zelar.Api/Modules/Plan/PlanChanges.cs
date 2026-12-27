@@ -3,7 +3,6 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Records;
-using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Plan;
 
@@ -75,7 +74,10 @@ public static class PlanChanges
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset asOf,
         CancellationToken cancellationToken)
     {
-        var items = await PlanQueries.ItemsAsync(database, patientId, cancellationToken);
+        // Uma tarefa de um dia só não é mudança do plano.
+        var items = (await PlanQueries.ItemsAsync(database, patientId, cancellationToken))
+            .Where(item => PlanRules.OnceDate(item) is null)
+            .ToList();
         var lastShiftEnd = await database.Shifts
             .Where(shift => shift.PatientId == patientId && shift.UserId == userId && shift.EndedAt < asOf)
             .MaxAsync(shift => shift.EndedAt, cancellationToken);
@@ -91,11 +93,6 @@ public static class PlanChanges
     {
         var member = await database.Memberships.AsNoTracking().SingleAsync(
             entity => entity.UserId == userId && entity.PatientId == patientId, cancellationToken);
-        if (!member.Roles.Contains(Role.Caregiver))
-        {
-            return [];
-        }
-
         var seen = await SeenByAsync(database, userId, patientId, cancellationToken);
         var medications = items.Where(item => item.Kind == PlanItemKind.Medication);
         return Standing(medications, member.JoinedAt, now)
@@ -117,12 +114,8 @@ public static class PlanChanges
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var (_, roles, _) = await PatientAccess.LockToRecordAsync(
+        await PatientAccess.LockToRecordAsync(
             database, userId, patientId, fromOutbox ? seenAt : null, cancellationToken);
-        if (!roles.Contains(Role.Responsible) && !roles.Contains(Role.Caregiver))
-        {
-            throw new ApiError(403, "forbidden", "Você não tem permissão para isso.");
-        }
 
         var isMedicationChange = await database.PlanItemVersions.AnyAsync(
             version => version.Id == versionId && database.PlanItems.Any(item => item.Id == version.PlanItemId

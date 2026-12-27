@@ -47,7 +47,7 @@ public static class ShiftWriter
             await ShiftRules.CloseBySystemAsync(database, shift, endedAt, now, cancellationToken);
         }
 
-        if (shift.Unscheduled && roles.Contains(Role.Caregiver))
+        if (shift.Unscheduled && Membership.IsProfessional(roles))
         {
             await Notifier.UnscheduledShiftAsync(database, shift, now, cancellationToken);
         }
@@ -92,6 +92,7 @@ public static class ShiftWriter
         var closing = new HandoffClosing(
             userId, roles, usedEnd, endedAt, launchedAt, request.Handoff, origin);
         await HandoffRules.CloseAsync(database, patient, shift, closing, now, cancellationToken);
+        await Notifier.ShiftLeftAsync(database, shift, now, cancellationToken);
         await database.SaveNewAsync("PK_Handoffs", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (shift, true);

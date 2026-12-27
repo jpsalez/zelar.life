@@ -99,7 +99,7 @@ public sealed partial class PatientTests
         var pdf = await PdfTextAsync(response);
 
         AssertPdfHas(
-            pdf, "Relatório para a família", "<b>Ação</b> à noite", "America/Sao_Paulo", "Humor",
+            pdf, "Relatório para a família", "<b>Ação</b> à noite", "horário de Brasília", "Humor",
             $"Texto feito por IA e conferido por {Text(report, "reviewedBy")} em 08/01/2030.",
             "Fontes: registros do Zelar.", "não é um laudo", "Nada marcado.");
         Assert.DoesNotContain("em3dias", pdf);

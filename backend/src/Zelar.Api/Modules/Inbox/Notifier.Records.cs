@@ -12,6 +12,7 @@ public enum CareNotice
     PossibleDoubleDose,
     OverLimit,
     PlanChanged,
+    DifferentDoseRecords,
 }
 
 public static partial class Notifier
@@ -25,6 +26,8 @@ public static partial class Notifier
             CareNotice.MedicationNotDone => (InboxKind.MedicationMissed, "medication_missed", "Medicação não dada"),
             CareNotice.Incident => (InboxKind.Incident, "incident", "Ocorrência"),
             CareNotice.PossibleDoubleDose => (InboxKind.RecordToCheck, "", "Possível dose dupla"),
+            CareNotice.DifferentDoseRecords =>
+                (InboxKind.RecordToCheck, "", "Registros diferentes da mesma dose: confira"),
             CareNotice.OverLimit => (InboxKind.RecordToCheck, "", "Limite de doses passado"),
             CareNotice.PlanChanged => (InboxKind.RecordToCheck, "", "Registro com plano antigo"),
             _ => throw new ArgumentOutOfRangeException(nameof(notice)),
@@ -60,13 +63,52 @@ public static partial class Notifier
             cancellationToken);
     }
 
-    /// <summary>Sobrou um registro só: a dose dupla se desfez, ainda que haja outro motivo para conferi-lo.</summary>
-    public static async Task DoubleDoseUndoneAsync(
-        ZelarDbContext database, Guid recordId, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Deixa em aberto só o aviso da contradição que a dose tem agora, um para os registros dela.
+    /// </summary>
+    public static async Task DoseConflictAsync(
+        ZelarDbContext database, CareNotice? conflict, CareRecord changed, IReadOnlyCollection<CareRecord> active,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var dedupKey = CheckKey(recordId, CareNotice.PossibleDoubleDose);
+        CareNotice[] conflicts = [CareNotice.PossibleDoubleDose, CareNotice.DifferentDoseRecords];
+        var keys = active.SelectMany(record => conflicts.Select(notice => CheckKey(record.Id, notice))).ToList();
+        var items = await database.InboxItems.Where(item => keys.Contains(item.DedupKey))
+            .ToListAsync(cancellationToken);
+        var open = items.Where(item => item.ResolvedAt is null).ToList();
+        var standing = open
+            .Where(item => active.Any(
+                record => conflict is { } current && item.DedupKey == CheckKey(record.Id, current)))
+            .ToList();
+        await CloseAsync(database, [.. open.Except(standing)], now, cancellationToken);
+        if (conflict is not { } raised || standing.Count > 0)
+        {
+            return;
+        }
+
+        // Uma contradição que voltou precisa de um aviso novo: o antigo sai antes, pela chave única.
+        var previous = items.Where(item => item.DedupKey == CheckKey(changed.Id, raised)).ToList();
+        if (previous.Count > 0)
+        {
+            database.RemoveRange(previous);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await CareRecordedAsync(database, raised, changed, Guid.Empty, now, cancellationToken);
+    }
+
+    /// <summary>Limite passado e plano antigo do registro, que a correção encerra.</summary>
+    public static Task RecordCheckedAsync(
+        ZelarDbContext database, Guid recordId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        CheckedAsync(
+            database, [CheckKey(recordId, CareNotice.OverLimit), CheckKey(recordId, CareNotice.PlanChanged)], now,
+            cancellationToken);
+
+    /// <summary>Fecha, em todas as caixas, os avisos de registro para conferir.</summary>
+    public static async Task CheckedAsync(
+        ZelarDbContext database, string[] keys, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var items = await database.InboxItems
-            .Where(item => item.DedupKey == dedupKey && item.ResolvedAt == null)
+            .Where(item => keys.Contains(item.DedupKey) && item.ResolvedAt == null)
             .ToListAsync(cancellationToken);
         await CloseAsync(database, items, now, cancellationToken);
     }

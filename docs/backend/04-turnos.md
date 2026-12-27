@@ -90,7 +90,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 `/sync/changes` devolve `shifts`: sem cursor, os dos 7 dias anteriores aos 7 seguintes; com cursor, os alterados. Quem só é cuidador recebe apenas os próprios (C5.5).
 
 ### Escala (3.2)
-12. Só o responsável cria, edita e cancela (C1.2). O escalado precisa ter papel de cuidador (C5.1), senão `not_a_caregiver`.
+12. Só o responsável cria, edita e cancela (C1.2). O escalado precisa estar no cuidado, senão `not_a_caregiver`.
 13. Escala direta nasce sem confirmação (C5.6). Se o responsável escala a si mesmo, nasce confirmada.
 14. Série é materializada até 90 dias à frente, ao salvar e uma vez por dia no job; a chave `(SeriesId, LocalDate)` torna a geração idempotente. GET não grava.
 15. `repeat`: `daily`; `weekdays` (ao menos um dia); `rotation` (a cada `(hoursOn + hoursOff) / 24` dias, múltiplo inteiro, senão `validation`); `every_n_days`. O noturno pertence ao dia do início (C5.4); horários no fuso do paciente.
@@ -98,12 +98,12 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 17. Turnos sobrepostos de pessoas diferentes são permitidos (aviso `overlap`). Da mesma pessoa no mesmo paciente, `validation`.
 18. "Não posso" cancela (`declined`), o horário volta a vago e o responsável é avisado (C5.6). `scope=following` vale para a série dali em diante. Pode ser usado antes ou depois de confirmar, enquanto não iniciado.
 19. Vagos são calculados, por dia local: cobertura necessária menos turnos não cancelados (os sem confirmação contam como ocupando). Sem nenhuma `CoverageWindow` (`Patients`), a cobertura é o dia todo, como no front (C14.1); com `Patient.NoCoverage` ("sem cuidador fixo"), nenhuma, e não há vago. Pedido de "Me prontifico" pendente **não** cobre (C5.7). O relatório do cuidado (10), que olha o passado, desconta só o trabalhado.
-20. Quem perde o papel de cuidador ou o acesso tem os turnos futuros não iniciados cancelados (`memberLeft`), as séries cortadas e os pedidos pendentes cancelados; o passado fica com o nome (C1.7). Se a pessoa perdeu o acesso (removida ou saiu), o turno em andamento é encerrado como no encerramento automático (regra 8). Expor `ShiftRules.RemoveCaregiver` para `Team`, que devolve os turnos que ficaram vagos.
-21. Cuidador sem outro papel não lê `P/schedule` (C5.5). `/me/agenda` junta os pacientes dele: os próprios turnos e os vagos futuros.
-22. "Me prontifico": o intervalo pedido precisa estar contido num vago futuro, senão `not_vacant`. Pessoas diferentes podem pedir o mesmo vago.
+20. Quem perde o acesso tem os turnos futuros não iniciados cancelados (`memberLeft`), as séries cortadas e os pedidos pendentes cancelados; o passado fica com o nome (C1.7). Se a pessoa perdeu o acesso (removida ou saiu), o turno em andamento é encerrado como no encerramento automático (regra 8). Expor `ShiftRules.RemoveCaregiver` para `Team`, que devolve os turnos que ficaram vagos.
+21. Cuidador sem outro papel não lê `P/schedule` (C5.5). `/me/agenda` junta os pacientes dele: os próprios turnos, os vagos futuros e o resto do vago em andamento (início = agora, sem segundos).
+22. "Me prontifico": o intervalo pedido precisa estar contido num vago futuro, ou num em andamento pedido há até 1 h, senão `not_vacant`. Pessoas diferentes podem pedir o mesmo vago.
 23. Aprovar cria o `Shift` já confirmado, reconfere o vago na transação (trava por paciente, `pg_advisory_xact_lock`) e encerra como `declined` os outros pedidos que se sobrepõem, avisando quem pediu. Só o responsável.
-24. `ExpiresAt = min(CreatedAt + 2 dias, Start - 6 h)` (C5.8). Se isso já passou na criação, `request_too_late` (dúvida 2). O job marca `expired`; a resposta a um vencido é `request_closed`.
-25. Avisos (C6), enviados pela 4.2: confirmação 24 h antes (cuidador) e 12 h antes (responsável); não iniciado 30 min depois; vago no resumo do dia, ou na hora se começar em menos de 24 h; pedido criado, aprovado ou recusado e "Não posso", na hora (estes já chamam `Notifier` aqui). O aviso de plantão escalado de uma série é um só: responder por ele confirma ou recusa todos os dias futuros ainda sem resposta, e "Não posso" por ali também encerra a geração da série (`06-avisos.md`).
+24. `ExpiresAt = min(CreatedAt + 2 dias, Start - 6 h)` (C5.8). Se isso já passou na criação, `request_too_late` (dúvida 2), exceto no vago em andamento, que vale até `End` e não duplica o pedido pendente para o mesmo fim. O job marca `expired`; a resposta a um vencido é `request_closed`.
+25. Avisos (C6), enviados pela 4.2: confirmação 24 h antes (cuidador) e 12 h antes (responsável); não iniciado 30 min depois; vago no resumo do dia, ou na hora se começar em menos de 24 h; pedido criado, aprovado ou recusado e "Não posso", na hora (estes já chamam `Notifier` aqui). O aviso de plantão escalado de uma série é um só: responder por ele confirma ou recusa todos os dias futuros ainda sem resposta, e "Não posso" por ali também encerra a geração da série (`06-avisos.md`). Os avisos de jornada (descanso, 12x36, 44 h) só saem para profissional.
 26. Toda mudança de escala grava `AuditEntry`.
 
 Detalhes fechados na 3.2:

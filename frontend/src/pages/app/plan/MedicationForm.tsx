@@ -90,7 +90,7 @@ export default function MedicationForm({
   const submitLabel = confirmAllergy
     ? 'Salvar mesmo assim'
     : lastReceipt
-      ? 'Salvar'
+      ? 'Salvar remédio'
       : 'Salvar e ver a próxima'
 
   return (
@@ -103,14 +103,14 @@ export default function MedicationForm({
             Preenchi pelo que li na foto. Corrija o que estiver errado.
           </Notice>
         )}
-        <Field label="Nome do remédio">
+        <Field label="Nome">
           <input
             required
             value={draft.name}
             onChange={(event) => change({ name: event.target.value })}
           />
         </Field>
-        <Field label="Dose">
+        <Field label="Força">
           <input
             placeholder="Ex.: 50 mg"
             value={draft.strength}

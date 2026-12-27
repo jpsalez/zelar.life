@@ -20,13 +20,11 @@
 
 .time {
   padding: 0 0 0 var(--space-4);
-  border: 2px solid var(--field-border);
-  background: var(--white);
+  background: var(--rose);
 }
 
 .time:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-ring);
+  box-shadow: 0 0 0 3px var(--blue);
 }
 
 .time input {
@@ -59,7 +57,7 @@
 .add {
   padding: 0 var(--space-4);
   border: 0;
-  background: var(--rose);
-  font-weight: 500;
+  background: none;
+  font-weight: 600;
   cursor: pointer;
 }

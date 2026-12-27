@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type CarePlan,
   getPlan,
@@ -8,6 +8,7 @@ import {
 } from '../../../api/plan.ts'
 import { NetworkError } from '../../../api/errors.ts'
 import { useAction } from '../../../hooks/useAction.ts'
+import { useAppContext } from '../useAppContext.ts'
 
 type PlanData = { plan: CarePlan; history: HistoryEntry[]; hasMore: boolean }
 
@@ -17,6 +18,24 @@ const emptyOffline = (error: unknown): HistoryEntry[] => {
   throw error
 }
 
+// A busca traz só a primeira página: o que já tinha sido aberto fica embaixo.
+function keepOpened(loaded: PlanData, current: PlanData | null): PlanData {
+  if (!current) return loaded
+  // Sem rede o histórico não vem.
+  if (loaded.history.length === 0) {
+    return { ...loaded, history: current.history, hasMore: current.hasMore }
+  }
+  const last = loaded.history.at(-1)?.id
+  const at = current.history.findIndex(({ id }) => id === last)
+  const older = at < 0 ? [] : current.history.slice(at + 1)
+  if (older.length === 0) return loaded
+  return {
+    ...loaded,
+    history: [...loaded.history, ...older],
+    hasMore: current.hasMore,
+  }
+}
+
 // O plano do paciente (e o Histórico, para quem o vê). `reload` busca de novo
 // mantendo o que está na tela; `retry` volta ao "carregando". A página remonta
 // a cada paciente (ver AppLayout), então o estado nunca mistura pacientes.
@@ -24,6 +43,8 @@ export function usePlan(patientId: string, withHistory: boolean) {
   const [data, setData] = useState<PlanData | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const { revision } = useAppContext()
+  const shown = useRef(false)
 
   const load = useCallback(
     () =>
@@ -41,13 +62,18 @@ export function usePlan(patientId: string, withHistory: boolean) {
   useEffect(() => {
     let cancelled = false
     load().then(
-      (loaded) => !cancelled && setData(loaded),
-      () => !cancelled && setFailed(true),
+      (loaded) => {
+        if (cancelled) return
+        shown.current = true
+        setData((current) => keepOpened(loaded, current))
+      },
+      // Se só a busca em silêncio falhar, fica o que já estava na tela.
+      () => !cancelled && !shown.current && setFailed(true),
     )
     return () => {
       cancelled = true
     }
-  }, [load, attempt])
+  }, [load, attempt, revision])
 
   const more = useAction(async () => {
     const last = data?.history.at(-1)
@@ -71,7 +97,7 @@ export function usePlan(patientId: string, withHistory: boolean) {
     async reload() {
       try {
         const loaded = await load()
-        setData(loaded)
+        setData((current) => keepOpened(loaded, current))
         return loaded
       } catch {
         setFailed(true)
@@ -79,6 +105,7 @@ export function usePlan(patientId: string, withHistory: boolean) {
       }
     },
     retry: () => {
+      shown.current = false
       setData(null)
       setFailed(false)
       setAttempt((current) => current + 1)

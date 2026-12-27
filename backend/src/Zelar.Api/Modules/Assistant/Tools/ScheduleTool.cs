@@ -26,7 +26,7 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
         var roles = await PatientAccess.RolesAsync(Database, query.Call.UserId, query.Patient.Id, cancellationToken);
         return PatientAccess.Allows(roles, Permission.ViewFullSchedule)
             ? await FullAsync(query, roles, from, end, cancellationToken)
-            : await OwnAsync(query, roles.Contains(Role.Caregiver), from, end, cancellationToken);
+            : await OwnAsync(query, from, end, cancellationToken);
     }
 
     private async Task<object> FullAsync(
@@ -79,10 +79,10 @@ public class ScheduleTool(ZelarDbContext database, TimeProvider clock) : QueryTo
 
     /// <summary>A "Minha agenda", sem nome de ninguém (contrato 5.5).</summary>
     private async Task<object> OwnAsync(
-        Query query, bool isCaregiver, DateOnly from, DateOnly end, CancellationToken cancellationToken)
+        Query query, DateOnly from, DateOnly end, CancellationToken cancellationToken)
     {
         var agenda = await ScheduleQueries.PatientAgendaAsync(
-            Database, query.Call.UserId, query.Patient, isCaregiver, from, end, query.Now, cancellationToken);
+            Database, query.Call.UserId, query.Patient, from, end, query.Now, cancellationToken);
         return new
         {
             myShifts = agenda.Shifts.Select(shift => new

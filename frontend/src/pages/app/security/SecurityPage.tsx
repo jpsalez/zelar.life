@@ -83,7 +83,7 @@ export default function SecurityPage() {
   }
 
   return (
-    <div className={patientStyles.page}>
+    <div className={`${patientStyles.page} ${patientStyles.centered}`}>
       <header className={patientStyles.head}>
         <h1>Segurança</h1>
       </header>

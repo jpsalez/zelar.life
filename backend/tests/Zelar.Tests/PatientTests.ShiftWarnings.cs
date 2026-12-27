@@ -161,7 +161,7 @@ public sealed partial class PatientTests
     public async Task Avisos_so_para_o_responsavel_e_sobre_quem_cuida()
     {
         var (owner, patientId, caregiver, caregiverId) = await CareTeamAsync(Role.Caregiver);
-        var (family, familyId) = await AddNewMemberAsync(patientId, Role.Family);
+        var (family, _) = await AddNewMemberAsync(patientId, Role.Family);
         var (stranger, strangerId) = await SignUpAsync();
         var shift = NewShift(caregiverId, Local(7, 8), Local(7, 16));
 
@@ -171,12 +171,9 @@ public sealed partial class PatientTests
             await PostCheckAsync(family, patientId, shift), HttpStatusCode.Forbidden, "forbidden");
         await AssertErrorAsync(
             await PostCheckAsync(stranger, patientId, shift), HttpStatusCode.NotFound, "not_found");
-        foreach (var other in new[] { familyId, strangerId })
-        {
-            shift["caregiverId"] = other;
-            await AssertErrorAsync(
-                await PostCheckAsync(owner, patientId, shift), HttpStatusCode.Conflict, "not_a_caregiver");
-        }
+        shift["caregiverId"] = strangerId;
+        await AssertErrorAsync(
+            await PostCheckAsync(owner, patientId, shift), HttpStatusCode.Conflict, "not_a_caregiver");
 
         shift["end"] = shift["start"]!.DeepClone();
         await AssertErrorAsync(

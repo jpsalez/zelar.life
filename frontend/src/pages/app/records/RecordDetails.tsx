@@ -23,6 +23,12 @@ export default function RecordDetails({ record }: { record: CareRecord }) {
       {record.overLimitReason && (
         <p>Fora do limite: {record.overLimitReason}</p>
       )}
+      {record.reason && !isSkipped(record) && (
+        <p>
+          {record.status === 'done' ? 'Motivo do atraso' : 'Motivo'}:{' '}
+          {record.reason}
+        </p>
+      )}
       {record.note && <p>{record.note}</p>}
       <p className={styles.meta}>
         Registrado {author} às {formatClock(new Date(record.at))}

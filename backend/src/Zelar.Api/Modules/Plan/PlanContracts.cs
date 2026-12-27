@@ -32,9 +32,30 @@ public record HistoryEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? After,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason);
 
-public record CareNoteResponse(Guid Id, CareNoteKind Kind, string Title, string Text)
+public record CareNoteData(
+    CareNoteKind Kind,
+    [Required(ErrorMessage = "Escreva o título.")]
+    [StringLength(120, ErrorMessage = "Use até 120 caracteres.")]
+    string Title,
+    [Required(ErrorMessage = "Escreva o que fazer ou evitar.")]
+    [StringLength(2000, ErrorMessage = "Use até 2000 caracteres.")]
+    string Text,
+    Guid? Id = null);
+
+public record CareNoteChange(
+    CareNoteKind Kind,
+    [Required(ErrorMessage = "Escreva o título.")]
+    [StringLength(120, ErrorMessage = "Use até 120 caracteres.")]
+    string Title,
+    [Required(ErrorMessage = "Escreva o que fazer ou evitar.")]
+    [StringLength(2000, ErrorMessage = "Use até 2000 caracteres.")]
+    string Text,
+    uint Version);
+
+public record CareNoteResponse(Guid Id, CareNoteKind Kind, string Title, string Text, uint Version)
 {
-    public static CareNoteResponse From(CareNote note) => new(note.Id, note.Kind, note.Title, note.Text);
+    public static CareNoteResponse From(CareNote note) =>
+        new(note.Id, note.Kind, note.Title, note.Text, note.Version);
 }
 
 public record ContactData(

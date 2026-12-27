@@ -23,7 +23,15 @@ public record PatientState(
 
     public bool IsMember(Guid userId) => Members.Any(member => member.UserId == userId);
 
-    /// <summary>Quem está em turno; sem turno, os cuidadores; sem cuidador, o responsável (contrato 6).</summary>
+    /// <summary>Os profissionais; sem nenhum, os responsáveis.</summary>
+    public Guid[] ProfessionalsOrResponsibles()
+    {
+        Guid[] professionals =
+            [.. Members.Where(member => Membership.IsProfessional(member.Roles)).Select(member => member.UserId)];
+        return professionals.Length > 0 ? professionals : MembersWith(Role.Responsible);
+    }
+
+    /// <summary>Quem está em turno; sem turno, como em <see cref="ProfessionalsOrResponsibles"/>.</summary>
     public Guid[] OnDuty()
     {
         Guid[] onShift =
@@ -31,8 +39,7 @@ public record PatientState(
             .. Shifts.Where(shift => shift.StartedAt is not null && shift.EndedAt is null && IsMember(shift.UserId))
                 .Select(shift => shift.UserId),
         ];
-        var caregivers = MembersWith(Role.Caregiver);
-        return onShift.Length > 0 ? onShift : caregivers.Length > 0 ? caregivers : MembersWith(Role.Responsible);
+        return onShift.Length > 0 ? onShift : ProfessionalsOrResponsibles();
     }
 
     /// <summary>Lê tudo de uma vez, para todos os pacientes ou só um. Só os avisos abertos são rastreados.</summary>

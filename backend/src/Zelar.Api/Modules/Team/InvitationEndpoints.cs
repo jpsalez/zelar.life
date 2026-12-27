@@ -5,7 +5,6 @@ using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
-using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Modules.Team;
 
@@ -159,10 +158,8 @@ public static class InvitationEndpoints
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var (patient, membership) = await JoinAsync(database, userId, code, clock.GetUtcNow(), cancellationToken);
         var consent = await PatientAccess.FindConsentAsync(database, patient.Id, cancellationToken);
-        // Quem volta ao cuidado pode ter feito turnos antes de sair.
-        var hadShift = await ShiftRules.HadShiftAsync(database, userId, patient.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return PatientListItem.From(patient, membership, consent, hadShift);
+        return PatientListItem.From(patient, membership, consent);
     }
 
     private static async Task<IResult> DeclineAsync(

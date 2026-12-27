@@ -44,41 +44,41 @@ export default function SummaryField({
   }
 
   return (
-    <section>
-      <h2 className={`label ${styles.title}`}>Resumo do turno</h2>
+    <section className={`card ${styles.stack}`}>
+      <div className={styles.cardHead}>
+        <h2 className={styles.cardTitle}>Como foi o dia</h2>
+        {summary === null && (
+          <button
+            type="button"
+            className="text-action"
+            onClick={() => edit(original)}
+          >
+            Editar
+          </button>
+        )}
+      </div>
       {summary === null ? (
         <p className={styles.text}>{original || 'Nada foi registrado.'}</p>
       ) : (
         <textarea
           className={patientStyles.textArea}
-          aria-label="Resumo do turno"
+          aria-label="Como foi o dia"
           rows={6}
           maxLength={MAX_LENGTH}
           value={summary.text}
           onChange={(event) => edit(event.target.value)}
         />
       )}
-      <div className={styles.links}>
-        {summary === null && (
-          <button
-            type="button"
-            className={patientStyles.textButton}
-            onClick={() => edit(original)}
-          >
-            Editar
-          </button>
-        )}
-        {!patient.assistantOff && original && !isEdited(summary) && (
-          <button
-            type="button"
-            className={patientStyles.textButton}
-            disabled={ai.pending}
-            onClick={ai.run}
-          >
-            {ai.pending ? 'Resumindo…' : 'Resumir com IA'}
-          </button>
-        )}
-      </div>
+      {!patient.assistantOff && original && !isEdited(summary) && (
+        <button
+          type="button"
+          className={`text-action ${styles.end}`}
+          disabled={ai.pending}
+          onClick={ai.run}
+        >
+          {ai.pending ? 'Resumindo…' : 'Resumir com IA'}
+        </button>
+      )}
       <InlineNotice message={notice} />
       <FormError message={ai.error} />
     </section>

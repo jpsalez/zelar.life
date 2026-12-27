@@ -1,0 +1,110 @@
+.card {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: var(--radius-xlarge);
+  background: var(--ink);
+  color: var(--white);
+}
+
+.when {
+  color: var(--on-ink-soft);
+  font-size: var(--text-body-small);
+  font-weight: 500;
+}
+
+.doneAt {
+  color: var(--peach);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  font-weight: 600;
+}
+
+.list li + li {
+  border-top: 1px solid var(--on-ink-faint);
+}
+
+.result {
+  color: var(--on-ink-soft);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--peach);
+  color: var(--ink);
+  animation: mark 0.3s var(--ease-out);
+}
+
+@keyframes mark {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.actions button {
+  min-height: 3rem;
+}
+
+button.skip {
+  background: none;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  margin-top: var(--space-3);
+  color: var(--on-ink-soft);
+  font-size: var(--text-body-small);
+}
+
+.foot button {
+  min-height: 3rem;
+  padding: 0;
+}
+
+@media (min-width: 1000px) {
+  .card {
+    max-width: 40rem;
+  }
+
+  .list .one {
+    align-self: center;
+    border-color: var(--on-ink-soft);
+    background: none;
+    color: var(--white);
+  }
+
+  .list .one:not(:disabled):hover {
+    background: var(--blue);
+  }
+
+  .actions {
+    grid-template-columns: repeat(2, 9.5rem);
+  }
+}

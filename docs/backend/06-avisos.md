@@ -60,19 +60,19 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 ### 4.1 Tabela do contrato 6 (C6)
 
-"De plantão" = quem está em turno no paciente; sem turno, os cuidadores; sem cuidador, o responsável. Toda chave é única **por destinatário**. "Grupo" = chave de agrupamento (regra 4.2.3).
+"De plantão" = quem está em turno no paciente; sem turno, os profissionais (sem `family`); sem profissional, o responsável. Toda chave é única **por destinatário**. "Grupo" = chave de agrupamento (regra 4.2.3).
 
 | Situação | Gatilho | Destinatários | `DedupKey` | Como se resolve | Grupo |
 |---|---|---|---|---|---|
 | Lembrete de dose | job: hora prevista da dose (fuso do paciente), sem registro | de plantão | `dose_reminder:{planItemId}:{data}:{HH:mm}` | registro da dose, ou suspensão do item; ao virar atraso, o lembrete é resolvido | paciente + `dose_reminder` |
-| Atraso | job: fim da tolerância (C3.3) sem registro; 2º passo 30 min depois | de plantão; depois, o responsável | `late:{planItemId}:{data}:{HH:mm}` (os dois passos; quem já tem não recebe de novo) | registro: `outcome` "Feito com atraso (12:40)"; sem botão | paciente + `late_*` |
+| Atraso | job: fim da tolerância (C3.3) sem registro; 2º passo 30 min depois | de plantão; depois, o responsável | `late:{planItemId}:{data}:{HH:mm}` (os dois passos; quem já tem não recebe de novo) | registro: `outcome` "Feito com atraso (12:40)"; sem botão. No fim do turno, os de quem sai passam a quem está em turno, senão aos outros profissionais, senão aos responsáveis | paciente + `late_*` |
 | Medicação não dada | ao gravar registro de dose "não feito" | responsável | `medication_missed:{recordId}` | tocar em Ver (lido); desfazer ou corrigir o registro resolve | paciente + tipo |
 | Ocorrência | ao gravar registro `incident` | responsável e familiar | `incident:{recordId}` | lido; exclusão do registro resolve | paciente + tipo |
 | Novo relato | ao gravar `Account` (a chamada é feita na 5.3) | responsável | `private_note:{accountId}` | lido; relato apagado remove o item | paciente + tipo |
 | Turno não iniciado | job: início + 30 min sem turno iniciado | cuidador escalado e responsável | `late_shift_start:{shiftId}` | turno iniciado, cancelado ou fim previsto passado | paciente + tipo |
 | Turno sem confirmação | job: 24 h antes (cuidador); 12 h antes (responsável) | cuidador; responsável | `shift_unconfirmed:{shiftId}` | confirmar, "Não posso", cancelar ou início passado | paciente + tipo |
-| Turno vago | na criação do vago, se começar em < 24 h; job ao cruzar as 24 h; senão entra no resumo | cuidadores | `shift_vacant:{patientId}:{início}` | alguém aprovado no horário ou início passado | paciente + tipo |
-| Mudança de medicação | ao salvar versão de medicamento no plano | cuidadores | `medication_changed:{planItemVersionId}` | "Vi a mudança" (Caixa, Tarefas ou passagem, C2.6) | paciente + tipo |
+| Turno vago | na criação do vago, se começar em < 24 h; job ao cruzar as 24 h; senão entra no resumo | profissionais; sem profissional, o responsável | `shift_vacant:{patientId}:{início}` | alguém aprovado no horário ou início passado | paciente + tipo |
+| Mudança de medicação | ao salvar versão de medicamento no plano | profissionais e quem está na escala; sem ninguém, o responsável | `medication_changed:{planItemVersionId}` | "Vi a mudança" (Caixa, Tarefas ou passagem, C2.6) | paciente + tipo |
 | Dúvida ou sugestão; resposta | criar `Question`; responder | responsáveis; quem perguntou | `question:{id}`; `question_answered:{id}` | a 1ª resposta resolve o item de todos os responsáveis; a resposta, ao ler | paciente + tipo |
 | Item de Reposição | item urgente criado ou marcado urgente; demais no resumo | todos os membros | `supply_item:{itemId}` | "Chegou" ou remoção (spec 13) | paciente + tipo |
 | Resumo do dia | job: 20:00 no fuso do paciente | todos os membros, só na Caixa | `daily_summary:{patientId}:{data}` | lido | não agrupa |
@@ -82,12 +82,12 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 | Aviso | Destinatários | `DedupKey` | Resolve |
 |---|---|---|---|
-| Possível dose dupla, limite passado, plano antigo (C10.4, C10.5, C2.8) | responsável | `record_to_check:{recordId}:{motivo}` | lido ou registro conferido |
+| Possível dose dupla, registros diferentes da mesma dose, limite passado, plano antigo (C10.4, C10.5, C2.8); nasce pendente | responsável | `record_to_check:{recordId}:{motivo}` | a contradição acaba (dose); registro corrigido ou apagado |
 | Fora da escala (só quem é cuidador, C5.2); "Não posso" | responsável | `shift_off_schedule:{shiftId}`; `shift_declined:{shiftId}:{userId}` | lido |
 | Resposta ao convite (aceito ou recusado) | responsável | `request_answered:{invitationId}` | lido (o convidado não recebe aviso: só vale o link) |
 | "Me prontifico" e resultado | responsáveis; cuidador | `volunteer:{requestId}`; `request_answered:{requestId}` | aprovar, recusar ou vencer (C5.8) |
 | Plantão escalado ou alterado; 1 h antes | cuidador | `shift_assigned:{shiftId}`; `shift_changed:{shiftId}` (editar cria outro turno); `shift_reminder:{shiftId}`. Uma série gera um aviso só, que responde por todos os plantões futuros ainda sem resposta | confirmar, recusar, cancelar ou iniciar (o lembrete, só recusar, cancelar ou iniciar) |
-| Plano alterado (não medicação) | responsável e cuidadores | `plan_changed:{planItemVersionId}` | lido |
+| Plano alterado (não medicação) | responsável, profissionais e quem está na escala | `plan_changed:{planItemVersionId}` | lido |
 | Sinal (C8) | responsável | `care_signal:{signalId}` | "É importante" ou dispensar |
 | Entrou, saiu, mudou de papel | responsável e familiar | `family_changed:{membershipId}:{ms}` | lido |
 
@@ -162,7 +162,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - Dose registrada, com qualquer situação, resolve os avisos da dose (assunto `dose` + `taskId`).
 - Aviso resolvido some da caixa; só fica o que o dono fez por ele (`outcome`). Texto livre (dúvida, resposta, ocorrência, motivo) não é copiado para o aviso: o app o busca pela rota do assunto, com `subjectId`.
 - Perder um papel resolve as pendências que só ele atendia. Uma versão nova de item do plano resolve os avisos das anteriores.
-- Ações no servidor: `approve`, `reject`, `confirm_shift`, `decline_shift`, `reply`, `confirm_change`, `mark_important`, `dismiss`. `view` é navegação do app. Desfazer só existe para `approve` e `reject` (1 min); os outros pedidos recusados junto continuam recusados.
+- Ações no servidor: `approve`, `reject`, `confirm_shift`, `decline_shift`, `reply`, `confirm_change`, `mark_important`, `dismiss`, `checked` ("Está certo", no registro para conferir). `view` é navegação do app. Desfazer só existe para `approve` e `reject` (1 min); os outros pedidos recusados junto continuam recusados.
 - **Série:** o aviso tem o assunto `shift_series`; "Confirmar" e "Não posso" valem para todos os plantões futuros da série ainda sem resposta, e "Não posso" encerra a geração de novos dias. Para recusar um dia só, usa-se a Escala. O aviso sai quando não sobra plantão da série sem resposta. Os dias gerados depois não geram aviso novo (o "sem confirmação" da 4.2 os cobre).
 - Item resolvido por outro caminho não aceita ação (`action_not_available`); só o reenvio da própria, que devolve o item sem executar de novo (a resposta a dúvida segue, para recusar texto diferente). O desfecho é gravado na transação da ação. Confirmar uma versão do plano já em vigor resolve, para quem confirmou, as anteriores do item.
 - Desfazer a aprovação é recusado se o turno criado começou, foi cancelado ou trocado; desfazer a recusa exige que quem pediu ainda seja cuidador e que o horário continue vago.
@@ -196,7 +196,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 - O atraso vence 24 h depois do horário previsto (o job o resolve; a dose segue sem registro no dia e no resumo). Antes disso, sai com o registro, ou se o item for suspenso ou excluído. Corrigido o registro para "não feito", perde o "Feito com atraso".
 - Confirmar o turno não tira o lembrete de 1 h nem o "não iniciado"; iniciar ou cancelar tira.
 - Os três tipos `late_*` de dose agrupam em `late_group`.
-- Turno vago é o vago de cobertura que começa em menos de 24 h, para pacientes com cuidador; assunto `paciente:início`. O vago de mais de 24 h é cortado nas meias-noites do paciente, um aviso por dia. Coberto ou começado, o aviso é apagado, para avisar de novo se o horário voltar a vagar. `volunteer` pede o bloco inteiro, usa o id do aviso como id do pedido e não é oferecido a menos de 6 h do início.
+- Turno vago é o vago de cobertura que começa em menos de 24 h, para pacientes com duas pessoas ou mais; assunto `paciente:início`. O vago de mais de 24 h é cortado nas meias-noites do paciente, um aviso por dia. Coberto ou começado, o aviso é apagado, para avisar de novo se o horário voltar a vagar. `volunteer` pede o bloco inteiro, usa o id do aviso como id do pedido e não é oferecido a menos de 6 h do início.
 - `start_shift` é do app, como `view`: ele usa a rota de iniciar turno, que resolve o aviso.
 - Medido na revisão, com 1.000 pacientes de 5 itens: rodada sem novidade em cerca de 0,2 s, sem travar ninguém; rodada com novidade para todos, de 13 a 18 s, um paciente por vez.
 - O resumo traz tarefas até as 20h (feitas, não feitas, sem registro), número de ocorrências e vagos dos próximos 7 dias, sem nomes nem texto livre, igual para todos.

@@ -161,7 +161,7 @@ public sealed partial class PatientTests
     public async Task C8_3_Modelo_fica_sabendo_o_desfecho_da_proposta(string answer, string outcome)
     {
         var team = await TeamAsync();
-        var card = await ProposeMemoryAsync(team.Owner, team.PatientId);
+        var card = await ProposeRemedyAsync(team.Owner, team.PatientId);
         if (answer == "confirm")
         {
             await ReadAsync(await ConfirmProposalAsync(team.Owner, team.PatientId, card));
@@ -174,7 +174,7 @@ public sealed partial class PatientTests
         await ReadAsync(await SendAsync(team.Owner, team.PatientId, "E então?"));
 
         var context = Text(_model.Requests[^1]["messages"]!.AsArray()[^1]!, "content");
-        Assert.Contains($"\"ferramenta\":\"propose_memory_change\",\"desfecho\":\"{outcome}\"", context);
+        Assert.Contains($"\"ferramenta\":\"propose_plan_change\",\"desfecho\":\"{outcome}\"", context);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed partial class PatientTests
     {
         var team = await TeamAsync();
         _model.Call("record_care", CareInput("hygiene"));
-        _model.Call("propose_memory_change", new { newText = "Gosta de café." });
+        _model.Call("propose_plan_change", PlanInput("create", fields: NewRemedyFields()));
         _model.Say("Gravei.");
 
         var reply = await ReadAsync(await SendAsync(team.Caregiver, team.PatientId, Ask));

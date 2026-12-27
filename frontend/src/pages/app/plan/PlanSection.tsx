@@ -7,7 +7,6 @@ type PlanSectionProps = {
   count?: number
   // Recolhida até a pessoa abrir (ex.: "Suspensas").
   collapsible?: boolean
-  action?: ReactNode // botão ao lado do título
   children: ReactNode // os <li> da lista
 }
 
@@ -15,7 +14,6 @@ export default function PlanSection({
   title,
   count,
   collapsible = false,
-  action,
   children,
 }: PlanSectionProps) {
   const [open, setOpen] = useState(!collapsible)
@@ -42,10 +40,7 @@ export default function PlanSection({
           </button>
         </h2>
       ) : (
-        <div className={styles.titleRow}>
-          <h2 className={`label ${styles.heading}`}>{heading}</h2>
-          {action}
-        </div>
+        <h2 className={`label ${styles.heading}`}>{heading}</h2>
       )}
       {open && (
         <ul id={listId} className={styles.list}>

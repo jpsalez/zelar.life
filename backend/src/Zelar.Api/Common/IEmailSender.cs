@@ -5,7 +5,7 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken);
 }
 
-/// <summary>Envio simulado até haver fornecedor.</summary>
+/// <summary>Envio simulado sem <c>Email:Host</c>.</summary>
 public class FakeEmailSender(ILogger<FakeEmailSender> logger, IHostEnvironment environment) : IEmailSender
 {
     public Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken)

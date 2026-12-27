@@ -24,7 +24,7 @@ export default function DeletePatient({
         Em 7 dias apagamos tudo sobre {name}, inclusive arquivos, para toda a
         equipe. Até lá dá para desfazer.
       </p>
-      <button type="button" className={styles.textButton} onClick={onDownload}>
+      <button type="button" className="text-action" onClick={onDownload}>
         Baixar os dados antes
       </button>
       <Field label={`Digite ${name} para confirmar`}>

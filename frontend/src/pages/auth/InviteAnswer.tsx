@@ -9,7 +9,6 @@ import {
 import FormError from '../../components/FormError.tsx'
 import { useAction } from '../../hooks/useAction.ts'
 import { useHomePath } from '../../hooks/useHomePath.ts'
-import patientStyles from '../app/patient/Patient.module.css'
 import SignOutConfirm from '../app/sync/SignOutConfirm.tsx'
 import { useSignOut } from '../app/sync/useSignOut.ts'
 import styles from './auth.module.css'
@@ -82,11 +81,7 @@ export default function InviteAnswer({
       )}
       <p className={styles.footer}>
         Você está como {user.email}.{' '}
-        <button
-          type="button"
-          className={patientStyles.textButton}
-          onClick={leaving.request}
-        >
+        <button type="button" className="text-action" onClick={leaving.request}>
           Não é você? Sair
         </button>
       </p>

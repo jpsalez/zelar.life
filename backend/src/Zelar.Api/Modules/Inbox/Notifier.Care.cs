@@ -8,7 +8,7 @@ namespace Zelar.Api.Modules.Inbox;
 /// <summary>Plano de cuidados e equipe.</summary>
 public static partial class Notifier
 {
-    /// <summary>A mudança de um remédio pede "Vi a mudança" aos cuidadores; a de rotina só informa.</summary>
+    /// <summary>A mudança de um remédio pede "Vi a mudança" a quem cuida; a de rotina só informa.</summary>
     public static async Task PlanChangedAsync(
         ZelarDbContext database, PlanItem item, PlanItemVersion version, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -23,13 +23,46 @@ public static partial class Notifier
         var (kind, key, title) = isMedication
             ? (InboxKind.MedicationChanged, "medication_changed", "Mudança de medicação")
             : (InboxKind.PlanChanged, "plan_changed", "Plano alterado");
-        Role[] roles = isMedication ? [Role.Caregiver] : [Role.Responsible, Role.Caregiver];
+        IEnumerable<Guid> recipients = await CaringAsync(
+            database, item.PatientId, version.AuthorUserId, now, cancellationToken);
+        if (!isMedication)
+        {
+            recipients = recipients.Union(await MembersAsync(
+                database, item.PatientId, version.AuthorUserId, cancellationToken, Role.Responsible));
+        }
+
         await NotifyAsync(
             database,
             new(item.PatientId, kind, SubjectTypes.PlanVersion, version.Id.ToString(), $"{key}:{version.Id}", title,
                 PlanText.Heading(item.Kind, version), now),
-            await MembersAsync(database, item.PatientId, version.AuthorUserId, cancellationToken, roles), now,
-            cancellationToken);
+            recipients, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Quem lida com o dia a dia, menos o autor: os profissionais e quem está na escala; sem ninguém, os
+    /// responsáveis; sem outro responsável, todos.
+    /// </summary>
+    private static async Task<Guid[]> CaringAsync(
+        ZelarDbContext database, Guid patientId, Guid authorId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var members = await database.Memberships.AsNoTracking()
+            .Where(member => member.PatientId == patientId && member.RemovedAt == null && member.UserId != authorId)
+            .ToListAsync(cancellationToken);
+        var scheduled = await database.Shifts
+            .Where(shift => shift.PatientId == patientId && shift.CanceledAt == null && shift.EndedAt == null
+                && (shift.StartedAt != null || shift.PlannedEnd > now))
+            .Select(shift => shift.UserId)
+            .ToListAsync(cancellationToken);
+        var caring = members
+            .Where(member => Membership.IsProfessional(member.Roles) || scheduled.Contains(member.UserId))
+            .ToList();
+        if (caring.Count == 0)
+        {
+            caring = [.. members.Where(member => member.Roles.Contains(Role.Responsible))];
+        }
+
+        return [.. (caring.Count > 0 ? caring : members).Select(member => member.UserId)];
     }
 
     /// <summary>

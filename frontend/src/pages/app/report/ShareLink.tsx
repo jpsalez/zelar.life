@@ -62,7 +62,7 @@ export default function ShareLink({ report, onSave, onStale }: ShareLinkProps) {
       <>
         <button
           type="button"
-          className="button button-secondary"
+          className="button"
           disabled={create.pending}
           onClick={create.run}
         >
@@ -80,12 +80,12 @@ export default function ShareLink({ report, onSave, onStale }: ShareLinkProps) {
         Vale até {formatMoment(link.expiresAt)}. Quem tiver o link abre sem
         senha.
       </p>
-      <div className={patientStyles.rowActions}>
+      <div className={styles.actions}>
         {/* Fora de contexto seguro não há `clipboard`. */}
         {navigator.clipboard && (
           <button
             type="button"
-            className="button button-secondary"
+            className="button"
             onClick={() => copy(link.url)}
           >
             Copiar link
@@ -93,7 +93,7 @@ export default function ShareLink({ report, onSave, onStale }: ShareLinkProps) {
         )}
         <button
           type="button"
-          className={patientStyles.textButton}
+          className="button button-secondary"
           onClick={() => setRevoking(true)}
         >
           Cancelar link

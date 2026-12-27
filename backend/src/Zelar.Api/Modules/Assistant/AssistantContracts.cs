@@ -7,8 +7,12 @@ using Zelar.Api.Common;
 namespace Zelar.Api.Modules.Assistant;
 
 /// <param name="ChoiceOf">A pergunta que este texto responde.</param>
+/// <param name="Screen">De que tela a pessoa falou: ajuda a entender o pedido, nunca é permissão.</param>
 public record MessageDraft(
-    Guid Id, [property: Required, StringLength(MessageDraft.MaxTextLength)] string Text, Guid? ChoiceOf = null)
+    Guid Id, [property: Required, StringLength(MessageDraft.MaxTextLength)] string Text, Guid? ChoiceOf = null,
+    [property: AllowedValues(
+        null, "tasks", "schedule", "inbox", "handoff", "plan", "supplies", "report", "file", "care")]
+    string? Screen = null)
 {
     public const int MaxTextLength = 4000;
 }

@@ -72,14 +72,34 @@ public sealed partial class PatientTests
         Assert.Equal(["medication_changed", "medication_changed"], await NoticeKindsAsync(team.Caregiver));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sem_profissional_a_mudanca_de_remedio_avisa_o_resto_da_familia(bool authorIsScheduled)
+    {
+        var (owner, ownerId) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        var (family, _) = await AddNewMemberAsync(patientId, Role.Family);
+        if (authorIsScheduled)
+        {
+            await ScheduleAsync(owner, patientId, NewShift(ownerId, Local(3, 8), Local(3, 16)));
+        }
+
+        await AddItemAsync(owner, patientId, "medications", NewMedication());
+
+        Assert.Contains("medication_changed", await NoticeKindsAsync(family));
+        Assert.DoesNotContain("medication_changed", await NoticeKindsAsync(owner));
+    }
+
     [Fact]
-    public async Task Quem_perde_o_papel_nao_fica_com_pendencia()
+    public async Task Quem_sai_do_cuidado_nao_fica_com_pendencia()
     {
         var team = await TeamAsync();
         await ScheduleAsync(team.Owner, team.PatientId, NewShift(team.CaregiverId, Local(3, 8), Local(3, 16)));
         await AddItemAsync(team.Owner, team.PatientId, "medications", NewMedication());
 
-        await ReadAsync(await ChangeRolesAsync(team.Owner, team.PatientId, team.CaregiverId, "family"));
+        await ReadAsync(await team.Owner.DeleteAsync(
+            Route(team.PatientId, $"members/{team.CaregiverId}"), Cancellation));
 
         Assert.Equal(0, (await GetAsync(team.Caregiver, $"{Inbox}/pending-count"))["count"]!.GetValue<int>());
     }

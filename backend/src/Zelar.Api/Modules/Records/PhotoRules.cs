@@ -1,18 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
-using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Records;
 
 public static class PhotoRules
 {
-    /// <summary>Responsável e cuidador veem todas; o familiar, só as que enviou (contrato 3.9).</summary>
+    /// <summary>Quem está no cuidado vê todas; quem saiu, só as que enviou.</summary>
     public static IQueryable<Photo> VisibleTo(this IQueryable<Photo> photos, ZelarDbContext database, Guid userId) =>
         photos.Where(photo => photo.UploadedByUserId == userId || database.Memberships.Any(
             membership => membership.PatientId == photo.PatientId && membership.UserId == userId
-                && membership.RemovedAt == null
-                && (membership.Roles.Contains(Role.Responsible) || membership.Roles.Contains(Role.Caregiver))));
+                && membership.RemovedAt == null));
 
     /// <summary>O tipo vem do conteúdo, e o que se grava ou se envia à IA já vai sem metadados.</summary>
     public static async Task<(string ContentType, byte[] Content)> ReadImageAsync(

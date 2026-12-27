@@ -83,6 +83,7 @@ public static class InboxActions
         InboxAction.Volunteer => "se prontificou",
         InboxAction.Buy => "assumiu",
         InboxAction.Arrived => "marcou que chegou",
+        InboxAction.Checked => "conferiu",
         _ => throw NotAvailable(),
     };
 
@@ -126,8 +127,17 @@ public static class InboxActions
             InboxAction.Arrived => ShoppingWriter.ActAsync(
                 database, userId, patientId, new(subjectId, SupplyAction.Complete, now), fromOutbox: false, now,
                 cancellationToken),
+            InboxAction.Checked => CheckAsync(database, item, now, cancellationToken),
             _ => throw NotAvailable(),
         };
+    }
+
+    /// <summary>Conferido por um responsável, o aviso sai da caixa dos outros também.</summary>
+    private static async Task CheckAsync(
+        ZelarDbContext database, InboxItem item, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await Notifier.CheckedAsync(database, [item.DedupKey], now, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Pede o vago que começa na hora do aviso; o id do item torna o reenvio o mesmo pedido.</summary>

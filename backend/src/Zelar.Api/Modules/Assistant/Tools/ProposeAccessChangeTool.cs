@@ -35,12 +35,13 @@ public class ProposeAccessChangeTool(ZelarDbContext database, Proposer proposer,
         ["operation"] = ToolInput.Schema(ToolInput.OneOf<AccessOperation>()),
         ["memberOrInviteId"] = ToolInput.Described("De get_schedule; vazio em invite."),
         ["name"] = ToolInput.Described("Só em invite: o nome."),
-        ["relation"] = ToolInput.Described("Só em invite: a relação com o paciente, como neto."),
+        ["relation"] = ToolInput.Described("Só em invite: a relação que a pessoa disse, como neto ou primo da Carla."),
         ["contact"] = ToolInput.Described("Só em invite: o celular ou o e-mail que a pessoa disse."),
         ["roles"] = ToolInput.Schema(new
         {
             type = "array",
-            description = "Em invite e roles: os papéis que a pessoa terá.",
+            description = "Em invite e roles: os papéis que a pessoa terá. Quem é da família: family; profissional: "
+                + "caregiver; quem organiza o cuidado: também responsible.",
             items = ToolInput.OneOf<Role>(),
         }),
     };
@@ -52,9 +53,8 @@ public class ProposeAccessChangeTool(ZelarDbContext database, Proposer proposer,
     {
         var operation = RecordCareData.Choice<AccessOperation>(call.Optional("operation"))
             ?? throw RecordRules.Invalid();
-        Role[] roles = [.. call.Texts("roles")
-            .Select(role => RecordCareData.Choice<Role>(role) ?? throw RecordRules.Invalid())
-            .Distinct().Order()];
+        var roles = Membership.Complete(call.Texts("roles")
+            .Select(role => RecordCareData.Choice<Role>(role) ?? throw RecordRules.Invalid()));
         if (operation == AccessOperation.Invite)
         {
             var invitation = new InvitationRequest(
@@ -171,15 +171,14 @@ public class ProposeAccessChangeTool(ZelarDbContext database, Proposer proposer,
         Guid patientId, Guid userId, Role[] had, Role[] keeps, CancellationToken cancellationToken)
     {
         var effects = "";
-        if (had.Contains(Role.Caregiver) && !keeps.Contains(Role.Caregiver))
+        if (keeps.Length == 0)
         {
             effects += "; os turnos futuros ficam sem ninguém e os pedidos de horário são cancelados";
-        }
-
-        if (keeps.Length == 0 && await database.Shifts.Active().AnyAsync(
-            shift => shift.PatientId == patientId && shift.UserId == userId, cancellationToken))
-        {
-            effects += "; o turno em andamento é encerrado";
+            if (await database.Shifts.Active().AnyAsync(
+                shift => shift.PatientId == patientId && shift.UserId == userId, cancellationToken))
+            {
+                effects += "; o turno em andamento é encerrado";
+            }
         }
 
         if (!had.Contains(Role.Responsible) || keeps.Contains(Role.Responsible))

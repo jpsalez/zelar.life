@@ -1,81 +1,62 @@
-import { Download } from 'lucide-react'
-import { useState } from 'react'
-import { hasCode } from '../../../api/http.ts'
-import { confirmReview, downloadPdf, getReport } from '../../../api/reports.ts'
+import { TriangleAlert } from 'lucide-react'
+import { confirmReview } from '../../../api/reports.ts'
 import FormError from '../../../components/FormError.tsx'
 import InlineNotice from '../../../components/InlineNotice.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import { formatMoment } from '../../../utils/date.ts'
-import { saveFile } from '../../../utils/saveFile.ts'
-import CheckRow from '../patient/CheckRow.tsx'
 import patientStyles from '../patient/Patient.module.css'
 import styles from './Report.module.css'
-import type { EditingProps } from './ReportView.tsx'
-import ShareLink from './ShareLink.tsx'
+import ReportDelivery, { type DeliveryProps } from './ReportDelivery.tsx'
 import { useSave } from './useSave.ts'
 
-// "Li e conferi" e, depois dele, o PDF e o link.
-export default function ReviewPanel({ report, onSave }: EditingProps) {
-  const { conflict, save } = useSave(onSave)
-  // Por que a tela mudou sozinha: a conferência ou o link caiu em outro lugar.
-  const [stale, setStale] = useState('')
+type ReviewPanelProps = DeliveryProps & { onReviewed: () => void }
 
-  async function showSaved(reason: string) {
-    await onSave(() => getReport(report.id))
-    setStale(reason)
+// "Li e conferi" e, depois dele, o link e o PDF.
+export default function ReviewPanel({
+  stale,
+  onReviewed,
+  ...delivery
+}: ReviewPanelProps) {
+  const { report, onSave, onClearStale } = delivery
+  const { conflict, save } = useSave(onSave)
+  const review = useAction(async () => {
+    onClearStale()
+    if (await save(() => confirmReview(report))) onReviewed()
+  })
+
+  if (report.reviewedAt) {
+    return (
+      <section className={`card ${styles.sheet} ${styles.panel}`}>
+        <InlineNotice message={conflict || stale} />
+        <p>
+          Conferido por {report.reviewedBy}, {formatMoment(report.reviewedAt)}
+        </p>
+        <ReportDelivery {...delivery} />
+      </section>
+    )
   }
 
-  const review = useAction(async () => {
-    setStale('')
-    await save(() => confirmReview(report))
-  })
-  const download = useAction(async () => {
-    setStale('')
-    try {
-      const { blob, name } = await downloadPdf(report.id)
-      saveFile(blob, name ?? 'relatorio.pdf')
-    } catch (error) {
-      if (!hasCode(error, 'review_required')) throw error
-      await showSaved((error as Error).message)
-    }
-  })
-  const reviewed = Boolean(report.reviewedAt)
-
   return (
-    <section className={styles.sheet}>
+    <section className={`${styles.review} ${styles.panel}`}>
       <InlineNotice message={conflict || stale} />
-      <CheckRow
-        title="Li e conferi"
-        text={
-          report.reviewedAt
-            ? `${report.reviewedBy}, ${formatMoment(report.reviewedAt)}`
-            : 'Marque Li e conferi para baixar.'
-        }
-        checked={reviewed}
-        disabled={reviewed || review.pending}
-        onChange={() => review.run()}
-      />
-      <FormError message={review.error} />
-      {reviewed && (
+      <div className={styles.reviewText}>
+        <h2>
+          <TriangleAlert size={22} aria-hidden />
+          {report.withoutAi ? 'Falta conferir' : 'Feito por IA'}
+        </h2>
         <p className={patientStyles.soft}>
-          Este relatório tem dados de saúde. Envie só a quem deve ver.
-          {report.noteIds.length > 0 &&
-            ' Inclui assuntos delicados com nome de quem escreveu.'}
+          Leia antes de mandar. O link e o PDF aparecem depois.
         </p>
-      )}
+      </div>
+      <FormError message={review.error} />
       <button
         type="button"
         className="button"
-        disabled={!reviewed || download.pending}
-        onClick={download.run}
+        disabled={review.pending}
+        onClick={review.run}
       >
-        <Download size={20} aria-hidden />
-        Baixar PDF
+        Li e conferi
       </button>
-      <FormError message={download.error} />
-      {reviewed && (
-        <ShareLink report={report} onSave={onSave} onStale={showSaved} />
-      )}
     </section>
   )
 }

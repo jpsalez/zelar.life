@@ -1,4 +1,3 @@
-import { Pencil } from 'lucide-react'
 import type { Shift } from '../../../api/schedule.ts'
 import styles from './CardContent.module.css'
 import { periodLabel, repeatLabel } from './dates.ts'
@@ -35,30 +34,43 @@ export default function ShiftDetail({
         <p className={styles.subtitle}>Repete: {repeatLabel(shift.repeat)}</p>
       )}
       {onConfirm && (
-        <button type="button" className="button" onClick={onConfirm}>
+        <button
+          type="button"
+          className={`button ${styles.primary}`}
+          onClick={onConfirm}
+        >
           Confirmar
         </button>
       )}
-      {onDecline && (
-        <button type="button" className={styles.link} onClick={onDecline}>
-          Não posso
-        </button>
-      )}
-      {onEdit && (
-        <ul className={styles.actions}>
-          <li>
-            <button type="button" onClick={onEdit}>
-              <Pencil size={22} aria-hidden />
-              Editar
-            </button>
-          </li>
-        </ul>
-      )}
-      {onCancel && (
-        <button type="button" className={styles.link} onClick={onCancel}>
-          Cancelar turno
-        </button>
-      )}
+      <div className={styles.actions}>
+        {onDecline && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onDecline}
+          >
+            Não posso
+          </button>
+        )}
+        {onCancel && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onCancel}
+          >
+            Cancelar turno
+          </button>
+        )}
+        {onEdit && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onEdit}
+          >
+            Editar
+          </button>
+        )}
+      </div>
     </>
   )
 }

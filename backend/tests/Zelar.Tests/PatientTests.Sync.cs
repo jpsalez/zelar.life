@@ -36,7 +36,7 @@ public sealed partial class PatientTests
         Assert.Equal(["accepted", "accepted", "accepted"], first.Select(result => Text(result, "outcome")));
         Assert.Equal(["duplicate", "duplicate", "duplicate"], second.Select(result => Text(result, "outcome")));
         Assert.Equal(afterFirst, await DatabaseStateAsync(patientId));
-        Assert.Equal(["medication_missed"], await NoticeKindsAsync(watcher));
+        Assert.Equal(["medication_changed", "medication_missed"], await NoticeKindsAsync(watcher));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed partial class PatientTests
         var results = await SendAsync(owner, Item(patientId, NewDose(taskId)), Item(patientId, NewDose(taskId)));
 
         Assert.Equal("""["overLimit"]""", results[1]["flags"]!.ToJsonString());
-        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
+        Assert.Equal(["medication_changed", "record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public sealed partial class PatientTests
 
         Assert.Equal("""["planChanged"]""", results[0]["flags"]!.ToJsonString());
         Assert.Equal("accepted", Text(results[1], "outcome"));
-        Assert.Equal(["record_to_check"], await NoticeKindsAsync(watcher));
+        Assert.Equal(["medication_changed", "medication_changed", "record_to_check"], await NoticeKindsAsync(watcher));
     }
 
     [Theory]

@@ -2,7 +2,6 @@ import { useOutletContext } from 'react-router'
 import type { User } from '../../api/auth.ts'
 import type { Patient } from '../../api/care.ts'
 import type { Emergency } from '../../api/emergency.ts'
-import type { Task } from '../../api/records.ts'
 
 export type Shift = { startedAt: string }
 export type ActiveShift = Shift & { id: string; patientId: string }
@@ -12,8 +11,8 @@ export type AppContext = {
   patients: Patient[]
   patient: Patient
   selectPatient: (id: string) => void
-  today: string // fixo desde que o app abriu
-  todayTasks: Task[] | null
+  today: string // no fuso do paciente; vira à meia-noite
+  revision: number // muda quando algo foi gravado, para buscar de novo
   shift: Shift | null // o turno, se for do paciente atual
   activeShift: ActiveShift | null
   shiftElsewhere: string | null // nome de quem tem o turno, se for outro
@@ -23,6 +22,7 @@ export type AppContext = {
   refreshShift: () => void
   refreshSummary: () => void
   pendingCount: number // avisos que precisam de você
+  openTalk: (message?: string) => void // fala ou escreve na própria tela
   callEmergency: () => void
   checkEmergency: () => void // mostra a que o servidor disparou
   // Sem internet, a regra fixa dispara no aparelho; o id é o da mensagem,

@@ -151,9 +151,13 @@ public static class ShiftRequestWriter
         }
 
         // Depois da recusa, o horário pode ter sido preenchido e quem pediu, saído.
-        await ScheduleWriter.RequireCaregiverAsync(database, patient.Id, request.UserId, cancellationToken);
-        await RequireVacantAsync(database, patient, new(request.Start, request.End), now, cancellationToken);
+        await ScheduleWriter.RequireMemberAsync(database, patient.Id, request.UserId, cancellationToken);
+        await RequireVacantAsync(database, patient, Remaining(request, now), now, cancellationToken);
     }
+
+    /// <summary>O que ainda falta do horário pedido: o vago em andamento pode ser aprovado bem depois do início.</summary>
+    private static TimeRange Remaining(ShiftRequest request, DateTimeOffset now) =>
+        new(request.Start <= now ? PatientTime.ToMinute(now) : request.Start, request.End);
 
     public static ApiError UndoExpired() => new(409, "undo_expired", "Não dá mais para desfazer.");
 
@@ -168,8 +172,11 @@ public static class ShiftRequestWriter
             return sameId.PatientId == patientId && sameId.UserId == userId ? sameId : throw ClientIds.InUse();
         }
 
-        var pending = await database.ShiftRequests.SingleOrDefaultAsync(
-            entity => entity.PatientId == patientId && entity.UserId == userId && entity.Start == period.Start
+        // Em andamento, o início é o "agora" de cada tela: vale o pedido já feito para o mesmo fim.
+        var ongoing = ScheduleRules.IsOngoing(period, now);
+        var pending = await database.ShiftRequests.FirstOrDefaultAsync(
+            entity => entity.PatientId == patientId && entity.UserId == userId
+                && (entity.Start == period.Start || (ongoing && entity.Start <= now))
                 && entity.End == period.End && entity.Status == ShiftRequestStatus.Pending,
             cancellationToken);
         if (pending is null || pending.ExpiresAt > now)
@@ -186,7 +193,10 @@ public static class ShiftRequestWriter
 
     private static ShiftRequest NewRequest(Guid id, Guid patientId, Guid userId, TimeRange period, DateTimeOffset now)
     {
-        var expiresAt = ScheduleRules.RequestExpiry(now, period.Start);
+        // Com o vago em andamento não há 6 h de antecedência: o pedido vale até ele acabar.
+        var expiresAt = ScheduleRules.IsOngoing(period, now)
+            ? period.End
+            : ScheduleRules.RequestExpiry(now, period.Start);
         return expiresAt <= now
             ? throw new ApiError(
                 409, "request_too_late",
@@ -208,8 +218,9 @@ public static class ShiftRequestWriter
         ZelarDbContext database, Guid actorId, Patient patient, ShiftRequest request, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await RequireVacantAsync(database, patient, new(request.Start, request.End), now, cancellationToken);
-        var input = new ShiftInput(request.UserId, request.Start, request.End, new NoRepeat());
+        var period = Remaining(request, now);
+        await RequireVacantAsync(database, patient, period, now, cancellationToken);
+        var input = new ShiftInput(request.UserId, period.Start, period.End, new NoRepeat());
         var shift = (await ScheduleWriter.AddAsync(database, actorId, patient, input, now, cancellationToken))[0];
         // Quem pediu já confirmou ao pedir.
         shift.ConfirmedAt = now;
@@ -243,7 +254,7 @@ public static class ShiftRequestWriter
         ZelarDbContext database, Patient patient, TimeRange period, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (period.Start <= now
+        if ((period.Start <= now && !ScheduleRules.IsOngoing(period, now))
             || !await ScheduleQueries.IsVacantAsync(database, patient, period, now, cancellationToken))
         {
             throw new ApiError(409, "not_vacant", "Este horário não está mais vago.");

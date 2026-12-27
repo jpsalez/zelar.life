@@ -1,31 +1,44 @@
 import Sheet from '../../../components/Sheet.tsx'
+import { keyOf, type OutboxItem } from '../../../offline/outbox.ts'
+import { formatMoment } from '../../../utils/date.ts'
 import dialogStyles from '../plan/DialogForm.module.css'
+import { KINDS } from './kinds.ts'
+import styles from './Sync.module.css'
 
 type SignOutConfirmProps = {
-  unsent: number // 0 fecha
+  open: boolean
+  unsent: OutboxItem[]
   onStay: () => void
   onLeave: () => void
 }
 
 // Sair apaga o que está no aparelho: com envios pendentes, confirma (spec 15).
 export default function SignOutConfirm({
+  open,
   unsent,
   onStay,
   onLeave,
 }: SignOutConfirmProps) {
+  const total = unsent.length
+
   return (
-    <Sheet
-      open={unsent > 0}
-      size="dialog"
-      title="Sair da conta?"
-      onClose={onStay}
-    >
+    <Sheet open={open} size="dialog" title="Sair da conta?" onClose={onStay}>
       <div className={dialogStyles.dialog}>
         <p className={dialogStyles.text}>
-          {unsent === 1
+          {total === 1
             ? 'Há 1 registro não enviado. Sair apaga esse registro.'
-            : `Há ${unsent} registros não enviados. Sair apaga esses registros.`}
+            : `Há ${total} registros não enviados. Sair apaga esses registros.`}
         </p>
+        <ul className={styles.unsent}>
+          {unsent.map((item) => (
+            <li key={keyOf(item)}>
+              {item.title}
+              <small>
+                {KINDS[item.kind]} · {formatMoment(item.occurredAt)}
+              </small>
+            </li>
+          ))}
+        </ul>
         <div className={dialogStyles.actions}>
           <button
             type="button"

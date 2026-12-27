@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 
@@ -8,14 +10,17 @@ namespace Zelar.Api.Modules.Inbox;
 
 public record RegisterDeviceRequest(
     [Required(ErrorMessage = "Informe o token do aparelho.")]
-    [StringLength(512, ErrorMessage = "Token inválido.")]
+    [StringLength(2048, ErrorMessage = "Token inválido.")]
     [RegularExpression(@"^[^/\s]+$", ErrorMessage = "Token inválido.")]
     string PushToken,
-    [AllowedValues(Device.Android, ErrorMessage = "Só o app Android recebe notificações.")]
+    [AllowedValues(Device.Android, Device.Web, ErrorMessage = "Aparelho desconhecido.")]
     string Platform,
     [Required(ErrorMessage = "Informe a versão do app.")]
     [StringLength(30, ErrorMessage = "Use até 30 caracteres.")]
     string AppVersion);
+
+/// <summary>Nulo quando o servidor não está configurado para enviar.</summary>
+public record PushKeyResponse(string? PublicKey);
 
 public static class DeviceEndpoints
 {
@@ -24,6 +29,7 @@ public static class DeviceEndpoints
 
     public static void MapDevices(this IEndpointRouteBuilder api)
     {
+        api.MapGet("/devices/key", (IOptions<WebPushOptions> options) => new PushKeyResponse(options.Value.PublicKey));
         api.MapPut("/devices", RegisterAsync);
         api.MapDelete("/devices/{pushToken}", RemoveAsync);
     }
@@ -35,6 +41,11 @@ public static class DeviceEndpoints
         RegisterDeviceRequest request, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
         CancellationToken cancellationToken)
     {
+        if (request.Platform == Device.Web && WebPushSubscription.Parse(request.PushToken) is null)
+        {
+            throw new ApiError(400, "validation", "Este navegador não é aceito para notificações.");
+        }
+
         var userId = principal.UserId();
         await database.Database.ExecuteSqlAsync(
             $"""

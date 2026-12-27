@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shopping;
 
@@ -22,6 +23,12 @@ public static class SavedCards
                 Of((await database.Accounts.FindAsync([action.EntityId], cancellationToken))!, action.Tool, zone),
             nameof(ShoppingItem) =>
                 Of((await database.ShoppingItems.FindAsync([action.EntityId], cancellationToken))!, action),
+            nameof(PatientFact) => new(
+                "fact", "Aprendi",
+                (await database.PatientFacts.FindAsync([action.EntityId], cancellationToken))!.Text),
+            nameof(PlanItem) => Of(
+                await PlanQueries.ItemAsync(database, action.PatientId, action.EntityId, cancellationToken)),
+            nameof(HandoffNote) => await AddHandoffNoteTool.CardAsync(database, action, cancellationToken),
             _ => Of((await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!, zone),
         };
     }
@@ -38,6 +45,16 @@ public static class SavedCards
         return new("supply", item.Title, Join([done, item.Quantity, item.Notes, item.Urgent ? "urgente" : null]));
     }
 
+    /// <summary>A tarefa de um dia só, como foi criada ou está.</summary>
+    private static Saved Of(PlanItem item)
+    {
+        var data = (RoutineItemData)PlanQueries.Read(item.Kind, PlanRules.Latest(item.Versions).Data);
+        var day = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Tarefa para {((Once)data.Recurrence).Date:dd/MM} às {((FixedTime)data.Timing).Time}");
+        return new("record", data.Name, Join([day, data.Instructions]));
+    }
+
     private static Saved Of(CareRecord record, TimeZoneInfo zone)
     {
         var data = JsonSerializer.Deserialize<RecordData>(record.Data, ApiJson.Options)!;
@@ -47,7 +64,8 @@ public static class SavedCards
             DoseTime(record),
             // Sem o fato, os valores são só os neutros.
             RecordMarks.IsTaken(record.Status) ? Describe(record, data) : null,
-            record.Reason is null ? null : $"motivo: {record.Reason}",
+            record.Reason is null ? null
+                : $"{(record.Status == RecordStatus.Done ? "motivo do atraso" : "motivo")}: {record.Reason}",
             record.Note,
             record.OffShift ? "fora do turno" : null,
             record.ByFamily ? "registrado por familiar" : null,

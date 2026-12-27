@@ -24,7 +24,7 @@ export default function NewPatient() {
     return (
       <div className={styles.page}>
         <p className={styles.soft}>
-          Só o familiar responsável cadastra um paciente.
+          Só quem organiza o cuidado cadastra um paciente.
         </p>
       </div>
     )
@@ -32,65 +32,67 @@ export default function NewPatient() {
 
   return (
     // `data-choose-patient`: esconde o nome do paciente atual na barra.
-    <div className={styles.page} data-choose-patient>
+    <div className={`${styles.page} ${styles.centered}`} data-choose-patient>
       <h1 className={styles.heading}>Adicionar familiar</h1>
-      <ol className={styles.steps}>
-        {STEPS.map((label, index) => (
-          <li key={label} aria-current={index === step ? 'step' : undefined}>
-            {index + 1} {label}
-          </li>
-        ))}
-      </ol>
+      <div className={styles.narrow}>
+        <ol className={styles.steps}>
+          {STEPS.map((label, index) => (
+            <li key={label} aria-current={index === step ? 'step' : undefined}>
+              {index + 1} {label}
+            </li>
+          ))}
+        </ol>
 
-      {step === 0 && (
-        <>
-          <EditForm
-            fields={newPatientFields()}
-            submitLabel="Continuar"
-            onSubmit={async (values) => setIdentity(newPatientFrom(values))}
-          />
-          <Link to="/pacientes" className={styles.textButton}>
-            Cancelar
-          </Link>
-        </>
-      )}
+        {step === 0 && (
+          <>
+            <EditForm
+              fields={newPatientFields()}
+              submitLabel="Continuar"
+              onSubmit={async (values) => setIdentity(newPatientFrom(values))}
+            />
+            <Link to="/pacientes" className="text-action">
+              Cancelar
+            </Link>
+          </>
+        )}
 
-      {step === 1 && identity && (
-        <>
-          <ConsentForm
-            patientName={identity.nickname}
-            userName={user.name}
-            onSubmit={async (consent) => {
-              const { id } = await createPatient(identity, consent)
-              selectPatient(id)
-              navigate('.', { replace: true, state: { createdId: id } })
-            }}
-          />
-          <Link to="/pacientes" className={styles.textButton}>
-            Cancelar
-          </Link>
-        </>
-      )}
+        {step === 1 && identity && (
+          <>
+            <ConsentForm
+              patientName={identity.nickname}
+              userName={user.name}
+              onSubmit={async (consent) => {
+                const { id } = await createPatient(identity, consent)
+                selectPatient(id)
+                navigate('.', { replace: true, state: { createdId: id } })
+              }}
+            />
+            <Link to="/pacientes" className="text-action">
+              Cancelar
+            </Link>
+          </>
+        )}
 
-      {created && (
-        <div className={styles.detail}>
-          <p>{created.name} já está na sua lista. Agora monte o plano.</p>
-          <button
-            type="button"
-            className="button"
-            onClick={() => navigate('/plano')}
-          >
-            Montar o plano de cuidados
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => navigate('/familia')}
-          >
-            Convidar quem ajuda
-          </button>
-        </div>
-      )}
+        {created && (
+          <div className={styles.detail}>
+            <p>{created.name} já está na sua lista. Agora monte o plano.</p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => navigate('/plano')}
+            >
+              Montar o plano de cuidados
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => navigate('/familia')}
+            >
+              Convidar quem ajuda
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

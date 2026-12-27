@@ -20,7 +20,7 @@ export default function ChoosePatient() {
 
   function see({ id }: Patient) {
     selectPatient(id)
-    navigate('/tarefas')
+    navigate('/assistente')
   }
 
   function openFile({ id }: Patient) {
@@ -35,12 +35,12 @@ export default function ChoosePatient() {
         {patients.map((patient) => {
           const onShift = activeShift?.patientId === patient.id
           return (
-            <li key={patient.id} className={styles.card}>
+            <li key={patient.id} className={`card ${styles.patient}`}>
               <div className={styles.top}>
                 <h2>{patient.name}</h2>
                 <button
                   type="button"
-                  className={styles.file}
+                  className={`text-action ${styles.file}`}
                   aria-label={`Ver ficha de ${patient.name}`}
                   onClick={() => openFile(patient)}
                 >
@@ -103,7 +103,7 @@ export default function ChoosePatient() {
                     )}
                     <button
                       type="button"
-                      className={`link ${styles.file}`}
+                      className={`text-action ${styles.file}`}
                       onClick={() => see(patient)}
                     >
                       Só olhar
@@ -116,7 +116,10 @@ export default function ChoosePatient() {
         })}
       </ul>
       {canAddPatient(patients) && (
-        <Link to="/pacientes/novo" className="button button-secondary">
+        <Link
+          to="/pacientes/novo"
+          className={`button button-secondary ${styles.add}`}
+        >
           <UserPlus size={20} aria-hidden />
           Adicionar familiar
         </Link>

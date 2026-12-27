@@ -29,7 +29,8 @@ public class PlanTool(ZelarDbContext database, TimeProvider clock) : QueryTool(d
         }
 
         // Os contatos ficam de fora: telefone não vai ao modelo.
-        return new { plan.Medications, plan.Routines, plan.Notes };
+        var notes = plan.Notes.Select(note => new { note.Kind, note.Title, note.Text });
+        return new { plan.Medications, plan.Routines, notes };
     }
 
     /// <summary>Dentro de um objeto JSON o conversor de fuso não alcança.</summary>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NEEDS_INTERNET, UNREACHABLE } from '../../../api/transport.ts'
 import StatusMessage from '../../../components/StatusMessage.tsx'
-import { keyOf } from '../../../offline/outbox.ts'
+import { isStuck, keyOf } from '../../../offline/outbox.ts'
 import { flush } from '../../../offline/sender.ts'
 import { useOutbox } from '../../../offline/useOffline.ts'
 import patientStyles from '../patient/Patient.module.css'
@@ -27,7 +27,7 @@ export default function OutboxPage() {
   }
 
   return (
-    <div className={`${patientStyles.page} ${styles.page}`}>
+    <div className={`${patientStyles.page} ${patientStyles.centered}`}>
       <header className={patientStyles.head}>
         <h1>Envios</h1>
       </header>
@@ -64,7 +64,9 @@ export default function OutboxPage() {
       )}
       <RejectedSheet
         item={items.find(
-          (item) => keyOf(item) === openKey && item.status === 'rejected',
+          (item) =>
+            keyOf(item) === openKey &&
+            (item.status === 'rejected' || isStuck(item)),
         )}
         onClose={() => setOpenKey(null)}
       />

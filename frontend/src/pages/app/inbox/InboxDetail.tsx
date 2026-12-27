@@ -60,26 +60,26 @@ export default function InboxDetail({
     <div className={styles.detail}>
       {account && (
         <>
-          <p className={styles.soft}>
-            {account.author} · {formatMoment(account.at, zone)}
-          </p>
           <p className={styles.quote}>{account.text}</p>
           {account.involved && <p>Envolvidos: {account.involved}</p>}
+          <p className={styles.soft}>
+            {account.author}, {formatMoment(account.at, zone)}
+          </p>
         </>
       )}
       {question && (
         <>
-          <p className={styles.soft}>
-            {question.by} · {formatMoment(question.createdAt, zone)}
-          </p>
           <p className={styles.quote}>{question.text}</p>
+          <p className={styles.soft}>
+            {question.by}, {formatMoment(question.createdAt, zone)}
+          </p>
           {question.answer && (
             <>
+              <p className={styles.quote}>{question.answer.text}</p>
               <p className={styles.soft}>
-                Resposta de {question.answer.by} ·{' '}
+                Resposta de {question.answer.by},{' '}
                 {formatMoment(question.answer.at, zone)}
               </p>
-              <p className={styles.quote}>{question.answer.text}</p>
             </>
           )}
         </>
@@ -92,18 +92,27 @@ export default function InboxDetail({
             onReply(text)
           }}
         >
-          <textarea
-            className={patientStyles.textArea}
-            aria-label="Resposta"
-            rows={4}
-            maxLength={MAX_LENGTH}
-            required
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <label className={styles.field}>
+            <span className="label">Sua resposta</span>
+            <textarea
+              className={patientStyles.textArea}
+              placeholder="Escreva aqui"
+              rows={4}
+              maxLength={MAX_LENGTH}
+              required
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <p className={styles.soft}>
+            A resposta não muda o plano de cuidados.
+          </p>
           <FormError message={error} />
-          <button className="button" disabled={busy || !text.trim()}>
-            Enviar
+          <button
+            className={`button ${styles.submit}`}
+            disabled={busy || !text.trim()}
+          >
+            Responder
           </button>
         </form>
       )}

@@ -1,0 +1,44 @@
+/* O toque é maior que o círculo; a margem o alinha à borda da linha. */
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  margin-right: -0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.check span {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  opacity: 0.75;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.check svg {
+  opacity: 0;
+}
+
+.check:active span {
+  transform: scale(0.9);
+}
+
+.check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .check:not(:disabled):hover :is(span, svg) {
+    opacity: 1;
+  }
+}

@@ -28,7 +28,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 | `Type` | text | tipo do registro |
 | `Title` | text | cópia do título do plano na versão usada; vazio no avulso |
 | `Status` | text | `done`, `partial`, `notDone`, `notObserved` |
-| `Reason` | text? | obrigatório fora de `done` |
+| `Reason` | text? | obrigatório fora de `done`; em `done`, o motivo do atraso |
 | `Note` | text? | |
 | `Data` | jsonb | um formato por `Type`; em `incident`, com `category` (`fall`, `unwell`, `other`) |
 | `At` | timestamptz | hora do fato (aparelho) |
@@ -98,9 +98,9 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 12. Faixas de sinais vitais: críticas vêm da rotina de sinais do plano, com o padrão da spec 03 quando ausentes; normais são constantes (os valores de `VITALS_RANGES`). Ver dúvida 6.
 
 ### Registro (2.3)
-13. Os três papéis registram a qualquer hora (C3.4). `OffShift` = autor sem turno neste paciente no instante `At`. `ByFamily` = o único papel do autor é `family`.
+13. Os três papéis registram a qualquer hora (C3.4). `OffShift` = autor sem turno neste paciente no instante `At`, comparado por minuto (a tela grava a hora sem segundos); o resumo da passagem também, sem repetir o que o turno anterior já resumiu. `ByFamily` = o único papel do autor é `family`.
 14. Sem consentimento ativo, 409 `consent_required` (C1.5).
-15. `reason` obrigatório em `partial`, `notDone` e `notObserved` (C3.2). Em `done`, é ignorado.
+15. `reason` obrigatório em `partial`, `notDone` e `notObserved` (C3.2). Em `done`, é opcional: o motivo do atraso.
 16. `At > CreatedAt` é `future_time` (C3.5).
 17. `CreatedAt - At > 24 h` só para o responsável, senão `retroactive_limit` (C3.6). Conta a hora do lançamento, não a do envio.
 18. "Registrado depois" é derivado: `CreatedAt - At > 2 min` (valor do front).
@@ -108,7 +108,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 20. "Se necessário" no máximo de doses: sem `overLimitReason`, 409 `as_needed_limit`; com ele, grava com a marca `overLimit` e avisa o responsável (C2.8). Antes do intervalo mínimo, grava sem marca: o aviso é da tela (C14.7). A contagem não corre em paralelo porque toda escrita de registro trava o paciente.
 21. Correção (C3.7): autor até 24 h do `CreatedAt` original, medidas pelo `createdAt` enviado na correção; depois, ou de outra pessoa, só o responsável. Motivo obrigatório, `Before` guardado, a resposta mostra "corrigido". `AuditEntry` na mesma transação. A correção repete a regra 17 para o novo `at`. Item, data, hora prevista e tipo não mudam. A regra 17 só é conferida quando a correção muda o `at`.
 22. Desfazer (C3.8): `DeletedAt`. Prazo provisório de 24 h, como a correção (dúvida 3). Se o desfeito era o registro principal e há duplicado, o duplicado mais antigo vira principal e a marca sai quando sobrar um.
-23. Avisos, via `Notifier`, dentro da transação, com a hora do fato (seção 6 do contrato): medicação `notDone` ao responsável; `incident` ao responsável e à família; `possibleDoubleDose`, `overLimit` e `planChanged` (2.4) ao responsável.
+23. Avisos, via `Notifier`, dentro da transação, com a hora do fato (seção 6 do contrato): medicação `notDone` ao responsável; `incident` ao responsável e à família; `possibleDoubleDose`, registros diferentes da mesma dose, `overLimit` e `planChanged` (2.4) ao responsável.
 24. Registro de dose, com qualquer situação, resolve os avisos de lembrete e atraso daquela dose (4.1).
 25. Texto de `reason`, `note` e `data` nunca vai para log, erro ou push.
 
@@ -127,7 +127,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 | POST direto, com `confirmDuplicate` | grava com `IsDuplicate`, marca os dois, avisa |
 | `/sync/outbox` | sempre grava (C10.4), marca os dois, avisa; `outcome = flagged` |
 
-Com o paciente travado, o servidor procura o registro ativo da dose antes de gravar; o índice único é a garantia final. A marca `possibleDoubleDose` vale para medicação; ver dúvida 2.
+Com o paciente travado, o servidor procura o registro ativo da dose antes de gravar; o índice único é a garantia final. A marca `possibleDoubleDose` vale para medicação com duas doses tomadas (`done` ou `partial`) e é revista quando um deles muda ou sai; tomada com não tomada só avisa "Registros diferentes da mesma dose: confira".
 33. `Task.status` com duplicados: o do registro principal; se algum for `done`, `done`. Os demais vão em `otherRecords`.
 34. "Se necessário" acima do limite vindo da fila: grava com `overLimit` mesmo sem justificativa, e avisa (C10.4).
 35. Acesso removido (C10.7): item com `CreatedAt < Membership.RemovedAt` é aceito; depois disso, `forbidden`. `PatientAccess` precisa de uma checagem "era membro em".
@@ -135,7 +135,7 @@ Com o paciente travado, o servidor procura o registro ativo da dose antes de gra
 
 ### Fotos (2.5)
 37. Só com consentimento de fotos, senão `photos_consent_required`. Desmarcar Fotos apaga as fotos (spec 09; revogar o consentimento inteiro não apaga): expor `PhotoRules.DeleteAll(patientId)` para `Patients`.
-38. Ver (C3.9): responsável e cuidador, todas; familiar, só as que enviou. Vale no download e nas listagens (o registro omite ids que a pessoa não pode ver). Download sempre passa por `PatientAccess`; sem URL pública.
+38. Ver (C3.9): quem está no cuidado, todas; quem saiu, só as que enviou. Vale no download e nas listagens. Download sempre passa por `PatientAccess`; sem URL pública.
 39. A foto sobe depois do registro (spec 15). Limites: até 4 por registro, 10 MB, JPEG, PNG ou WebP, conferidos pelo conteúdo do arquivo; remover os metadados EXIF.
 40. Foto de registro desfeito não é servida. Apagar o paciente apaga os arquivos (C9.5).
 41. `Photo` (resposta): `id`, `recordId`, `contentType`, `sizeBytes`, `createdAt`, `deletedAt?`; o `CareRecord` traz `photoIds`. A exportação de dados leva os dados das fotos, sem os arquivos.

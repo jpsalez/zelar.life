@@ -1,26 +1,40 @@
-import { getExtraRecords } from '../../../api/records.ts'
-import Timeline from '../../../components/Timeline.tsx'
-import TimelineRow from '../../../components/TimelineRow.tsx'
+import { type ExtraRecord, getExtraRecords } from '../../../api/records.ts'
 import { formatClock } from '../../../utils/date.ts'
-import { useDay } from '../day/useDay.ts'
-import { useDayQuery } from '../day/useDayQuery.ts'
 import { describeData, recordMarks } from '../records/recordData.ts'
 import { recordTitle } from '../records/recordLabels.ts'
+import workspace from '../Workspace.module.css'
+import TaskRow from './TaskRow.tsx'
+import styles from './Tasks.module.css'
+import { useDayQuery } from './useDayQuery.ts'
 
-// O que foi registrado fora da régua ("se necessário" e "Outro registro"), para
-// conferir e corrigir.
-export default function ExtraRecords() {
-  const { patient, date, revision, recording } = useDay()
-  const { data } = useDayQuery(getExtraRecords, patient.id, date, revision)
+type ExtraRecordsProps = {
+  patientId: string
+  date: string
+  revision: number
+  selected?: string[] // o aberto ao lado, no computador
+  onOpen: (extra: ExtraRecord) => void
+}
+
+// O que foi registrado fora do horário ("se necessário" e avulsos),
+// para conferir e corrigir.
+export default function ExtraRecords({
+  patientId,
+  date,
+  revision,
+  selected,
+  onOpen,
+}: ExtraRecordsProps) {
+  const { data } = useDayQuery(getExtraRecords, patientId, date, revision)
   if (!data?.length) return null
 
   return (
     <section>
-      <h2 className="label">Registros avulsos</h2>
-      <Timeline>
+      <h2 className={selected ? workspace.group : styles.soft}>
+        Outros registros
+      </h2>
+      <ul className={styles.list}>
         {data.map((extra) => {
           const { record, taskTitle } = extra
-          const time = formatClock(new Date(record.at))
           const marks = [record.by.name, recordMarks(record)]
           const detail = [
             describeData(record.data),
@@ -30,17 +44,17 @@ export default function ExtraRecords() {
             detail.push(`Fora do limite: ${record.overLimitReason}`)
           }
           return (
-            <TimelineRow
+            <TaskRow
               key={record.id}
-              time={time}
+              time={formatClock(new Date(record.at))}
               title={taskTitle ?? recordTitle(record.data)}
               detail={detail}
-              variant="done"
-              onOpen={() => recording.openRecord(extra)}
+              selected={selected?.includes(record.id)}
+              onOpen={() => onOpen(extra)}
             />
           )
         })}
-      </Timeline>
+      </ul>
     </section>
   )
 }

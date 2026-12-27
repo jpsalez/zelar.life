@@ -18,7 +18,7 @@ public static class EvalChecker
     private static readonly string[] Hidden = ["id", "from", "createdAt", "kind", "to", "tool", "resolved"];
 
     public static bool IsWrite(string tool) =>
-        !tool.StartsWith("get_", StringComparison.Ordinal) && tool != "ask_choice";
+        !tool.StartsWith("get_", StringComparison.Ordinal) && tool is not ("ask_choice" or "search_knowledge");
 
     /// <param name="used">As ferramentas que o modelo chamou, mesmo que tenham voltado com erro.</param>
     /// <param name="changed">As tabelas que mudaram.</param>

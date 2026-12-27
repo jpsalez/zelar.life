@@ -1,26 +1,17 @@
 import type { Gap, Schedule, Shift } from '../../../api/schedule.ts'
-import { formatLongDay, toISODate, toMinutes } from '../../../utils/date.ts'
-import {
-  clock,
-  compactRange,
-  dayLabel,
-  dayNumber,
-  endClock,
-  gapsOnDay,
-  isPast,
-  isShift,
-  rangeLabel,
-} from './dates.ts'
+import { formatLongDay, isPast, toISODate } from '../../../utils/date.ts'
+import { dayLabel, dayNumber, gapsOnDay, isShift, rangeLabel } from './dates.ts'
 import styles from './MonthView.module.css'
 
 const MAX_PILLS = 2
-const WEEKDAY_HEADS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+const WEEKDAY_HEADS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 type MonthViewProps = {
   days: string[]
   month: string // "2026-12"
   today: string
-  // Só no celular: tocar no dia escolhe o dia, e a lista dele aparece embaixo.
+  // Só no celular: tocar no dia mostra a lista dele embaixo. No computador, o
+  // número abre a visão Dia.
   selected?: string
   schedule: Schedule
   onSelect: (day: string) => void
@@ -38,17 +29,17 @@ export default function MonthView({
   onShift,
   onGap,
 }: MonthViewProps) {
-  // Escolhido em azul; hoje, quando não é o escolhido, em rosado.
+  // Escolhido em azul; hoje, quando não é o escolhido, com contorno.
   const emphasis = (day: string) => {
     if (day === (selected ?? today)) return 'ink'
-    return day === today ? 'rose' : undefined
+    return day === today ? 'today' : undefined
   }
 
   return (
-    <div>
+    <div data-compact={selected !== undefined}>
       <ul className={styles.heads} aria-hidden>
         {WEEKDAY_HEADS.map((name) => (
-          <li key={name}>{name}</li>
+          <li key={name}>{selected ? name[0] : name}</li>
         ))}
       </ul>
       <ul className={styles.grid}>
@@ -57,7 +48,10 @@ export default function MonthView({
           const shifts = schedule.shifts.filter(
             ({ start }) => toISODate(new Date(start)) === day,
           )
-          const pills = [...shifts, ...gaps].sort((a, b) =>
+          // O vago que já passou não pede nada: só faria volume.
+          const upcoming = gaps.filter((gap) => !isPast(gap.end))
+          const vacant = selected ? gaps : upcoming
+          const pills = [...shifts, ...upcoming].sort((a, b) =>
             a.start.localeCompare(b.start),
           )
 
@@ -67,22 +61,16 @@ export default function MonthView({
               className={styles.cell}
               data-outside={!day.startsWith(month)}
             >
-              {selected ? (
-                <button
-                  type="button"
-                  className={styles.number}
-                  data-emphasis={emphasis(day)}
-                  aria-pressed={day === selected}
-                  aria-label={`${formatLongDay(day)}${gaps.length ? `, ${gaps.length} sem ninguém` : ''}`}
-                  onClick={() => onSelect(day)}
-                >
-                  {dayNumber(day)}
-                </button>
-              ) : (
-                <span className={styles.number} data-emphasis={emphasis(day)}>
-                  {dayNumber(day)}
-                </span>
-              )}
+              <button
+                type="button"
+                className={styles.number}
+                data-emphasis={emphasis(day)}
+                aria-pressed={selected ? day === selected : undefined}
+                aria-label={`${formatLongDay(day)}${vacant.length ? `, ${vacant.length} sem ninguém` : ''}`}
+                onClick={() => onSelect(day)}
+              >
+                {dayNumber(day)}
+              </button>
               {!selected && (
                 <ul className={styles.pills}>
                   {pills.slice(0, MAX_PILLS).map((item) => (
@@ -95,18 +83,14 @@ export default function MonthView({
                             onShift(item, event.currentTarget)
                           }
                         >
-                          {item.caregiver.name}{' '}
-                          {compactRange(
-                            toMinutes(clock(item.start)),
-                            toMinutes(endClock(item.end)),
-                          )}
+                          {item.caregiver.name} {rangeLabel(item)}
                         </button>
                       ) : (
                         <button
                           type="button"
                           className={`${styles.pill} ${styles.gap}`}
                           aria-label={`Sem ninguém, ${dayLabel(day)}, ${rangeLabel(item)}`}
-                          disabled={!onGap || isPast(item.end)}
+                          disabled={!onGap}
                           onClick={(event) =>
                             onGap?.(item, event.currentTarget)
                           }

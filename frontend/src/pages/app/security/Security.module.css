@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: var(--measure-narrow);
   padding: var(--space-5);
   border-radius: var(--radius-large);
   background: var(--white);
@@ -71,5 +70,17 @@
 @media (max-width: 40rem) {
   .actions > * {
     flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 1000px) {
+  .section {
+    padding: var(--space-8);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card);
+  }
+
+  .step > p {
+    max-width: 65ch;
   }
 }

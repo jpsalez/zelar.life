@@ -19,13 +19,6 @@ public static class ShiftRules
         CancellationToken cancellationToken) =>
         Covering(database, userId, patientId, at).AnyAsync(cancellationToken);
 
-    /// <summary>Se a pessoa já fez algum turno com o paciente.</summary>
-    public static Task<bool> HadShiftAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken) =>
-        database.Shifts.AnyAsync(
-            shift => shift.PatientId == patientId && shift.UserId == userId && shift.StartedAt != null,
-            cancellationToken);
-
     /// <summary>O turno em que a pessoa estava num instante.</summary>
     public static Task<Shift?> CoveringAsync(
         ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at,
@@ -34,10 +27,15 @@ public static class ShiftRules
             .OrderByDescending(shift => shift.StartedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Compara por minuto: a tela grava a hora sem segundos.</summary>
     private static IQueryable<Shift> Covering(
-        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at) =>
-        database.Shifts.Where(shift => shift.UserId == userId && shift.PatientId == patientId
-            && shift.StartedAt <= at && (shift.EndedAt == null || at <= shift.EndedAt));
+        ZelarDbContext database, Guid userId, Guid patientId, DateTimeOffset at)
+    {
+        var minute = PatientTime.ToMinute(at);
+        var nextMinute = minute.AddMinutes(1);
+        return database.Shifts.Where(shift => shift.UserId == userId && shift.PatientId == patientId
+            && shift.StartedAt < nextMinute && (shift.EndedAt == null || shift.EndedAt >= minute));
+    }
 
     /// <summary>Chamado com o paciente travado, quando a pessoa perde o acesso; quem chama grava.</summary>
     public static async Task CloseOnRemovalAsync(
@@ -146,5 +144,6 @@ public static class ShiftRules
             At = now,
         });
         await HandoffRules.CloseBySystemAsync(database, shift, now, cancellationToken);
+        await Notifier.ShiftLeftAsync(database, shift, now, cancellationToken);
     }
 }

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zelar · Tarefas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --white: #fff;
+  --mist: #f5f5f7;
+  --ink: #1d1d1f;
+  --gray: #aaa;
+  --blue: #007aff;
+  --ink-soft: #6e6e73;
+  --rule: #e3e3e6;
+  --done: #2e7d4f;
+  --warning: #b7791f;
+  --font: "Manrope", system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(1.25rem, 4vw, 4rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: 1.0625rem / 1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.icon { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Casca */
+.app { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100dvh; }
+.sidebar {
+  position: sticky; top: 0; height: 100dvh;
+  display: flex; flex-direction: column;
+  padding: 1.75rem 1rem 1.25rem;
+  background: var(--ink); color: var(--white);
+}
+.wordmark { padding: 0 0.75rem; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.04em; }
+.wordmark span { color: var(--blue); }
+.patient { margin: 2.25rem 0 1.5rem; padding: 1rem 0.75rem; border-block: 1px solid #ffffff1f; }
+.patient strong { display: block; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+.patient span { display: block; color: var(--gray); font-size: 0.875rem; }
+.patient span + span { margin-top: 0.25rem; }
+.nav { display: grid; gap: 0.125rem; }
+.nav-item {
+  position: relative; display: flex; align-items: center; gap: 0.875rem;
+  min-height: 2.75rem; padding: 0 0.75rem; border-radius: 0.625rem;
+  color: #c9c9ce; font-size: 0.9375rem; font-weight: 500;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.nav-item:hover { background: #ffffff0f; color: var(--white); }
+.nav-item[aria-current] { background: #ffffff17; color: var(--white); font-weight: 600; }
+.nav-item[aria-current]::before {
+  content: ""; position: absolute; left: -1rem; width: 3px; height: 1.25rem;
+  border-radius: 0 3px 3px 0; background: var(--blue);
+}
+.badge { margin-left: auto; min-width: 1.375rem; padding: 0 0.4rem; border-radius: 999px; background: var(--blue); color: var(--white); font-size: 0.75rem; font-weight: 700; line-height: 1.375rem; text-align: center; }
+.who { margin-top: auto; padding: 0.875rem 0.75rem 0; border-top: 1px solid #ffffff1f; color: var(--gray); font-size: 0.875rem; }
+.who strong { display: block; color: var(--white); font-weight: 600; }
+
+/* Conteúdo */
+.main { padding: 2.75rem var(--gutter) 4rem; }
+.page { max-width: 76rem; margin: 0 auto; }
+.head { display: flex; align-items: end; justify-content: space-between; gap: 2rem; }
+.eyebrow { color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; }
+h1 { margin-top: 0.375rem; font-size: clamp(2.25rem, 1.6rem + 2vw, 3.25rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.shift { color: var(--ink-soft); font-size: 0.9375rem; text-align: right; }
+.shift strong { color: var(--ink); font-weight: 600; }
+
+.week { display: grid; grid-template-columns: 2.75rem repeat(7, minmax(0, 1fr)) 2.75rem; align-items: center; gap: 0.25rem; margin: 2rem 0 2.5rem; padding: 0.75rem 0; border-block: 1px solid var(--rule); }
+.week-arrow { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--ink-soft); transition: background 0.2s var(--ease); }
+.week-arrow:hover:not(:disabled) { background: var(--mist); color: var(--ink); }
+.week-arrow:disabled { opacity: 0.3; cursor: default; }
+.day { display: grid; justify-items: center; gap: 0.125rem; min-height: 4.5rem; padding: 0.625rem 0 0.5rem; border-radius: 0.875rem; transition: background 0.2s var(--ease), transform 0.15s var(--ease); }
+.day:hover { background: var(--mist); }
+.day:active { transform: scale(0.97); }
+.day small { color: var(--ink-soft); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.day b { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.day[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.day[aria-pressed="true"] small { color: var(--gray); }
+.sign { width: 0.5rem; height: 0.5rem; margin-top: 0.25rem; border-radius: 50%; }
+.sign-ok { background: var(--done); }
+.sign-late { background: var(--warning); }
+.sign-now { box-shadow: inset 0 0 0 1.5px currentColor; }
+.sign-future { background: var(--rule); width: 0.25rem; height: 0.25rem; margin: 0.375rem 0 0.125rem; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
+.aside { position: sticky; top: 2rem; display: grid; padding: 0.5rem 1.75rem; border-radius: 1.25rem; background: var(--mist); }
+.aside-block { display: grid; gap: 0.75rem; justify-items: start; padding: 1.5rem 0; }
+.aside-block + .aside-block { border-top: 1px solid var(--rule); }
+.label { color: var(--ink-soft); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.aside-title { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
+.aside p { color: var(--ink-soft); font-size: 0.9375rem; }
+.aside .big { color: var(--ink); font-size: 2.75rem; }
+.late-text { color: var(--warning); font-weight: 600; }
+.big { font-size: 2.75rem; font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.big span { color: var(--ink-soft); font-size: 1.25rem; letter-spacing: -0.02em; }
+.big em { color: var(--blue); font-style: normal; }
+.bar { width: 100%; height: 4px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ink); transition: width 0.5s var(--ease); }
+
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3rem; padding: 0 1.5rem; border: 1px solid var(--ink); border-radius: 999px;
+  background: var(--ink); color: var(--white); font-weight: 600; text-align: center;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease), transform 0.15s var(--ease);
+}
+.pill:hover { background: #000; }
+.pill:active { transform: scale(0.97); }
+.pill-quiet { background: transparent; border-color: var(--gray); color: var(--ink); }
+.pill-quiet:hover { background: var(--ink); color: var(--white); border-color: var(--ink); }
+
+/* Períodos */
+.period + .period { border-top: 1px solid var(--rule); }
+.period-head { display: flex; align-items: baseline; gap: 1rem; width: 100%; min-height: 4.5rem; padding: 1.25rem 0; }
+.period-name { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.period-note { color: var(--ink-soft); font-size: 1rem; }
+.period-head .icon { margin-left: auto; align-self: center; color: var(--ink-soft); transition: transform 0.3s var(--ease); }
+.period-head[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.period-head:hover .period-name { text-decoration: underline; text-decoration-color: var(--gray); text-underline-offset: 0.25em; }
+.period.is-now .period-head { display: block; min-height: 0; padding: 1.5rem 0 1rem; cursor: default; }
+.period.is-now .period-name { display: block; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); letter-spacing: -0.04em; line-height: 1.05; }
+.period.is-now .period-note { display: block; margin-top: 0.5rem; }
+.period:first-child.is-now .period-head { padding-top: 0; }
+
+.task { display: grid; grid-template-columns: 2.75rem 3.5rem minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; min-height: 4.5rem; border-top: 1px solid var(--rule); }
+.period.is-now .task:first-of-type { border-top: 1px solid var(--ink); }
+.check { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+.check::before { content: ""; width: 1.625rem; height: 1.625rem; border: 1.5px solid var(--ink); border-radius: 50%; transition: background 0.2s var(--ease), border-color 0.2s var(--ease); }
+.check:hover::before { background: var(--mist); border-width: 2px; }
+.check .icon { position: absolute; width: 1rem; height: 1rem; stroke: var(--white); stroke-width: 2.4; }
+.check { position: relative; }
+.task.is-done .check::before { background: var(--done); border-color: var(--done); }
+.task-time { color: var(--ink-soft); font-size: 1rem; font-weight: 600; }
+.task.is-late .task-time, .task.is-late .task-flag { color: var(--warning); }
+.task-open { display: grid; padding: 0.75rem 0; min-width: 0; }
+.task-open:hover .task-title { text-decoration: underline; text-decoration-color: var(--gray); text-underline-offset: 0.25em; }
+.task-title { font-weight: 600; letter-spacing: -0.01em; }
+.task-meta { color: var(--ink-soft); font-size: 0.9375rem; }
+.task-flag { font-size: 0.9375rem; font-weight: 600; }
+.task.is-done .task-title { color: var(--ink-soft); font-weight: 500; }
+.empty { padding: 3rem 0; color: var(--ink-soft); }
+.empty h2 { color: var(--ink); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.03em; }
+.empty p { margin: 0.5rem 0 1.5rem; max-width: 36ch; }
+
+/* Diário */
+.summary { max-width: 34ch; margin-bottom: 3rem; font-size: clamp(1.75rem, 1.4rem + 0.9vw, 2.125rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.2; text-wrap: pretty; }
+.summary .late-text { font-weight: 500; }
+.timeline-period + .timeline-period { margin-top: 2.5rem; }
+.timeline-period h2 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.event { display: grid; grid-template-columns: 3.5rem 1rem minmax(0, 1fr); column-gap: 1rem; padding: 0.75rem 0; }
+.event time { color: var(--ink-soft); font-weight: 600; }
+.event-dot { position: relative; }
+.event-dot::before { content: ""; position: absolute; left: 50%; top: 0.55rem; width: 0.5rem; height: 0.5rem; margin-left: -0.25rem; border-radius: 50%; background: var(--ink); }
+.event-dot::after { content: ""; position: absolute; left: 50%; top: 1.4rem; bottom: -1.5rem; width: 1px; background: var(--rule); }
+.event:last-child .event-dot::after { display: none; }
+.event.is-late .event-dot::before { background: var(--warning); }
+.event strong { display: block; font-weight: 600; }
+.event span { color: var(--ink-soft); font-size: 0.9375rem; }
+.event.is-late span { color: var(--warning); font-weight: 600; }
+.timeline-empty { color: var(--ink-soft); padding: 0.5rem 0 0 5.5rem; }
+.facts { width: 100%; }
+.facts div { display: grid; gap: 0.125rem; padding: 0.875rem 0; border-top: 1px solid var(--rule); }
+.facts div:first-child { border-top: 0; padding-top: 0; }
+.facts dt { color: var(--ink-soft); font-size: 0.875rem; }
+.facts dd { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Detalhe */
+dialog { width: min(30rem, calc(100% - 2.5rem)); padding: 2rem; border: 0; border-radius: 1.25rem; background: var(--white); color: var(--ink); }
+dialog::backdrop { background: #1d1d1f8c; }
+dialog h2 { margin: 0.25rem 0 1rem; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
+dialog dl div { display: grid; grid-template-columns: 6rem 1fr; padding: 0.75rem 0; border-top: 1px solid var(--rule); }
+dialog dt { color: var(--ink-soft); }
+dialog dd { font-weight: 500; }
+.dialog-actions { display: grid; gap: 0.75rem; margin-top: 1.5rem; }
+
+.mobile-bar, .topbar { display: none; }
+
+/* Tablet: menu vira trilho de ícones */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .sidebar { padding-inline: 0.75rem; align-items: center; }
+  .wordmark { padding: 0; font-size: 0; }
+  .wordmark::before { content: "Z"; font-size: 1.5rem; }
+  .wordmark span { display: none; }
+  .patient, .who { display: none; }
+  .sidebar .nav { margin-top: 2.5rem; }
+  .nav-item { width: 3rem; justify-content: center; padding: 0; }
+  .nav-item b { display: none; }
+  .nav-item .badge { position: absolute; top: 0.25rem; right: 0.125rem; min-width: 1.125rem; margin: 0; font-size: 0.6875rem; line-height: 1.125rem; }
+  .nav-item[aria-current]::before { left: -0.75rem; }
+}
+
+@media (max-width: 1099px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .aside { position: static; order: -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem; padding: 0 1.75rem; }
+  .aside-block + .aside-block { padding-left: 1.75rem; border-top: 0; border-left: 1px solid var(--rule); }
+  .aside .pill { padding: 0 1rem; font-size: 0.9375rem; white-space: nowrap; }
+}
+
+/* Celular */
+@media (max-width: 767px) {
+  .app { display: block; }
+  .sidebar { display: none; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem var(--gutter); background: var(--ink); color: var(--white); font-size: 0.875rem; }
+  .topbar strong { font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; }
+  .topbar span { color: var(--gray); }
+  .main { padding: 1.5rem var(--gutter) 11.5rem; }
+  .head { display: block; }
+  .shift { display: none; }
+  h1 { font-size: 2.25rem; }
+  .week { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 1.25rem -0.5rem 1.5rem; padding: 0.5rem 0; }
+  .week-arrow { display: none; }
+  .day { min-height: 4.25rem; }
+  .task { grid-template-columns: 2.75rem minmax(0, 1fr) auto; column-gap: 0.5rem; }
+  .task-time { display: none; }
+  .task-title::before { content: attr(data-time) "  "; color: var(--ink-soft); font-weight: 600; }
+  .task.is-late .task-title::before { color: var(--warning); }
+  .aside { order: 0; display: grid; grid-template-columns: 1fr; gap: 0; padding: 0.5rem 1.25rem; }
+  .aside-block + .aside-block { padding: 1.5rem 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .aside-block .pill { display: none; }
+  .summary { font-size: 1.75rem; margin-bottom: 2rem; }
+  .event { grid-template-columns: 3rem 0.75rem minmax(0, 1fr); column-gap: 0.75rem; }
+  .timeline-empty { padding-left: 4.5rem; }
+  dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 1.25rem 1.25rem 0 0; padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+  .mobile-bar { position: fixed; inset: auto 0 0; display: block; background: var(--white); border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-action { padding: 0.75rem var(--gutter) 0.25rem; }
+  .mobile-action .pill { width: 100%; min-height: 3.25rem; }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .tab { display: grid; justify-items: center; gap: 0.125rem; position: relative; padding: 0.5rem 0 0.625rem; min-height: 3.25rem; color: var(--ink-soft); font-size: 0.6875rem; font-weight: 600; }
+  .tab[aria-current] { color: var(--ink); }
+  .tab .badge { position: absolute; top: 0.25rem; left: calc(50% + 0.25rem); min-width: 1.125rem; font-size: 0.6875rem; line-height: 1.125rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div>
+    <div class="topbar"><strong>Dona Maria</strong><span>Turno de Carla desde 14:00</span></div>
+    <main class="main"><div class="page" id="page"></div></main>
+  </div>
+</div>
+<div class="mobile-bar" id="mobile-bar"></div>
+<dialog id="detail"></dialog>
+
+<script>
+const ICONS = {
+  assistant: "M4 5h16v11H9l-5 4z",
+  tasks: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6",
+  diary: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11",
+  schedule: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
+  plan: "M9 4h6v3H9zM6 6h12v15H6zM9 12h6M9 16h4",
+  report: "M5 20V10M12 20V4M19 20v-7",
+  people: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .6 3 2.4 3 5",
+  patient: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21c0-4 3-6 7-6s7 2 7 6",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  down: "M6 9l6 6 6-6",
+  left: "M15 6l-6 6 6 6",
+  right: "M9 6l6 6-6 6",
+  tick: "M6 12.5l4 4 8-9",
+};
+const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+const MENU = [
+  ["assistant", "Assistente"], ["tasks", "Tarefas", "tarefas"], ["diary", "Diário", "diario"],
+  ["schedule", "Escala"], ["inbox", "Caixa de entrada", null, 2], ["plan", "Plano de cuidados"],
+  ["report", "Relatório"], ["people", "Pessoas"], ["patient", "Paciente"],
+];
+const TABS = [MENU[0], MENU[1], MENU[2], ["inbox", "Caixa", null, 2], ["more", "Mais"]];
+
+const PERIODS = [
+  { id: "manha", name: "Manhã", range: "06:00 às 12:00" },
+  { id: "tarde", name: "Tarde", range: "12:00 às 18:00" },
+  { id: "noite", name: "Noite", range: "18:00 às 06:00" },
+];
+const NOW = "16:20", CURRENT_PERIOD = "tarde";
+
+const state = {
+  view: location.hash === "#diario" ? "diario" : "tarefas",
+  day: 20, weekOffset: 0, open: new Set([CURRENT_PERIOD]),
+  tasks: [
+    { id: 1, time: "07:05", title: "Losartana 50 mg", note: "1 comprimido, com água", done: "Joana" },
+    { id: 2, time: "07:35", title: "Café da manhã", note: "Aceitou 3/4, 200 ml", done: "Joana" },
+    { id: 3, time: "09:10", title: "Banho de chuveiro", note: "Com ajuda, sem intercorrências", done: "Joana" },
+    { id: 4, time: "10:05", title: "Sinais vitais", note: "Pressão 13 por 8, glicemia 110", done: "Joana" },
+    { id: 5, time: "12:05", title: "Almoço", note: "Aceitou tudo", done: "Joana" },
+    { id: 6, time: "12:10", title: "Metformina 850 mg", note: "1 comprimido, após o almoço", done: "Joana" },
+    { id: 7, time: "14:00", title: "Mudança de posição", note: "Trocar de lado na cama ou poltrona", late: true },
+    { id: 8, time: "16:00", title: "Lanche", note: "Fruta e iogurte" },
+    { id: 9, time: "18:00", title: "Caminhada", note: "Dez minutos, com apoio" },
+    { id: 10, time: "19:30", title: "Jantar", note: "Refeição leve" },
+    { id: 11, time: "20:00", title: "Losartana 50 mg", note: "1 comprimido, com água" },
+    { id: 12, time: "21:00", title: "Sinvastatina 20 mg", note: "1 comprimido" },
+  ],
+  events: [
+    { time: "06:00", title: "Joana iniciou o turno" },
+    { time: "11:20", title: "Visita do Pedro", note: "Neto" },
+    { time: "14:00", title: "Joana encerrou o turno", note: "Carla assumiu" },
+  ],
+};
+const WEEKS = {
+  "-1": [["dom", 13, "ok"], ["seg", 14, "ok"], ["ter", 15, "late"], ["qua", 16, "ok"], ["qui", 17, "ok"], ["sex", 18, "ok"], ["sáb", 19, "late"]],
+};
+
+const periodOf = ({ time }) => {
+  const hour = Number(time.slice(0, 2));
+  return hour < 12 ? "manha" : hour < 18 ? "tarde" : "noite";
+};
+const byTime = (a, b) => a.time.localeCompare(b.time);
+const pending = () => state.tasks.filter((task) => !task.done);
+const lateOne = () => pending().find((task) => task.late);
+const nextTask = () => pending().sort(byTime)[0];
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const dayLabel = (day) => (day === 20 ? "Domingo, 20 de dezembro" : "Dia anterior");
+
+function weekDays() {
+  if (state.weekOffset < 0) return WEEKS["-1"];
+  const names = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  return names.map((name, i) => [name, 20 + i, i === 0 ? "now" : "future"]);
+}
+
+function renderSidebar() {
+  const items = MENU.map(([name, label, view, count]) => `
+    <button class="nav-item" ${view === state.view ? 'aria-current="page"' : ""} ${view ? `data-view="${view}"` : ""} aria-label="${label}">
+      ${icon(name)}<b>${label}</b>${count ? `<span class="badge">${count}</span>` : ""}
+    </button>`).join("");
+  document.getElementById("sidebar").innerHTML = `
+    <div class="wordmark">Zelar<span>.</span></div>
+    <div class="patient"><strong>Dona Maria</strong><span>84 anos</span><span>Turno de Carla desde 14:00</span></div>
+    <nav class="nav" aria-label="Principal">${items}</nav>
+    <div class="who"><strong>Carla Souza</strong>Familiar responsável</div>`;
+}
+
+function renderWeek() {
+  const days = weekDays().map(([name, day, sign]) => `
+    <button class="day" data-day="${day}" aria-pressed="${day === state.day}" aria-label="${name} ${day}">
+      <small>${name}</small><b>${day}</b><i class="sign sign-${sign}"></i>
+    </button>`).join("");
+  const range = state.weekOffset < 0 ? "Semana anterior" : "Esta semana";
+  return `<div class="week" role="group" aria-label="${range}">
+    <button class="week-arrow" data-week="-1" aria-label="Semana anterior" ${state.weekOffset < 0 ? "disabled" : ""}>${icon("left")}</button>
+    ${days}
+    <button class="week-arrow" data-week="0" aria-label="Semana atual" ${state.weekOffset === 0 ? "disabled" : ""}>${icon("right")}</button>
+  </div>`;
+}
+
+function renderHead(title) {
+  return `<header class="head">
+    <div><p class="eyebrow">${dayLabel(state.day)}</p><h1>${title}</h1></div>
+    <p class="shift">Turno de <strong>Carla</strong><br>desde 14:00</p>
+  </header>${renderWeek()}`;
+}
+
+function renderTask(task) {
+  const done = Boolean(task.done);
+  const meta = done ? `Feita às ${task.at ?? task.time} · ${task.done}${task.note ? ` · ${task.note}` : ""}` : task.note;
+  return `<li class="task ${done ? "is-done" : ""} ${task.late && !done ? "is-late" : ""}">
+    <button class="check" data-toggle="${task.id}" role="checkbox" aria-checked="${done}" aria-label="${task.title}, ${task.time}">${done ? icon("tick") : ""}</button>
+    <span class="task-time">${task.time}</span>
+    <button class="task-open" data-detail="${task.id}">
+      <span class="task-title" data-time="${task.time}">${task.title}</span>
+      <span class="task-meta">${meta}</span>
+    </button>
+    <span class="task-flag">${task.late && !done ? "Atrasada" : ""}</span>
+  </li>`;
+}
+
+function renderPeriod({ id, name, range }) {
+  const tasks = state.tasks.filter((task) => periodOf(task) === id).sort(byTime);
+  const left = tasks.filter((task) => !task.done).length;
+  const isNow = id === CURRENT_PERIOD;
+  const open = state.open.has(id);
+  const status = left ? plural(left, "tarefa para fazer", "tarefas para fazer") : "tudo feito";
+  const note = isNow ? `${range} · ${status}` : status;
+  const head = isNow
+    ? `<div class="period-head"><h2 class="period-name">${name}</h2><span class="period-note">${note}</span></div>`
+    : `<button class="period-head" data-period="${id}" aria-expanded="${open}"><span class="period-name">${name}</span><span class="period-note">${note}</span>${icon("down")}</button>`;
+  const list = open || isNow ? `<ul>${[...tasks].sort((a, b) => Boolean(a.done) - Boolean(b.done) || byTime(a, b)).map(renderTask).join("")}</ul>` : "";
+  return `<section class="period ${isNow ? "is-now" : ""}">${head}${list}</section>`;
+}
+
+function renderTasksAside() {
+  const next = nextTask();
+  const total = state.tasks.length, done = total - pending().length;
+  const nextBlock = next
+    ? `<div class="aside-block"><span class="label">Agora</span>
+        <h2 class="aside-title">${next.title}</h2>
+        <p class="${next.late ? "late-text" : ""}">${next.late ? `Atrasada desde ${next.time}` : `Às ${next.time}`}</p>
+        <button class="pill" data-toggle="${next.id}">Registrar como feita</button></div>`
+    : `<div class="aside-block"><span class="label">Agora</span><h2 class="aside-title">Tudo feito por hoje</h2></div>`;
+  return `<aside class="aside">${nextBlock}
+    <div class="aside-block"><span class="label">Dia</span>
+      <p class="big"><em>${done}</em> <span>de ${total} feitas</span></p>
+      <div class="bar"><i style="width:${(done / total) * 100}%"></i></div></div>
+    <div class="aside-block"><span class="label">Se necessário</span>
+      <h2 class="aside-title">Dipirona 500 mg</h2>
+      <p>1 de 4 doses hoje. Pode dar a partir de 14:30.</p>
+      <button class="pill pill-quiet" data-prn>Registrar dose</button></div>
+  </aside>`;
+}
+
+function renderPastDay() {
+  return `<div class="empty"><h2>Dia anterior</h2><p>Neste protótipo, só o dia de hoje tem registros.</p>
+    <button class="pill" data-day="20" data-week="0">Voltar para hoje</button></div>`;
+}
+
+function renderTarefas() {
+  const body = state.day === 20 ? PERIODS.map(renderPeriod).join("") : renderPastDay();
+  return `${renderHead("Tarefas")}<div class="layout"><div>${body}</div>${renderTasksAside()}</div>`;
+}
+
+function summaryText() {
+  const tail = lateOne()
+    ? `A mudança de posição das 14:00 <span class="late-text">ainda não foi feita.</span>`
+    : "Todas as mudanças de posição foram feitas.";
+  return `Manhã tranquila. Tomou os remédios no horário e comeu bem no almoço. ${tail}`;
+}
+
+function renderEvent({ time, title, note, late }) {
+  return `<li class="event ${late ? "is-late" : ""}"><time>${time}</time><i class="event-dot"></i>
+    <div><strong>${title}</strong>${note ? `<span>${note}</span>` : ""}</div></li>`;
+}
+
+function diaryEvents() {
+  const done = state.tasks.filter((task) => task.done).map((task) => ({
+    time: task.at ?? task.time, title: task.title, note: [task.note, task.done].filter(Boolean).join(" · "),
+  }));
+  const late = state.tasks.filter((task) => task.late && !task.done).map((task) => ({
+    time: task.time, title: task.title, note: "Ainda não foi feita", late: true,
+  }));
+  return [...state.events, ...done, ...late].sort(byTime);
+}
+
+function renderTimeline() {
+  const events = diaryEvents();
+  return PERIODS.map(({ id, name }) => {
+    const list = events.filter((event) => periodOf(event) === id);
+    const body = list.length ? `<ul>${list.map(renderEvent).join("")}</ul>` : `<p class="timeline-empty">Nada registrado ainda.</p>`;
+    return `<section class="timeline-period"><h2>${name}</h2>${body}</section>`;
+  }).join("");
+}
+
+function renderDiarioAside() {
+  const facts = [
+    ["Tarefas", `${state.tasks.length - pending().length} de ${state.tasks.length} feitas`],
+    ["Remédios", "2 tomados, 2 para a noite"],
+    ["Alimentação", "Café 3/4, almoço completo"],
+    ["Sinais vitais", "Pressão 13 por 8, glicemia 110"],
+    ["Visitas", "Pedro, às 11:20"],
+  ].map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join("");
+  return `<aside class="aside"><div class="aside-block"><span class="label">Até agora</span><dl class="facts">${facts}</dl></div></aside>`;
+}
+
+function renderDiario() {
+  const body = state.day === 20
+    ? `<p class="summary">${summaryText()}</p>${renderTimeline()}`
+    : renderPastDay();
+  return `${renderHead("Diário")}<div class="layout"><div>${body}</div>${renderDiarioAside()}</div>`;
+}
+
+function renderMobileBar() {
+  const next = nextTask();
+  const action = state.view === "tarefas" && next
+    ? `<div class="mobile-action"><button class="pill" data-toggle="${next.id}">Registrar: ${next.title}</button></div>`
+    : state.view === "diario"
+      ? `<div class="mobile-action"><button class="pill pill-quiet" data-note>Adicionar anotação</button></div>`
+      : "";
+  const tabs = TABS.map(([name, label, view, count]) => `
+    <button class="tab" ${view === state.view ? 'aria-current="page"' : ""} ${view ? `data-view="${view}"` : ""}>
+      ${icon(name)}${label}${count ? `<span class="badge">${count}</span>` : ""}</button>`).join("");
+  document.getElementById("mobile-bar").innerHTML = `${action}<nav class="tabs" aria-label="Principal">${tabs}</nav>`;
+}
+
+function render() {
+  document.title = `Zelar · ${state.view === "tarefas" ? "Tarefas" : "Diário"}`;
+  renderSidebar();
+  document.getElementById("page").innerHTML = state.view === "tarefas" ? renderTarefas() : renderDiario();
+  renderMobileBar();
+}
+
+function toggleTask(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  task.done = task.done ? undefined : "Carla";
+  task.at = task.done ? NOW : undefined;
+}
+
+const dialog = document.getElementById("detail");
+function openDetail(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  const status = task.done ? `Feita às ${task.at ?? task.time} por ${task.done}` : task.late ? `Atrasada desde ${task.time}` : "Para fazer";
+  dialog.innerHTML = `<p class="label">${task.time} · ${PERIODS.find((p) => p.id === periodOf(task)).name}</p>
+    <h2>${task.title}</h2>
+    <dl><div><dt>Detalhe</dt><dd>${task.note}</dd></div><div><dt>Situação</dt><dd>${status}</dd></div><div><dt>Paciente</dt><dd>Dona Maria</dd></div></dl>
+    <div class="dialog-actions">
+      <button class="pill" data-toggle="${task.id}" data-close>${task.done ? "Desfazer registro" : "Marcar como feita"}</button>
+      <button class="pill pill-quiet" data-close>Fechar</button></div>`;
+  dialog.showModal();
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("button, dialog");
+  if (target === dialog) return dialog.close();
+  if (!target) return;
+  const { view, day, week, toggle, detail, period, close } = target.dataset;
+  if (toggle) toggleTask(Number(toggle));
+  if (detail) return openDetail(Number(detail));
+  if (view) { state.view = view; history.replaceState(null, "", view === "diario" ? "#diario" : "#"); }
+  if (week) { state.weekOffset = Number(week); state.day = week === "0" ? 20 : 19; }
+  if (day) state.day = Number(day);
+  if (period) state.open.has(period) ? state.open.delete(period) : state.open.add(period);
+  if (close !== undefined) dialog.close();
+  if (view || day || week || toggle || period) render();
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,34 +1,44 @@
 .head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
   align-items: center;
-  padding-bottom: var(--space-4);
 }
 
-.title {
-  grid-column: 1 / -1;
+.title::first-letter {
+  text-transform: uppercase;
+}
+
+.head .action {
+  min-height: var(--touch-small);
+  padding: 0 var(--space-2);
+}
+
+.head .today {
+  margin-left: auto;
+}
+
+/* Celular: as setas encostam nas margens, com as visões no meio. */
+.nav {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  margin-inline: calc(-1 * var(--space-3));
 }
 
 .view {
-  grid-column: 1 / -1;
-}
-
-.nav {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+  flex: 1;
 }
 
 .period {
-  min-width: 7.5rem;
+  margin: 0 0 0 var(--space-2);
   font-size: var(--text-lead);
   font-weight: 600;
-  text-align: center;
 }
 
 .arrow {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: var(--touch-small);
   height: var(--touch-small);
@@ -38,53 +48,53 @@
   cursor: pointer;
 }
 
-.today {
-  min-height: var(--touch-small);
-  padding: 0 var(--space-4);
-  border: 2px solid var(--field-border);
-  background: transparent;
-  color: var(--ink);
-}
-
-/* Celular: o botão "Turno" flutua no canto, acima do que rola. O `.head` vence
-   o `position` do `.button`. */
-.head .add {
-  position: fixed;
-  right: var(--space-5);
-  bottom: calc(var(--hotbar-height) + var(--space-5));
-  z-index: 10;
-  box-shadow: 0 0.25rem 1rem var(--shadow);
+@media (max-width: 359px) {
+  .title {
+    font-size: var(--text-heading);
+  }
 }
 
 @media (min-width: 1000px) {
   .head {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding-top: var(--space-10);
+    column-gap: var(--space-4);
   }
 
   .title {
-    grid-column: 1 / 3;
+    margin-right: var(--space-6);
     font-size: var(--text-display);
     letter-spacing: var(--tracking-display);
-    line-height: 1.05;
   }
 
-  .head .add {
-    position: static;
-    grid-area: 1 / 3;
-    box-shadow: none;
-  }
-
-  .view {
-    grid-column: 1;
+  .head .today {
+    margin-left: 0;
   }
 
   .nav {
-    grid-column: 2;
-    justify-content: center;
+    flex: 0 1 auto;
+    margin-inline: 0;
   }
 
-  .today {
-    grid-column: 3;
+  .view {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .head .action:not(.today) {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* Computador estreito: menos folga, para o "Novo turno" não descer. */
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .head {
+    column-gap: var(--space-2);
+  }
+
+  .title {
+    margin-right: 0;
+  }
+
+  .head .action:not(.today) {
+    padding-inline: var(--space-4);
   }
 }

@@ -1,4 +1,3 @@
-import { Play } from 'lucide-react'
 import styles from './ShiftControl.module.css'
 
 type ShiftControlProps = {
@@ -21,19 +20,6 @@ export default function ShiftControl({
       </p>
     )
   }
-  if (!started) {
-    return (
-      <button
-        type="button"
-        className={`button ${className}`}
-        aria-label="Iniciar turno"
-        onClick={onClick}
-      >
-        <Play size={16} aria-hidden />
-        <span data-label>Iniciar turno</span>
-      </button>
-    )
-  }
 
   return (
     <button
@@ -41,7 +27,7 @@ export default function ShiftControl({
       className={`button button-secondary ${className}`}
       onClick={onClick}
     >
-      Encerrar turno
+      {started ? 'Encerrar turno' : 'Iniciar turno'}
     </button>
   )
 }

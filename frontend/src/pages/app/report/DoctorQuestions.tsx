@@ -6,8 +6,8 @@ import Sheet from '../../../components/Sheet.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import patientStyles from '../patient/Patient.module.css'
 import PlanRow from '../plan/PlanRow.tsx'
-import PlanSection from '../plan/PlanSection.tsx'
 import styles from './Report.module.css'
+import ReportCard from './ReportCard.tsx'
 import type { EditingProps } from './ReportView.tsx'
 import TextForm from './TextForm.tsx'
 import { useSave } from './useSave.ts'
@@ -49,20 +49,7 @@ export default function DoctorQuestions({
 
   return (
     <>
-      <PlanSection
-        title={title}
-        action={
-          questions.length < MAX_QUESTIONS && (
-            <button
-              type="button"
-              className={patientStyles.textButton}
-              onClick={() => show('', -1)}
-            >
-              Adicionar pergunta
-            </button>
-          )
-        }
-      >
+      <ReportCard title={title}>
         {questions.length === 0 && (
           <li className={patientStyles.value}>Nenhuma pergunta anotada.</li>
         )}
@@ -74,7 +61,18 @@ export default function DoctorQuestions({
             onOpen={() => show(question, position)}
           />
         ))}
-      </PlanSection>
+        {questions.length < MAX_QUESTIONS && (
+          <li>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => show('', -1)}
+            >
+              Adicionar pergunta
+            </button>
+          </li>
+        )}
+      </ReportCard>
       <Sheet
         open={open !== null}
         title={isNew ? 'Nova pergunta' : 'Pergunta'}
@@ -102,7 +100,7 @@ export default function DoctorQuestions({
             {!isNew && (
               <button
                 type="button"
-                className={patientStyles.textButton}
+                className="text-action"
                 disabled={remove.pending}
                 onClick={remove.run}
               >

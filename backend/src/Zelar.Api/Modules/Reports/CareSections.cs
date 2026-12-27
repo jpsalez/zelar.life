@@ -4,7 +4,6 @@ using Zelar.Api.Modules.Handoff;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shifts;
-using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Reports;
 
@@ -14,11 +13,11 @@ public static class CareSections
     public static async Task<ReportBlock[]> AllAsync(
         ReportData data, SourceBook book, CancellationToken cancellationToken)
     {
-        ReportBlock[] blocks = [await ShiftsAsync(data, book, cancellationToken), Tasks(data, book)];
-        // Familiar que não cuida não vê passagens (contrato 9.2).
-        return data.Roles is [Role.Family]
-            ? blocks
-            : [.. blocks, await HandoffsAsync(data, book, cancellationToken)];
+        return
+        [
+            await ShiftsAsync(data, book, cancellationToken), Tasks(data, book),
+            await HandoffsAsync(data, book, cancellationToken),
+        ];
     }
 
     /// <summary>Os realizados que começaram no período (o noturno é do dia do início) e os horários vagos.</summary>

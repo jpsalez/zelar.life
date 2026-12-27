@@ -37,7 +37,7 @@ export default function SuspendForm({
     <form className={styles.dialog} onSubmit={handleSubmit}>
       <p className={styles.text}>
         {kind === 'medication' ? 'O remédio sai' : 'A rotina sai'} das tarefas.
-        O motivo fica guardado no Histórico.
+        O motivo fica guardado nas mudanças anteriores.
       </p>
       <Chips
         label="Motivo"

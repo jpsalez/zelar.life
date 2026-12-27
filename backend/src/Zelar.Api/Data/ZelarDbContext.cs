@@ -45,6 +45,8 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
     public DbSet<PlanChangeSeen> PlanChangesSeen => Set<PlanChangeSeen>();
     public DbSet<Handoff> Handoffs => Set<Handoff>();
     public DbSet<HandoffAck> HandoffAcks => Set<HandoffAck>();
+    public DbSet<HandoffAudio> HandoffAudios => Set<HandoffAudio>();
+    public DbSet<HandoffNote> HandoffNotes => Set<HandoffNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -127,6 +129,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
         modelBuilder.Entity<CareNote>(note =>
         {
             note.Property(entity => entity.Kind).HasConversion<string>();
+            note.Property(entity => entity.Version).IsRowVersion();
             note.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             note.HasIndex(entity => entity.PatientId);
         });
@@ -250,6 +253,21 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
             ack.HasKey(entity => new { entity.HandoffId, entity.UserId });
             ack.HasOne<Handoff>().WithMany().HasForeignKey(entity => entity.HandoffId);
             ack.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
+        });
+        modelBuilder.Entity<HandoffAudio>(audio =>
+        {
+            audio.Property(entity => entity.Id).ValueGeneratedNever();
+            audio.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            audio.HasOne<Shift>().WithMany().HasForeignKey(entity => entity.ShiftId);
+            audio.HasIndex(entity => entity.ShiftId);
+        });
+        modelBuilder.Entity<HandoffNote>(note =>
+        {
+            note.Property(entity => entity.Id).ValueGeneratedNever();
+            note.Property(entity => entity.Text).HasMaxLength(1000);
+            note.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            note.HasOne<Shift>().WithMany().HasForeignKey(entity => entity.ShiftId);
+            note.HasIndex(entity => entity.ShiftId);
         });
         ConfigureInbox(modelBuilder);
         ConfigureEmergency(modelBuilder);

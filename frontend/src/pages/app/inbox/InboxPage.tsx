@@ -1,66 +1,46 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Patient } from '../../../api/care.ts'
-import {
-  getInbox,
-  type InboxFilter,
-  type InboxItem,
-  markAllRead,
-} from '../../../api/inbox.ts'
+import { Check } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { getInbox, type InboxItem, markAllRead } from '../../../api/inbox.ts'
 import FormError from '../../../components/FormError.tsx'
 import Segmented from '../../../components/Segmented.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
-import { addDays, formatInstant, toISODate } from '../../../utils/date.ts'
-import { useAppContext } from '../useAppContext.ts'
+import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
+import { dayName, toISODate } from '../../../utils/date.ts'
+import AssistantBar from '../assistant/AssistantBar.tsx'
 import PageHead from '../patient/PageHead.tsx'
 import patientStyles from '../patient/Patient.module.css'
 import { useLoad } from '../patient/useLoad.ts'
+import { useAppContext } from '../useAppContext.ts'
 import styles from './Inbox.module.css'
 import InboxList, { type InboxSection } from './InboxList.tsx'
 import { openGroups } from './items.ts'
+import PushLine from './PushLine.tsx'
 
-const EMPTY_MESSAGES: Record<InboxFilter, string> = {
-  all: 'Tudo em dia.',
-  pending: 'Nada em Precisa de você.',
-  alerts: 'Nenhum alerta.',
-}
+type View = 'pending' | 'history'
 
-// No fuso do paciente do aviso, como a hora que a linha mostra.
-function dayTitle(iso: string, zone?: string) {
-  const day = toISODate(new Date(iso), zone)
-  const today = toISODate(new Date(), zone)
-  if (day === today) return 'Hoje'
-  if (day === addDays(today, -1)) return 'Ontem'
-  return formatInstant(iso, { day: 'numeric', month: 'long' }, zone)
-}
+const loadInbox = () => getInbox('all')
 
-// "Precisa de você" primeiro; o resto por dia, do mais novo para o mais antigo.
-function toSections(items: InboxItem[], patients: Patient[]) {
+// Do mais novo para o mais antigo, um grupo por dia no fuso do paciente.
+function byDay(items: InboxItem[], zone?: string) {
   const sections = new Map<string, InboxItem[]>()
-  const rest = items
-    .filter(({ pending }) => !pending)
-    .sort((a, b) => b.happenedAt.localeCompare(a.happenedAt))
-  for (const item of [...items.filter(({ pending }) => pending), ...rest]) {
-    const zone = patients.find(({ id }) => id === item.patientId)?.timeZone
-    const title = item.pending
-      ? 'Precisa de você'
-      : dayTitle(item.happenedAt, zone)
+  for (const item of items.toSorted((a, b) =>
+    b.happenedAt.localeCompare(a.happenedAt),
+  )) {
+    const title = dayName(toISODate(new Date(item.happenedAt), zone), zone)
     sections.set(title, [...(sections.get(title) ?? []), item])
   }
   return [...sections].map(([title, items]): InboxSection => ({ title, items }))
 }
 
-type InboxContentProps = { filter: InboxFilter; patientId: string }
-
-function InboxContent({ filter, patientId }: InboxContentProps) {
-  const { patients, pendingCount, refreshSummary } = useAppContext()
-  const load = useCallback(
-    () => getInbox(filter, patientId).then(openGroups),
-    [filter, patientId],
-  )
-  const { data, failed, reload } = useLoad(load)
+export default function InboxPage() {
+  const { patient, patients, pendingCount, selectPatient, refreshSummary } =
+    useAppContext()
+  const isDesktop = useIsDesktop()
+  const [view, setView] = useState<View>('pending')
+  const { data, failed, reload } = useLoad(loadInbox)
   const readAll = useAction(async () => {
-    await markAllRead(patientId)
+    await markAllRead(patient.id)
     refreshSummary()
     await reload()
   })
@@ -73,78 +53,133 @@ function InboxContent({ filter, patientId }: InboxContentProps) {
     void reload()
   })
 
-  if (failed) {
+  const items = openGroups(data ?? [])
+  // A emergência aberta aparece seja de quem for.
+  const isHere = ({ patientId, kind }: InboxItem) =>
+    patientId === patient.id || kind === 'emergency'
+  const pending = items.filter((item) => item.pending && isHere(item))
+  const history = items.filter(
+    (item) => !item.pending && item.patientId === patient.id,
+  )
+  const elsewhere = patients
+    .map(({ id, name }) => ({
+      id,
+      name,
+      count: (data ?? [])
+        .filter(
+          (item) => item.patientId === id && item.pending && !isHere(item),
+        )
+        .reduce((total, item) => total + (item.children?.length ?? 1), 0),
+    }))
+    .filter(({ count }) => count > 0)
+
+  const days = byDay(history, patient.timeZone)
+  const others = elsewhere.map(({ id, name, count }) => (
+    <p key={id} className={styles.elsewhere}>
+      {name} tem {count} {count === 1 ? 'aviso' : 'avisos'}
+      <button
+        type="button"
+        className="text-action"
+        aria-label={`Ver os avisos de ${name}`}
+        onClick={() => selectPatient(id)}
+      >
+        Ver
+      </button>
+    </p>
+  ))
+  // A API não marca como lido o que ainda pede resposta.
+  const readAllButton = history.some(({ read }) => !read) && (
+    <button
+      type="button"
+      className={`text-action ${isDesktop ? '' : styles.readAll}`}
+      disabled={readAll.pending}
+      onClick={readAll.run}
+    >
+      Marcar tudo como lido
+    </button>
+  )
+
+  const phoneSections =
+    view === 'history' ? days : pending.length ? [{ items: pending }] : []
+
+  function content() {
+    if (failed) {
+      return (
+        <StatusMessage
+          kind="error"
+          message="Não foi possível carregar seus avisos."
+          onRetry={reload}
+        />
+      )
+    }
+    if (!data) return <StatusMessage kind="loading" message="Carregando…" />
+
+    // Uma lista só: primeiro o que pede resposta, depois o que já passou.
+    if (isDesktop) {
+      return (
+        <InboxList
+          sections={[
+            {
+              title: 'Para resolver',
+              items: pending,
+              footer: (
+                <>
+                  {pending.length === 0 && (
+                    <p className={`${styles.soft} ${styles.none}`}>
+                      Nada para resolver.
+                    </p>
+                  )}
+                  {others}
+                </>
+              ),
+            },
+            ...days,
+          ]}
+          onChanged={reload}
+          sideBySide
+        />
+      )
+    }
+
     return (
-      <StatusMessage
-        kind="error"
-        message="Não foi possível carregar seus avisos."
-        onRetry={reload}
-      />
+      <InboxList
+        sections={phoneSections}
+        onChanged={reload}
+        header={view === 'history' && readAllButton}
+      >
+        {view === 'pending' && pending.length === 0 && (
+          <div className={styles.empty} role="status">
+            <Check size={32} aria-hidden />
+            <strong>Nada para resolver</strong>
+            <p>Se algo precisar de você, aparece aqui.</p>
+          </div>
+        )}
+        {view === 'history' && history.length === 0 && (
+          <StatusMessage kind="empty" message="Nada no histórico." />
+        )}
+        {view === 'pending' && others}
+      </InboxList>
     )
   }
-  if (!data) return <StatusMessage kind="loading" message="Carregando…" />
 
   return (
-    <>
-      {/* A API não marca como lido o que ainda pede resposta. */}
-      {data.some(({ read, pending }) => !read && !pending) && (
-        <button
-          type="button"
-          className={`${patientStyles.textButton} ${styles.readAll}`}
-          disabled={readAll.pending}
-          onClick={readAll.run}
-        >
-          Marcar tudo como lido
-        </button>
-      )}
-      <FormError message={readAll.error} />
-      {data.length === 0 && (
-        <StatusMessage kind="empty" message={EMPTY_MESSAGES[filter]} />
-      )}
-      <InboxList sections={toSections(data, patients)} onChanged={reload} />
-    </>
-  )
-}
-
-export default function InboxPage() {
-  const { patients, pendingCount } = useAppContext()
-  const [filter, setFilter] = useState<InboxFilter>('all')
-  const [patientId, setPatientId] = useState('')
-
-  return (
-    <div className={patientStyles.page}>
-      <PageHead title="Caixa de entrada" />
-      <Segmented
-        label="Filtro"
-        options={[
-          { value: 'all', label: 'Tudo' },
-          {
-            value: 'pending',
-            label: pendingCount
-              ? `Precisa de você (${pendingCount})`
-              : 'Precisa de você',
-          },
-          { value: 'alerts', label: 'Alertas' },
-        ]}
-        value={filter}
-        onChange={setFilter}
-      />
-      {patients.length > 1 && (
-        <Segmented
-          label="Paciente"
+    <div className={`${patientStyles.page} ${styles.page}`}>
+      <PageHead title="Avisos">{isDesktop && readAllButton}</PageHead>
+      {!isDesktop && (
+        <Segmented<View>
+          label="Avisos"
           options={[
-            { value: '', label: 'Todos' },
-            ...patients.map(({ id, name }) => ({ value: id, label: name })),
+            { value: 'pending', label: 'Para resolver' },
+            { value: 'history', label: 'Histórico' },
           ]}
-          value={patientId}
-          onChange={setPatientId}
+          value={view}
+          onChange={setView}
         />
       )}
-      <InboxContent
-        key={`${filter}|${patientId}`}
-        filter={filter}
-        patientId={patientId}
-      />
+      <PushLine />
+      <FormError message={readAll.error} />
+      {content()}
+      <AssistantBar />
     </div>
   )
 }

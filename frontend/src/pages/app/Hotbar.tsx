@@ -1,58 +1,57 @@
-import { Menu, X } from 'lucide-react'
+import { Ellipsis, X } from 'lucide-react'
 import type { Ref } from 'react'
 import { useLocation } from 'react-router'
-import EmergencyButton from './emergency/EmergencyButton.tsx'
 import styles from './Hotbar.module.css'
 import NavItem from './NavItem.tsx'
 import { HOTBAR_SCREENS, SCREENS } from './navigation.ts'
 
 type HotbarProps = {
   menuOpen: boolean
-  pendingCount: number // a Caixa de entrada fica no menu
+  pendingCount: number
   menuButton: Ref<HTMLButtonElement>
   onToggleMenu: () => void
   onNavigate: () => void
-  onEmergency: () => void
 }
 
-// Celular e tablet: a barra fixa de baixo, com o menu no meio.
+// Celular e tablet: a barra fixa de baixo. "Mais" desloca a tela e mostra o
+// menu que fica atrás dela.
 export default function Hotbar({
   menuOpen,
   pendingCount,
   menuButton,
   onToggleMenu,
   onNavigate,
-  onEmergency,
 }: HotbarProps) {
   const { pathname } = useLocation()
-  // Nas telas que só estão no menu, é o botão do meio que fica marcado.
+  // Nas telas que só estão no menu, é o "Mais" que fica marcado.
   const inMenu = !HOTBAR_SCREENS.some(({ to }) => to === pathname)
-  const item = (screen: (typeof HOTBAR_SCREENS)[number]) => (
-    <NavItem screen={screen} variant="hotbar" onClick={onNavigate} />
-  )
 
   return (
     <nav className={styles.hotbar} aria-label="Barra principal">
-      {item(SCREENS.tasks)}
-      {item(SCREENS.assistant)}
+      {HOTBAR_SCREENS.map((screen) => (
+        <NavItem
+          key={screen.to}
+          screen={screen}
+          variant="hotbar"
+          badge={screen === SCREENS.inbox ? pendingCount : 0}
+          onClick={onNavigate}
+        />
+      ))}
       <button
         ref={menuButton}
         type="button"
         className={styles.menu}
         aria-expanded={menuOpen}
-        aria-label={`${menuOpen ? 'Fechar menu' : 'Abrir menu'}${pendingCount ? `, ${pendingCount} para responder` : ''}`}
+        aria-label={menuOpen ? 'Fechar menu' : 'Mais telas'}
         data-active={inMenu || menuOpen}
         onClick={onToggleMenu}
       >
         <span>
-          <Menu size={26} aria-hidden />
-          <X size={26} aria-hidden />
-          {pendingCount > 0 && !menuOpen && <small>{pendingCount}</small>}
+          <Ellipsis size={24} aria-hidden />
+          <X size={24} aria-hidden />
         </span>
-        Menu
+        Mais
       </button>
-      {item(SCREENS.schedule)}
-      <EmergencyButton className={styles.emergency} onClick={onEmergency} />
     </nav>
   )
 }

@@ -43,7 +43,7 @@ public sealed partial class PatientTests
         else if (situation == "no_caregiver")
         {
             await UsingDatabaseAsync(database => database.Memberships
-                .Where(member => member.PatientId == team.PatientId && member.Roles.Contains(Role.Caregiver))
+                .Where(member => member.PatientId == team.PatientId && !member.Roles.Contains(Role.Family))
                 .ExecuteDeleteAsync(Cancellation));
         }
 
@@ -158,8 +158,10 @@ public sealed partial class PatientTests
         await RunJobsAsync();
 
         var summary = Assert.Single(await KindsOfAsync(owner, "daily_summary"));
-        Assert.Equal(
-            "Tarefas até as 20h: 0 feitas, 0 não feitas, 2 sem registro.", Text(summary, "detail"));
+        // Com duas pessoas no cuidado, o resumo também conta os horários vagos.
+        Assert.StartsWith(
+            "Tarefas até as 20h: 0 feitas, 0 não feitas, 2 sem registro.\nHorários vagos nos próximos 7 dias: ",
+            Text(summary, "detail"));
         Assert.False(summary["pending"]!.GetValue<bool>());
         Assert.Single(await KindsOfAsync(family, "daily_summary"));
     }

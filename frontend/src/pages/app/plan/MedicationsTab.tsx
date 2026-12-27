@@ -1,14 +1,15 @@
 import { type Medication, planItemTitle } from '../../../api/plan.ts'
-import { medicationRowLines } from '../../../utils/planText.ts'
 import PlanMessage from './PlanMessage.tsx'
 import PlanRow from './PlanRow.tsx'
 import PlanSection from './PlanSection.tsx'
+import styles from './PlanPage.module.css'
 import PrescriptionButton from './PrescriptionButton.tsx'
-import PrescriptionCard from './PrescriptionCard.tsx'
+import { medicationRow } from './rowText.ts'
 
 type MedicationsTabProps = {
   medications: Medication[]
   canEdit: boolean
+  selectedId?: string
   onOpen: (medication: Medication) => void
   onAdd: () => void
   onPhoto?: (photo: File) => void // sem consentimento de IA não há foto
@@ -17,21 +18,26 @@ type MedicationsTabProps = {
 export default function MedicationsTab({
   medications,
   canEdit,
+  selectedId,
   onOpen,
   onAdd,
   onPhoto,
 }: MedicationsTabProps) {
-  const noPhoto =
-    'A foto da receita precisa do consentimento de IA, em Ficha, Privacidade e dados.'
+  const noPhoto = (
+    <p className={styles.note}>
+      A foto da receita precisa do consentimento de IA, em Ficha, Privacidade e
+      dados.
+    </p>
+  )
 
   if (medications.length === 0) {
     return canEdit ? (
       <PlanMessage
-        title="Comece pelas medicações."
+        title="Comece pelos remédios."
         text="O plano é a base de tudo: as tarefas, os avisos e as respostas do Assistente saem dele."
       >
         <button type="button" className="button" onClick={onAdd}>
-          Adicionar medicação
+          Adicionar remédio
         </button>
         {onPhoto ? (
           <PrescriptionButton
@@ -39,7 +45,7 @@ export default function MedicationsTab({
             onFile={onPhoto}
           />
         ) : (
-          <p>{noPhoto}</p>
+          noPhoto
         )}
       </PlanMessage>
     ) : (
@@ -47,40 +53,37 @@ export default function MedicationsTab({
     )
   }
 
-  const active = medications.filter(({ status }) => status === 'active')
-  const asNeeded = active.filter(
-    ({ schedule }) => schedule.kind === 'as_needed',
-  )
-  const scheduled = active.filter(
-    ({ schedule }) => schedule.kind !== 'as_needed',
-  )
-  const suspended = medications.filter(({ status }) => status === 'suspended')
-
-  const section = (title: string, items: Medication[], collapsible = false) =>
-    items.length > 0 && (
-      <PlanSection title={title} count={items.length} collapsible={collapsible}>
-        {items.map((medication) => (
-          <PlanRow
-            key={medication.id}
-            title={planItemTitle(medication)}
-            lines={
-              medication.status === 'suspended'
-                ? [medication.suspendedReason ?? 'Suspensa']
-                : medicationRowLines(medication)
-            }
-            onOpen={() => onOpen(medication)}
-          />
-        ))}
-      </PlanSection>
+  const active = medications
+    .filter(({ status }) => status === 'active')
+    .toSorted(
+      (a, b) =>
+        Number(a.schedule.kind === 'as_needed') -
+        Number(b.schedule.kind === 'as_needed'),
     )
+  const suspended = medications.filter(({ status }) => status === 'suspended')
+  const row = (medication: Medication) => (
+    <PlanRow
+      key={medication.id}
+      title={planItemTitle(medication)}
+      lines={[
+        medication.status === 'suspended'
+          ? (medication.suspendedReason ?? 'Suspenso')
+          : medicationRow(medication),
+      ]}
+      selected={medication.id === selectedId}
+      onOpen={() => onOpen(medication)}
+    />
+  )
 
   return (
     <>
-      {section('Ativas', scheduled)}
-      {section('Se necessário', asNeeded)}
-      {section('Suspensas', suspended, true)}
-      {canEdit &&
-        (onPhoto ? <PrescriptionCard onFile={onPhoto} /> : <p>{noPhoto}</p>)}
+      <ul className={styles.list}>{active.map(row)}</ul>
+      {suspended.length > 0 && (
+        <PlanSection title="Suspensos" count={suspended.length} collapsible>
+          {suspended.map(row)}
+        </PlanSection>
+      )}
+      {canEdit && !onPhoto && noPhoto}
     </>
   )
 }

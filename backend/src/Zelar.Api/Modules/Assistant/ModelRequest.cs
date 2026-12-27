@@ -95,7 +95,7 @@ public static class ModelRequest
     /// <summary>Apelido e nome são escritos por pessoas, então vão como valores de JSON.</summary>
     public static string Context(
         DateTimeOffset now, string timeZone, string nickname, string userName, Role[] roles, bool onShift,
-        ProposalOutcome[] proposals)
+        ProposalOutcome[] proposals, IReadOnlyCollection<PatientFact> facts, string? screen)
     {
         var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
         var context = new
@@ -108,6 +108,8 @@ public static class ModelRequest
             papeis = roles,
             emTurno = onShift,
             propostas = proposals.Length > 0 ? proposals : null,
+            tela = screen,
+            conhecimento = facts.Count > 0 ? facts.Select(fact => new { fact.Id, texto = fact.Text }) : null,
         };
         return JsonSerializer.Serialize($"Contexto do app: {JsonSerializer.Serialize(context, Readable)}");
     }

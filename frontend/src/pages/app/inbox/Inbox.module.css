@@ -1,16 +1,51 @@
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Na Escala, sem nada a responder, não ocupa lugar. */
+.column:empty {
+  display: none;
+}
+
+.push {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+/* No computador o botão fica junto do texto, não no outro canto da tela. */
+@media (min-width: 1000px) {
+  .push {
+    justify-content: flex-start;
+  }
+}
+
 .readAll {
   align-self: flex-end;
+  font-size: var(--text-body-small);
+}
+
+.day {
+  margin-top: var(--space-2);
 }
 
 .list {
-  margin-bottom: var(--space-4);
   padding: 0;
   list-style: none;
 }
 
 .row {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -19,48 +54,70 @@
   color: var(--emergency);
 }
 
+.row[data-selected="true"] {
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--rose);
+}
+
 .body {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
+  display: grid;
+  min-height: var(--touch-small);
   padding: 0;
   border: 0;
   background: none;
+  line-height: 1.4;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 button.body {
   cursor: pointer;
 }
 
-.body > svg {
-  flex-shrink: 0;
-}
-
-.text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.unread {
-  font-weight: 700;
+.title {
+  font-weight: 600;
 }
 
 .dot {
-  flex-shrink: 0;
-  width: 0.625rem;
-  height: 0.625rem;
-  margin-top: var(--space-2);
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: var(--space-2);
   border-radius: 50%;
   background: var(--ink);
 }
 
-.soft {
+.soft,
+.late {
   color: var(--ink-soft);
   font-size: var(--text-small);
+}
+
+.late {
+  color: var(--warning-text);
+}
+
+.action {
+  font-size: var(--text-body-small);
+  align-self: center;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.action {
+  display: flex;
+  align-items: center;
+}
+
+.chevron {
+  color: var(--ink-soft);
+}
+
+.extra {
+  grid-column: 1 / -1;
 }
 
 .status,
@@ -76,38 +133,171 @@ button.body {
   color: var(--warning-text);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
+.empty {
+  display: grid;
   gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-12) 0;
+  text-align: center;
 }
 
-.actions > * {
-  flex: 1;
-  white-space: nowrap;
+.empty svg {
+  margin-bottom: var(--space-3);
+  color: var(--done);
 }
 
-.detail {
+.empty strong {
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.empty p {
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+.elsewhere {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+.elsewhere button {
+  align-self: center;
+  color: var(--ink);
+}
+
+/* Só no computador: um aviso com vários iguais mostra cada um. */
+.children {
+  max-width: var(--measure-narrow);
+  padding: 0;
+  list-style: none;
+}
+
+.child {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.panel,
+.detail,
+.field {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.panel {
   padding-bottom: var(--space-6);
 }
 
+.field {
+  margin-top: var(--space-3);
+}
+
 .quote {
-  padding: var(--space-4);
-  border-radius: var(--radius-large);
-  background: var(--rose);
+  font-size: var(--text-base);
+  font-weight: 500;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
-@media (min-width: 600px) {
-  .actions {
-    justify-content: flex-end;
+.description {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 1000px) {
+  .column {
+    gap: 0;
   }
 
-  .actions > * {
-    flex: 0 0 auto;
+  .row[data-openable="true"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    margin-inline: calc(-1 * var(--space-3));
+    padding: var(--space-3);
+    border-bottom: 0;
+    border-radius: var(--radius);
+  }
+
+  .row[data-openable="true"]:hover:not([data-selected="true"]) {
+    background: var(--linen);
+  }
+
+  .row[data-openable="true"] .body {
+    min-height: 0;
+  }
+
+  /* A linha inteira abre o aviso. */
+  .row[data-openable="true"] {
+    position: relative;
+  }
+
+  .row[data-openable="true"] button.body::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row[data-openable="true"] .extra {
+    grid-column: 2 / -1;
+  }
+
+  .icon {
+    margin-top: 0.125rem;
+    color: var(--ink-soft);
+  }
+
+  [data-alert="true"] > .icon {
+    color: inherit;
+  }
+
+  .none {
+    padding-bottom: var(--space-2);
+  }
+
+  .day {
+    margin-top: var(--space-4);
+  }
+
+  .detail,
+  .description {
+    max-width: var(--measure-narrow);
+  }
+
+  .actions {
+    flex-flow: row wrap;
+  }
+
+  /* À vista mesmo com o aviso comprido. */
+  .beside .actions {
+    position: sticky;
+    bottom: calc(-1 * var(--space-8));
+    padding-block: var(--space-4);
+    background: var(--white);
+  }
+
+  .submit {
+    align-self: flex-start;
+    min-width: 10rem;
+  }
+}
+
+/* Folga no fim para o campo do assistente. */
+@media (max-width: 999px) {
+  .page {
+    padding-bottom: 6rem;
   }
 }

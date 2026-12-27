@@ -48,17 +48,6 @@ public sealed partial class PatientTests
         Assert.Equal(HttpStatusCode.Created, overnight.StatusCode);
     }
 
-    [Fact]
-    public async Task Me_prontifico_exige_papel_de_cuidador()
-    {
-        var (owner, _) = await SignUpAsync();
-        var patientId = await CreatePatientAsync(owner);
-
-        var response = await VolunteerAsync(owner, patientId, NewRequest(Local(5, 8), Local(5, 16)));
-
-        await AssertErrorAsync(response, HttpStatusCode.Forbidden, "forbidden");
-    }
-
     [Theory]
     [InlineData(10, 48)]
     [InlineData(3, 27)]

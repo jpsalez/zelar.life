@@ -2,6 +2,7 @@ import { finishSignOut, onUserChange } from '../api/session.ts'
 import { finishWipe } from './db.ts'
 import { onReconnect } from './network.ts'
 import { loadOutbox } from './outbox.ts'
+import { syncPush } from './push.ts'
 import { pruneReads } from './reads.ts'
 import { flush } from './sender.ts'
 import { registerServiceWorker } from './update.ts'
@@ -15,10 +16,14 @@ export function startOffline() {
       .then(flush, () => {})
   restart()
   onUserChange(restart)
+  const notify = () => void syncPush().catch(() => {})
+  notify()
+  onUserChange(notify)
   void finishSignOut()
   onReconnect(() => {
     void finishSignOut()
     void flush()
+    notify()
   })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void flush()

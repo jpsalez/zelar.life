@@ -2,16 +2,14 @@ import type {
   Condition,
   Days,
   Limits,
-  Medication,
   MedicationForm,
   MedicationInput,
   MedicationRoute,
-  Routine,
   RoutineInput,
   RoutineType,
   VitalKind,
 } from '../api/plan.ts'
-import { parseISODate, toISODate } from './date.ts'
+import { formatDayMonth, parseISODate, toISODate } from './date.ts'
 
 // Rótulos e frases do Plano de cuidados, usados nas telas e no Histórico.
 
@@ -121,9 +119,7 @@ export function limitsText(kind: VitalKind, { min, max, diastolic }: Limits) {
   return `${VITAL_LABELS[kind]} ${parts.filter(Boolean).join(' ou ') || 'sem limite definido'}`
 }
 
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1)
-const lowerFirst = (text: string) =>
+export const lowerFirst = (text: string) =>
   text.charAt(0).toLowerCase() + text.slice(1)
 
 export function joinList(items: string[]) {
@@ -147,19 +143,15 @@ export function daysText(days: Days) {
       return `às ${joinList(days.days.toSorted().map((day) => WEEKDAYS[day]))}`
     case 'every_n_days':
       return `a cada ${days.every} dias`
+    case 'once':
+      return `só em ${formatDayMonth(days.date)}`
   }
-}
-
-function daysShort(days: Days) {
-  if (days.kind === 'every_day') return 'todo dia'
-  if (days.kind === 'every_n_days') return daysText(days)
-  return joinList(days.days.toSorted().map((day) => WEEKDAYS[day].slice(0, 3)))
 }
 
 const sortedTimes = (times: string[]) => times.toSorted()
 
 // "1 comprimido"
-const quantityText = ({ amount, form }: MedicationInput) =>
+export const quantityText = ({ amount, form }: MedicationInput) =>
   `${amount} ${FORM_UNITS[form][amount > 1 ? 1 : 0]}`
 
 function dose(medication: MedicationInput) {
@@ -171,7 +163,7 @@ function dose(medication: MedicationInput) {
     case 'interval':
       return `${quantity} a cada ${hoursText(schedule.everyHours)}, a partir das ${schedule.startsAt}`
     case 'as_needed':
-      return `${quantity} se ${lowerFirst(schedule.reason.trim())}, no mínimo ${hoursText(schedule.minIntervalHours)} entre doses, até ${schedule.maxPerDay} por dia`
+      return `${quantity} se ${lowerFirst(schedule.reason.trim()) || 'necessário'}, no mínimo ${hoursText(schedule.minIntervalHours)} entre doses, até ${schedule.maxPerDay} por dia`
   }
 }
 
@@ -182,50 +174,16 @@ const CONDITION_PHRASES: Record<Condition, string> = {
   after_meal: 'após a refeição',
 }
 
-// A dose e os dias: o que a prévia e o detalhe têm em comum.
-const doseAndDays = (medication: MedicationInput) =>
-  [
-    dose(medication),
-    medication.schedule.kind === 'as_needed' ? '' : daysText(medication.days),
-  ].filter(Boolean)
-
-// A prévia do formulário e do Histórico: "1 comprimido às 08:00 e 20:00, todos
+// A prévia do formulário e das mudanças anteriores: "1 comprimido às 08:00 e 20:00, todos
 // os dias, após a refeição".
 export const describeMedication = (medication: MedicationInput) =>
-  [...doseAndDays(medication), CONDITION_PHRASES[medication.condition]]
+  [
+    dose(medication),
+    medication.schedule.kind !== 'as_needed' && daysText(medication.days),
+    CONDITION_PHRASES[medication.condition],
+  ]
     .filter(Boolean)
     .join(', ')
-
-export const describeMedicationDetail = (medication: MedicationInput) =>
-  `${[
-    ...doseAndDays(medication),
-    `por via ${lowerFirst(ROUTE_LABELS[medication.route])}`,
-  ].join(', ')}.`
-
-// As duas linhas de apoio da lista, abaixo do nome.
-export function medicationRowLines(medication: Medication) {
-  const { schedule, days, condition, duration } = medication
-  if (schedule.kind === 'as_needed') {
-    return [
-      `Se ${lowerFirst(schedule.reason.trim())}`,
-      `Mínimo ${schedule.minIntervalHours} h entre doses · até ${schedule.maxPerDay} por dia`,
-    ]
-  }
-  const when =
-    schedule.kind === 'fixed'
-      ? joinList(sortedTimes(schedule.times))
-      : `a cada ${hoursText(schedule.everyHours)}`
-  const rest = [
-    condition === 'none' ? '' : CONDITION_LABELS[condition],
-    daysShort(days),
-    duration.kind === 'period'
-      ? `até ${formatDate(duration.until)}`
-      : condition === 'none'
-        ? 'contínuo'
-        : '',
-  ].filter(Boolean)
-  return [`${quantityText(medication)} · ${when}`, capitalize(rest.join(' · '))]
-}
 
 export function describeRoutine({
   name,
@@ -238,18 +196,4 @@ export function describeRoutine({
       ? ` às ${timing.time}, ${daysText(recurrence)}`
       : `, ${daysText(recurrence)}, entre ${timing.from} e ${timing.to}`
   return `${name}${when}${vitals ? '. Avisa a família se passar dos limites.' : ''}`
-}
-
-export function routineRowLines(routine: Routine) {
-  const { timing, recurrence, vitals, instructions } = routine
-  const when =
-    timing.kind === 'fixed'
-      ? timing.time
-      : `Entre ${timing.from} e ${timing.to}`
-  const extra = vitals
-    ? `${capitalize(joinList(vitals.measure.map((kind) => VITAL_LABELS[kind].toLowerCase())))} · avisa se passar dos limites`
-    : instructions
-  return [`${when} · ${daysText(recurrence)}`, extra].filter(
-    (line): line is string => Boolean(line),
-  )
 }

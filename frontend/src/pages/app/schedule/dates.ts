@@ -3,13 +3,16 @@ import {
   addDays,
   atClock,
   calendarISO,
+  clockNow,
   formatClock,
+  formatLongDay,
   fromMinutes,
   parseISODate,
   toISODate,
+  toMinutes,
 } from '../../../utils/date.ts'
 
-export type View = 'week' | 'month'
+export type View = 'day' | 'week' | 'month'
 
 export const DAY_MINUTES = 24 * 60
 
@@ -20,24 +23,28 @@ const MINUTE_MS = 60_000
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
+// A semana começa no domingo, como no Google Agenda em português.
 export const weekStart = (iso: string) =>
-  addDays(iso, -((parseISODate(iso).getDay() + 6) % 7))
+  addDays(iso, -parseISODate(iso).getDay())
 
 const daysFrom = (start: string, count: number) =>
   Array.from({ length: count }, (_, index) => addDays(start, index))
 
-// Os dias que a tela mostra: a semana, ou as semanas inteiras que cobrem o mês.
+// Os dias que a tela busca: sete a partir do escolhido, para a semana abrir em
+// hoje e não no que já passou; na visão Dia, a semana de calendário que aparece em
+// cima; no mês, as semanas inteiras que o cobrem.
 export function visibleDays(view: View, iso: string) {
-  if (view === 'week') return daysFrom(weekStart(iso), 7)
+  if (view === 'week') return daysFrom(iso, 7)
+  if (view === 'day') return daysFrom(weekStart(iso), 7)
   const first = new Date(parseISODate(iso).setDate(1))
   const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0)
-  const lead = (first.getDay() + 6) % 7
-  const weeks = Math.ceil((lead + lastDay.getDate()) / 7)
+  const weeks = Math.ceil((first.getDay() + lastDay.getDate()) / 7)
   return daysFrom(weekStart(calendarISO(first)), weeks * 7)
 }
 
-// A semana anterior ou seguinte, ou o primeiro dia do mês anterior ou seguinte.
+// O dia ou a semana anterior ou seguinte, ou o primeiro dia do mês anterior ou seguinte.
 export function step(view: View, iso: string, direction: 1 | -1) {
+  if (view === 'day') return addDays(iso, direction)
   if (view === 'week') return addDays(iso, direction * 7)
   const date = parseISODate(iso)
   date.setMonth(date.getMonth() + direction, 1)
@@ -52,13 +59,26 @@ export function dayLabel(iso: string) {
   return `${weekday[0].toUpperCase()}${weekday.slice(1)} ${dayNumber(iso)}`
 }
 
-const shortMonth = (iso: string) =>
-  new Intl.DateTimeFormat('pt-BR', { month: 'short' })
-    .format(parseISODate(iso))
-    .replace('.', '')
+const formatMonth = (iso: string, month: 'short' | 'long') =>
+  new Intl.DateTimeFormat('pt-BR', { month }).format(parseISODate(iso))
 
-// "21 – 27 dez", "28 dez – 3 jan" ou "dezembro 2026"
+export const shortMonth = (iso: string) =>
+  formatMonth(iso, 'short').replace('.', '')
+
+export const monthName = (iso: string) => formatMonth(iso, 'long')
+
+// "07", ou "06:30" quando não é hora cheia.
+const hour = (minutes: number) =>
+  minutes % 60 ? fromMinutes(minutes) : pad(minutes / 60)
+
+// "07 às 19"
+export const hoursLabel = (from: number, to: number) =>
+  `${hour(from)} às ${hour(to)}`
+
+// "Terça-feira, 22 de dezembro", "21 a 27 de dezembro", "28 dez a 3 jan" ou
+// "dezembro de 2026"
 export function periodTitle(view: View, iso: string, days: string[]) {
+  if (view === 'day') return formatLongDay(iso)
   if (view === 'month') {
     return new Intl.DateTimeFormat('pt-BR', {
       month: 'long',
@@ -66,10 +86,15 @@ export function periodTitle(view: View, iso: string, days: string[]) {
     }).format(parseISODate(iso))
   }
   const [first, last] = [days[0], days[6]]
-  const sameMonth = shortMonth(first) === shortMonth(last)
-  return sameMonth
-    ? `${dayNumber(first)} – ${dayNumber(last)} ${shortMonth(last)}`
-    : `${dayNumber(first)} ${shortMonth(first)} – ${dayNumber(last)} ${shortMonth(last)}`
+  return shortMonth(first) === shortMonth(last)
+    ? `${dayNumber(first)} a ${dayNumber(last)} de ${monthName(last)}`
+    : `${dayNumber(first)} ${shortMonth(first)} a ${dayNumber(last)} ${shortMonth(last)}`
+}
+
+// O vago que já começou é coberto a partir da hora cheia de agora.
+export function remainingGap({ start, end }: Gap): Gap {
+  const hour = atClock(`${clockNow().slice(0, 2)}:00`).toISOString()
+  return { start: Date.parse(start) < Date.parse(hour) ? hour : start, end }
 }
 
 export const isShift = (item: Shift | Gap): item is Shift => 'id' in item
@@ -80,17 +105,16 @@ export const clock = (iso: string) => formatClock(new Date(iso))
 export const endClock = (iso: string) =>
   clock(iso) === '00:00' ? '24:00' : clock(iso)
 
-// "06:00–18:00", "20:00–24:00" ou "Dia todo".
+// "06 às 18", "20 às 24" ou "Dia todo".
 export function rangeLabel({ start, end }: Gap) {
-  const range = `${clock(start)}–${endClock(end)}`
-  return range === '00:00–24:00' ? 'Dia todo' : range
+  const from = toMinutes(clock(start))
+  const to = toMinutes(endClock(end))
+  return from === 0 && to === DAY_MINUTES ? 'Dia todo' : hoursLabel(from, to)
 }
 
-// "Ter 22 · 06:00–18:00": o turno inteiro, mesmo que cruze a meia-noite.
+// "Ter 22, 06 às 18": o turno inteiro, mesmo que cruze a meia-noite.
 export const periodLabel = (period: Gap) =>
-  `${dayLabel(toISODate(new Date(period.start)))} · ${rangeLabel(period)}`
-
-export const isPast = (iso: string) => new Date(iso) <= new Date()
+  `${dayLabel(toISODate(new Date(period.start)))}, ${rangeLabel(period)}`
 
 // "seg e qua", "todo dia"...
 export function repeatLabel(repeat: Repeat) {
@@ -153,22 +177,44 @@ export function daySegments(day: string, shifts: Shift[], gaps: Gap[]) {
   return segments.sort((a, b) => a.from - b.from)
 }
 
-export const segmentStart = ({ from }: Segment) => fromMinutes(from)
+type Placed = { segment: Segment; lane: number; lanes: number }
 
-// "22:00 – 06:00": o fim real, quando o turno segue no dia seguinte.
-export function segmentRange(segment: Segment) {
-  const end =
-    segment.kind === 'shift' && segment.continues
-      ? clock(segment.shift.end)
-      : fromMinutes(segment.to)
-  return `${segmentStart(segment)} – ${end}`
+// O bloco mais baixo da grade ocupa meia hora (o `min-height` de `.slot`): o
+// turno curto conta assim, para não cobrir o texto do seguinte.
+const SHORTEST_BLOCK = 30
+const bottomOf = ({ from, to }: Segment) => Math.max(to, from + SHORTEST_BLOCK)
+
+// Divide a largura do dia entre os que se cruzam no horário. `segments` vem em
+// ordem de início.
+export function sideBySide(segments: Segment[]) {
+  const placed: Placed[] = []
+  let group: Placed[] = []
+  let laneEnds: number[] = []
+  for (const segment of segments) {
+    if (laneEnds.every((end) => end <= segment.from)) {
+      group = []
+      laneEnds = []
+    }
+    const free = laneEnds.findIndex((end) => end <= segment.from)
+    const lane = free === -1 ? laneEnds.length : free
+    laneEnds[lane] = bottomOf(segment)
+    const item = { segment, lane, lanes: 1 }
+    group.push(item)
+    placed.push(item)
+    for (const member of group) member.lanes = laneEnds.length
+  }
+  return placed
 }
 
-// "06–18h", ou "06:30–18h" quando não é hora cheia.
-export function compactRange(from: number, to: number) {
-  const hour = (minutes: number) =>
-    minutes % 60 ? fromMinutes(minutes) : pad(minutes / 60)
-  return `${hour(from)}–${hour(to)}h`
+// Na lista o turno aparece inteiro, com o fim real; o que veio da noite
+// anterior só diz até quando vai.
+export function listRange(segment: Segment) {
+  if (segment.continued) return `até ${hour(segment.to)}`
+  const to =
+    segment.kind === 'shift' && segment.continues
+      ? toMinutes(clock(segment.shift.end))
+      : segment.to
+  return hoursLabel(segment.from, to)
 }
 
 // Editar um turno cancela e cria outro: o que ficou no lugar do que se editava é

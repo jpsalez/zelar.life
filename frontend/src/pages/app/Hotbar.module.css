@@ -9,58 +9,38 @@
   height: var(--hotbar-height);
   padding: 0 max(var(--space-2), (100% - 32rem) / 2) env(safe-area-inset-bottom);
   border-top: 1px solid var(--rule);
-  background: var(--white);
+  background: var(--linen);
 }
 
-.menu,
-.hotbar .emergency {
+.menu {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
   align-items: center;
+  justify-content: center;
   min-width: 0;
+  min-height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-soft);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
 }
 
-.menu {
-  padding: 0;
-  border: 0;
-  background: none;
+.menu[data-active="true"] {
   color: var(--ink);
+  font-weight: 800;
 }
 
-/* O botão do meio salta para fora da barra. */
 .menu span {
-  position: relative;
   display: grid;
-  place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
-  margin-top: -1.25rem;
-  border: 3px solid var(--white);
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--white);
-  transition:
-    transform var(--duration-press) var(--ease-out),
-    background-color var(--duration-state);
 }
 
-.menu small {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.25rem;
-  min-width: 1.25rem;
-  border: 2px solid var(--white);
-  border-radius: var(--radius-pill);
-  background: var(--blue);
-  font-size: 0.6875rem;
-}
-
-/* As três linhas giram e viram o X. */
+/* Os três pontos giram e viram o X. */
 .menu svg {
   grid-area: 1 / 1;
   transition:
@@ -77,45 +57,6 @@
 .menu[aria-expanded="true"] svg:last-of-type {
   opacity: 1;
   transform: none;
-}
-
-.menu[data-active="true"] span {
-  background: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-ring);
-}
-
-.menu:active span {
-  transform: scale(0.94);
-}
-
-.hotbar .emergency {
-  justify-content: center;
-  min-height: 3.25rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  color: var(--ink-soft);
-  transition: color 0.4s;
-}
-
-.hotbar .emergency svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  stroke-width: 1.6;
-}
-
-.hotbar .emergency:active {
-  color: var(--emergency);
-  transition: none;
-}
-
-/* Tela estreita: "Escala" cede largura a "Emergência"; o menu segue no meio. */
-@media (max-width: 359px) {
-  .hotbar {
-    grid-template-columns: 1fr 1fr 3.25rem minmax(0, 0.75fr) minmax(0, 1.25fr);
-    gap: 0.125rem;
-    padding-inline: 0.125rem;
-  }
 }
 
 @media (min-width: 1000px) {

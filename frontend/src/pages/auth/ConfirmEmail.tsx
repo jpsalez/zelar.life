@@ -5,14 +5,7 @@ import { confirmEmail } from '../../api/auth.ts'
 import { setEmailHeld } from '../../api/emailGate.ts'
 import { errorMessage } from '../../api/http.ts'
 import styles from './auth.module.css'
-
-// O link do e-mail traz o código depois do "#", que não vai ao servidor nem ao
-// histórico de quem hospeda: é lido uma vez e sai do endereço.
-function takeToken() {
-  const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? ''
-  history.replaceState(history.state, '', location.pathname)
-  return token
-}
+import { takeToken } from './takeToken.ts'
 
 // A chegada pelo link de confirmação de e-mail.
 export default function ConfirmEmail() {

@@ -11,6 +11,7 @@
 }
 
 .thread,
+.suggestions,
 .composer {
   width: 100%;
   max-width: 44rem;
@@ -29,44 +30,47 @@
   gap: var(--space-5);
 }
 
+/* Conversa vazia: a saudação no meio da tela. No computador, o campo sobe para
+   junto dela, com as sugestões embaixo. */
+.empty .scroller {
+  display: grid;
+  align-items: center;
+}
+
 .welcome {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  text-align: center;
 }
 
 .welcome h1 {
-  font-size: 1.875rem;
-  line-height: 1.1;
+  font-size: var(--text-display);
+  line-height: 1.15;
 }
 
 .welcome p {
   color: var(--ink-soft);
 }
 
-.accent {
-  color: var(--blue);
-}
-
 .divider {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
   color: var(--ink-soft);
   font-size: var(--text-small);
-}
-
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--rule);
+  text-align: center;
 }
 
 .suggestions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  justify-content: center;
+  padding-block: var(--space-2);
+}
+
+/* Celular: as sugestões ficam acima do campo. */
+@media (max-width: 999px) {
+  .empty .composer {
+    order: 1;
+  }
 }
 
 /* Chip rosado: sugestões e botões de escolha. */
@@ -81,6 +85,7 @@
   background: var(--rose);
   color: var(--ink);
   font-size: var(--text-body-small);
+  text-decoration: none;
   cursor: pointer;
   transition: background-color var(--duration-state);
 }
@@ -113,6 +118,7 @@
   border-radius: 1.25rem;
   background: var(--rose);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .failed {
@@ -127,6 +133,15 @@
   display: grid;
   gap: var(--space-3);
   justify-items: start;
+}
+
+.answer > p {
+  white-space: pre-line;
+}
+
+.answer > ul {
+  padding-left: var(--space-5);
+  list-style: disc;
 }
 
 /* Cartões da resposta: registro, alteração, turno, permissão e avisos. */
@@ -195,10 +210,6 @@
   flex: 1 1 8rem;
 }
 
-.small {
-  min-height: var(--touch-small);
-}
-
 .choices {
   display: grid;
   gap: var(--space-2);
@@ -250,8 +261,7 @@
   border: 0;
   background: none;
   font-size: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -319,8 +329,8 @@
   display: flex;
   gap: var(--space-2);
   align-items: flex-end;
-  padding: 0.375rem 0.375rem 0.375rem 1.375rem;
-  border: 2px solid var(--field-border);
+  padding: 0.25rem 0.25rem 0.25rem 1.125rem;
+  border: 1px solid var(--field-border);
   border-radius: 1.75rem;
   background: var(--white);
   transition:
@@ -350,6 +360,19 @@
   color: var(--gray);
 }
 
+.add {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  margin-left: -0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
 .timer {
   align-self: center;
   color: var(--blue);
@@ -376,9 +399,9 @@
   transform: scale(0.94);
 }
 
-/* O microfone é sempre mirtilo; pulsa enquanto ouve. */
+/* O microfone pulsa enquanto ouve. */
 .mic {
-  background: var(--blue);
+  background: var(--ink);
 }
 
 .mic[aria-pressed="true"] {
@@ -419,15 +442,27 @@
     padding-block: var(--space-12) var(--space-8);
   }
 
-  .welcome h1 {
-    font-size: var(--text-display);
-  }
-
   .diff {
     grid-template-columns: 1fr 1fr;
   }
 
   .composer {
     padding-bottom: var(--space-6);
+  }
+}
+
+@media (min-width: 1000px) {
+  .empty {
+    justify-content: center;
+    padding-bottom: 12vh;
+  }
+
+  .empty .scroller {
+    flex: none;
+  }
+
+  .field {
+    padding: 0.5rem 0.5rem 0.5rem 1.375rem;
+    box-shadow: 0 0.25rem 1.25rem color-mix(in srgb, var(--ink) 7%, transparent);
   }
 }

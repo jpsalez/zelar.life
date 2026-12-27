@@ -62,7 +62,7 @@ export default function NoPermissionCard({
     <section className={styles.card}>
       <h2 className={styles.withIcon}>
         <Lock size={18} aria-hidden />
-        Só o familiar responsável pode fazer essa alteração.
+        Só quem organiza o cuidado pode fazer essa alteração.
       </h2>
       <div className={styles.actions}>
         <button

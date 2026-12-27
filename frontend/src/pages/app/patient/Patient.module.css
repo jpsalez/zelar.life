@@ -5,19 +5,19 @@
   flex-direction: column;
   gap: var(--space-4);
   width: 100%;
-  max-width: 48rem;
-  margin-inline: auto;
-  padding: 0 var(--space-5) var(--space-8);
+  padding: 0 var(--gutter) var(--space-8);
 }
 
 /* Espaço para a barra fixa de "Convidar pessoa". */
-.page:has([data-plan-actions]:not([hidden])) {
-  padding-bottom: 7rem;
+@media (max-width: 999px) {
+  .page:has([data-plan-actions]:not([hidden])) {
+    padding-bottom: 7rem;
+  }
 }
 
 .heading,
 .head {
-  padding-top: var(--space-6);
+  padding-top: var(--space-2);
 }
 
 .head {
@@ -32,47 +32,9 @@
   display: none;
 }
 
-.discreet {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: var(--touch-small);
-  margin-top: var(--space-6);
-  color: var(--ink-soft);
-  font-size: var(--text-body-small);
-  text-underline-offset: 0.2em;
-}
-
-.identity {
-  margin-top: var(--space-2);
-}
-
-.fullName {
-  font-size: var(--text-lead);
-  font-weight: 600;
-}
-
 .soft {
   color: var(--ink-soft);
   font-size: var(--text-body-small);
-}
-
-.allergy {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-large);
-  background: var(--rose);
-  font-weight: 600;
-}
-
-.allergy svg {
-  flex-shrink: 0;
-}
-
-.today {
-  align-self: flex-start;
 }
 
 .value {
@@ -82,51 +44,6 @@
 .value > span {
   color: var(--ink-soft);
   font-size: var(--text-body-small);
-}
-
-.textButton {
-  align-self: flex-start;
-  flex-shrink: 0;
-  min-height: var(--touch-small);
-  padding: 0;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.person {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  min-height: 4.25rem;
-  padding: var(--space-2) 0;
-}
-
-.open {
-  display: flex;
-  flex: 1;
-  gap: var(--space-3);
-  align-items: center;
-  min-width: 0;
-  min-height: var(--touch);
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.open > svg {
-  flex-shrink: 0;
-  color: var(--ink-soft);
-}
-
-.avatar {
-  background: var(--rose);
-  color: var(--ink);
 }
 
 .personText {
@@ -147,21 +64,6 @@
   line-height: 1.35;
 }
 
-.call {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: var(--touch-small);
-  height: var(--touch-small);
-  border-radius: 50%;
-  background: var(--rose);
-  color: var(--ink);
-}
-
-.invitation {
-  padding: var(--space-3) 0 var(--space-1);
-}
-
 .rowActions {
   display: flex;
   flex-wrap: wrap;
@@ -169,46 +71,18 @@
 }
 
 .detail,
-.step,
-.ready {
+.step {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.detail,
-.ready {
+.detail {
   padding: var(--space-2) 0 var(--space-8);
 }
 
 .below {
   padding-bottom: var(--space-4);
-}
-
-.message {
-  padding: var(--space-4);
-  border-radius: var(--radius-large);
-  background: var(--rose);
-  font-size: var(--text-body-small);
-  overflow-wrap: anywhere;
-}
-
-.shifts {
-  padding-left: var(--space-5);
-}
-
-.checks {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.checks legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
 }
 
 .check {
@@ -218,6 +92,11 @@
   min-height: var(--touch-small);
   padding: var(--space-1) 0;
   cursor: pointer;
+}
+
+.who {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .check input {
@@ -255,11 +134,18 @@
 
 @media (min-width: 1000px) {
   .page {
-    padding-bottom: var(--space-12);
+    --gutter: var(--space-10);
+
+    flex: 1 0 auto;
+    gap: var(--space-5);
+    max-width: 104rem;
+    padding-bottom: var(--space-8);
   }
 
   .head {
-    padding-top: var(--space-10);
+    justify-content: flex-start;
+    min-height: var(--touch);
+    padding-top: var(--space-2);
   }
 
   .head h1 {
@@ -272,15 +158,23 @@
     display: flex;
     flex-shrink: 0;
   }
+
+  .actions {
+    display: flex;
+    gap: var(--space-3);
+    margin-left: auto;
+  }
 }
 
 .back {
   margin-top: var(--space-4);
 }
 
-.memory {
-  overflow-wrap: anywhere;
-  white-space: pre-line;
+@media (max-width: 999px) {
+  .back,
+  .narrow > :global(a.text-action) {
+    align-items: flex-start;
+  }
 }
 
 .textArea {
@@ -292,4 +186,45 @@
   color: var(--ink);
   font: inherit;
   resize: vertical;
+}
+
+/* Cadastro: o formulário não se estica pela largura da tela. */
+.narrow {
+  --sheet-gutter: 0px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--measure-narrow);
+}
+
+@media (min-width: 1000px) {
+  .centered {
+    max-width: var(--measure);
+    margin-inline: auto;
+  }
+
+  .narrow {
+    max-width: none;
+  }
+
+  /* Os campos do primeiro passo, dois por linha. */
+  .narrow form > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+
+  .narrow form {
+    min-height: 0;
+  }
+
+  .narrow form > div:last-child {
+    position: static;
+    padding: 0;
+    border: 0;
+  }
+
+  .narrow form > div:last-child button {
+    justify-self: start;
+  }
 }

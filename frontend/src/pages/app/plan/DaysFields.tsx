@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { Days } from '../../../api/plan.ts'
+import { todayISO } from '../../../utils/date.ts'
 import { WEEKDAY_SHORT } from '../../../utils/planText.ts'
 import Chips from './Chips.tsx'
 import { daysOfKind } from './daysDraft.ts'
@@ -22,14 +24,18 @@ const WEEKDAY_OPTIONS = WEEKDAY_SHORT.map((label, day) => ({
   label,
 }))
 
+const ONCE = { value: 'once', label: 'Um dia só' } as const
+
 // Todos os dias, alguns dias da semana ou a cada N dias; usado pelos dois
-// formulários.
+// formulários. A tarefa que nasceu para um dia só continua assim.
 export default function DaysFields({ label, days, onChange }: DaysFieldsProps) {
+  const [wasOnce] = useState(days?.kind === 'once')
+
   return (
     <>
       <Chips
         label={label}
-        options={[...KINDS]}
+        options={wasOnce ? [ONCE] : [...KINDS]}
         value={days?.kind ?? null}
         onChange={(kind) => onChange(daysOfKind(kind))}
       />
@@ -42,6 +48,19 @@ export default function DaysFields({ label, days, onChange }: DaysFieldsProps) {
             onChange({ kind: 'weekdays', days: values.map(Number) })
           }
         />
+      )}
+      {days?.kind === 'once' && (
+        <Field label="Dia">
+          <input
+            type="date"
+            required
+            min={todayISO()}
+            value={days.date}
+            onChange={(event) =>
+              onChange({ ...days, date: event.target.value })
+            }
+          />
+        </Field>
       )}
       {days?.kind === 'every_n_days' && (
         <>

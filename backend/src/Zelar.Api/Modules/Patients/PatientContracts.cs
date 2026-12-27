@@ -165,15 +165,14 @@ public record ProfileResponse(
         patient.TimeZone, patient.Version);
 }
 
-/// <param name="HadShift">Quem consulta já fez um turno com o paciente: lê as próprias passagens.</param>
 public record PatientListItem(
     Guid Id, string Name, DateOnly BirthDate, Role[] Roles, bool HasAllergy, bool AssistantOff, bool ConsentRevoked,
-    DateTimeOffset? DeleteAt, string TimeZone, bool HadShift)
+    DateTimeOffset? DeleteAt, string TimeZone)
 {
-    public static PatientListItem From(Patient patient, Membership membership, Consent? consent, bool hadShift) =>
+    public static PatientListItem From(Patient patient, Membership membership, Consent? consent) =>
         new(
             patient.Id, patient.Nickname, patient.BirthDate, membership.Roles, patient.Allergies.Length > 0,
-            consent is not { AiProcessing: true }, consent is null, patient.DeleteAt, patient.TimeZone, hadShift);
+            consent is not { AiProcessing: true }, consent is null, patient.DeleteAt, patient.TimeZone);
 }
 
 public record ConsentResponse(
@@ -195,6 +194,9 @@ public record DeletionRequest(string Confirmation);
 
 public record DeletionResponse(DateTimeOffset DeleteAt);
 
+public record ExportedFact(
+    Guid Id, string Text, Guid By, DateTimeOffset CreatedAt, Guid? ReplacedById, DateTimeOffset? DeletedAt);
+
 /// <summary>Cada módulo acrescenta a sua seção. Nada de códigos de convite, senhas ou hashes.</summary>
 public record PatientExport(
     DateTimeOffset ExportedAt, ProfileResponse Profile, ExportedConsent[] Consents, ExportedMember[] Members,
@@ -202,7 +204,7 @@ public record PatientExport(
     ShiftResponse[] Shifts, ExportedShiftSeries[] ShiftSeries, ShiftRequestResponse[] ShiftRequests,
     ExportedHandoff[] Handoffs, ExportedPlanChangeSeen[] PlanChangesSeen, QuestionResponse[] Questions,
     CareSignal[] CareSignals, ExportedInboxItem[] Notices, ExportedEmergency[] Emergencies,
-    Message[] Conversation, ExportedProposal[] Proposals, string Memory, AccountResponse[] Accounts,
+    Message[] Conversation, ExportedProposal[] Proposals, ExportedFact[] Facts, AccountResponse[] Accounts,
     ExportedReport[] Reports, SupplyResponse[] Supplies, AgentActionResponse[] AssistantActions,
     AuditItem[] Audit);
 

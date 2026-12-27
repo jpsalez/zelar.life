@@ -18,6 +18,7 @@ public enum InboxAction
     ConfirmFollowing,
     Buy,
     Arrived,
+    Checked,
 }
 
 /// <summary>Os assuntos dos itens: o que, resolvido, os tira da caixa.</summary>
@@ -48,7 +49,8 @@ public static class InboxRules
     /// <summary>O papel que o aviso pendente exige de quem vai agir; nulo nos informativos.</summary>
     public static Role? ActorOf(InboxKind kind) => kind switch
     {
-        InboxKind.VolunteerRequested or InboxKind.Question or InboxKind.CareSignal => Role.Responsible,
+        InboxKind.VolunteerRequested or InboxKind.Question or InboxKind.CareSignal or InboxKind.RecordToCheck =>
+            Role.Responsible,
         InboxKind.ShiftAssigned or InboxKind.ShiftChanged or InboxKind.MedicationChanged
             or InboxKind.ShiftUnconfirmed or InboxKind.LateShiftStart => Role.Caregiver,
         _ => null,
@@ -76,7 +78,7 @@ public static class InboxRules
 
         if (kind == InboxKind.ShiftVacant)
         {
-            return roles.Contains(Role.Caregiver) ? [InboxAction.Volunteer, InboxAction.View] : [InboxAction.View];
+            return [InboxAction.Volunteer, InboxAction.View];
         }
 
         // Nestes, o mesmo aviso só informa quem não é o escalado.
@@ -101,6 +103,7 @@ public static class InboxRules
             InboxKind.Question => [InboxAction.Reply],
             InboxKind.MedicationChanged => [InboxAction.ConfirmChange, InboxAction.View],
             InboxKind.CareSignal => [InboxAction.MarkImportant, InboxAction.Dismiss],
+            InboxKind.RecordToCheck => [InboxAction.View, InboxAction.Checked],
             InboxKind.SupplyItem => [InboxAction.Buy, InboxAction.Arrived],
             _ => [InboxAction.View],
         };

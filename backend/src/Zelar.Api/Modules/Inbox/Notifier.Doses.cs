@@ -45,6 +45,12 @@ public static partial class Notifier
     {
         foreach (var item in await DoseItems(database, record).ToListAsync(cancellationToken))
         {
+            // O de quem encerrou o turno já está com outra pessoa.
+            if (item.Outcome == HandedOver)
+            {
+                continue;
+            }
+
             if (!InboxRules.IsLateDose(item.Kind))
             {
                 database.Remove(item);

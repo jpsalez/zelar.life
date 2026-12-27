@@ -47,7 +47,7 @@ O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL 
 
 1. Responsável e familiar geram; cuidador (sem outro papel) recebe 403. Papéis somam (9.2; spec 07).
 2. Período de até 90 dias, sem data futura, no fuso do paciente (9.2; 5.4).
-3. Familiar sem papel de cuidador: o relatório "do cuidado" sai sem passagens (9.2). O relatório só usa o que o papel de quem gera pode ver.
+3. Todo familiar é cuidador, então o relatório "do cuidado" sempre traz as passagens que quem gera pode ver. O relatório só usa o que o papel de quem gera pode ver.
 4. Perder o acesso, ou o papel que permite gerar, cancela os links criados pela pessoa: `Team` chama `Reports.RevokeLinks(userId, patientId)` na mesma transação (9.2).
 5. PDF e link só com `ReviewedAt` (9.2, "Li e conferi"). Editar ou tirar frase, mudar perguntas ou relatos apaga a revisão (spec 07, Conferir).
 6. A revisão congela o `Snapshot`; PDF e link saem dele. Correção posterior em registro ou relato não altera (spec 07).

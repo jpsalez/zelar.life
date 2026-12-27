@@ -4,9 +4,11 @@ import {
   getActiveShift,
   startShift,
 } from '../../api/schedule.ts'
-import { getPatientList, loadPatients } from '../../api/care.ts'
+import { getPatientList } from '../../api/care.ts'
 import { hasCode } from '../../api/http.ts'
 import { useAction } from '../../hooks/useAction.ts'
+import { isOnline } from '../../offline/network.ts'
+import { useSyncChange } from '../../offline/useOffline.ts'
 import { formatClock } from '../../utils/date.ts'
 
 // Um turno por vez, para qualquer papel (contrato, seção 5). `shift` é o turno
@@ -25,11 +27,15 @@ export function useShifts(
   useEffect(() => {
     if (patientId) refreshShift()
   }, [refreshShift, patientId])
+  useSyncChange(refreshShift) // o envio aceito ou recusado muda o turno
 
   const start = useAction(async (id: string) => {
+    // Sem rede, o servidor não está aqui para recusar o segundo turno.
+    if (current && !isOnline()) {
+      throw new Error('Encerre antes o turno que está em andamento.')
+    }
     try {
       setCurrent(await startShift(id))
-      void loadPatients() // `hadShift` passa a valer
       onStarted(id)
     } catch (error) {
       if (hasCode(error, 'shift_already_active')) refreshShift()

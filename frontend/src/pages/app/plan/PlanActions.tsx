@@ -1,37 +1,45 @@
 import { Plus } from 'lucide-react'
+import TalkButton from '../assistant/TalkButton.tsx'
+import { useAppContext } from '../useAppContext.ts'
 import PrescriptionButton from './PrescriptionButton.tsx'
 import styles from './PlanActions.module.css'
 
 type PlanActionsProps = {
-  // Sem botão (Histórico, Cuidados, Contatos), a barra some, mas a próxima
-  // tarefa também não volta: o `data-plan-actions` segue na tela.
+  // Sem botão, a barra fica só com o "Falar"; sem ele também, some, mas o
+  // `data-plan-actions` segue na tela.
   addLabel?: string
-  onAdd: () => void
-  // Só na aba Medicações.
+  onAdd?: () => void
+  // Só na aba Remédios.
   onPhoto?: (photo: File) => void
 }
 
-// Celular e tablet: as ações do responsável na barra fixa de baixo. No
-// computador elas ficam no cabeçalho e no pé da lista.
+// Celular e tablet: as ações da tela na barra fixa de baixo. No computador elas
+// ficam no cabeçalho.
 export default function PlanActions({
   addLabel,
   onAdd,
   onPhoto,
 }: PlanActionsProps) {
-  if (!addLabel) return <span data-plan-actions hidden />
+  const { patient } = useAppContext()
+  if (!addLabel && patient.assistantOff) {
+    return <span data-plan-actions hidden />
+  }
 
   return (
     <div className={styles.bar} data-plan-actions>
-      <button type="button" className={`button ${styles.add}`} onClick={onAdd}>
-        <Plus size={22} aria-hidden />
-        {addLabel}
-      </button>
+      {addLabel && (
+        <button type="button" className="button" onClick={onAdd}>
+          <Plus size={20} aria-hidden />
+          {addLabel}
+        </button>
+      )}
       {onPhoto && (
         <PrescriptionButton
-          className={`button button-secondary ${styles.photo}`}
+          className="button button-secondary"
           onFile={onPhoto}
         />
       )}
+      <TalkButton place="bar" />
     </div>
   )
 }

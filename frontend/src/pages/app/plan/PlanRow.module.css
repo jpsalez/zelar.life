@@ -13,10 +13,6 @@
   transition: background-color var(--duration-state);
 }
 
-.icon {
-  flex-shrink: 0;
-}
-
 .text {
   display: grid;
   flex: 1;
@@ -38,8 +34,16 @@
   color: var(--ink-soft);
 }
 
+.row[aria-current] {
+  width: calc(100% + 2 * var(--space-3));
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--rose);
+}
+
 @media (hover: hover) {
-  .row:hover {
+  .row:not([aria-current]):hover {
     background: var(--white);
   }
 }

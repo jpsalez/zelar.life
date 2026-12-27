@@ -5,6 +5,7 @@ import { type User } from '../../api/auth.ts'
 import Avatar from '../../components/Avatar.tsx'
 import { initials } from '../../utils/initials.ts'
 import styles from './AccountMenu.module.css'
+import PushSwitch from './PushSwitch.tsx'
 import ShiftControl from './ShiftControl.tsx'
 import type { Shift } from './useAppContext.ts'
 
@@ -19,8 +20,8 @@ type AccountMenuProps = {
 }
 
 // Quem está usando o app e o turno; o menu tem "Iniciar/Encerrar turno",
-// "Envios" (a caixa de saída), "Segurança" (verificação em duas etapas) e
-// "Sair".
+// os avisos neste aparelho, "Envios" (a caixa de saída), "Segurança"
+// (verificação em duas etapas) e "Sair".
 export default function AccountMenu({
   user,
   shift,
@@ -57,6 +58,7 @@ export default function AccountMenu({
           onClick={shift ? onEndShift : onStartShift}
           className={styles.shift}
         />
+        <PushSwitch />
         <Link to="/envios" className={styles.signOut} onClick={onNavigate}>
           <Send size={20} aria-hidden />
           Envios

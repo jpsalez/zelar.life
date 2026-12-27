@@ -70,7 +70,7 @@ export default function ContactForm({
         <div className={styles.below}>
           <button
             type="button"
-            className={styles.textButton}
+            className="text-action"
             disabled={remove.pending}
             onClick={() =>
               confirming ? remove.run(contact) : setConfirming(true)

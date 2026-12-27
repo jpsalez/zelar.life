@@ -1,3 +1,4 @@
+import type { RoutineType } from '../../../api/plan.ts'
 import type {
   BathData,
   IncidentData,
@@ -56,6 +57,13 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
 
 export const toFormType = (type: RecordType) =>
   FORM_TYPES.find((formType) => formType === type)
+
+// O que dá para deixar "para fazer": remédio é do Plano; sono e ocorrência só
+// se contam depois.
+export const toRoutineType = (type: FormType): RoutineType | undefined =>
+  type === 'medication' || type === 'sleep' || type === 'incident'
+    ? undefined
+    : type
 
 export const MEAL_AMOUNTS: Record<MealData['accepted'], string> = {
   all: 'Tudo',

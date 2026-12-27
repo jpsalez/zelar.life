@@ -1,24 +1,51 @@
-.page {
-  max-width: 44rem;
+.lists {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.heading {
+  margin-bottom: var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+  font-weight: 600;
 }
 
 .list {
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
+}
+
+ul.group {
+  padding: var(--space-2);
 }
 
 .row {
+  position: relative;
   display: flex;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-items: center;
-  min-height: 4.25rem;
-  border-bottom: 1px solid var(--rule);
+  min-height: 4.75rem;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-button);
+}
+
+.row[aria-current] {
+  background: var(--rose);
+}
+
+/* O fio fica recuado e some junto do item destacado. */
+.row:not([aria-current]) + .row:not([aria-current])::before {
+  position: absolute;
+  inset: 0 var(--space-3) auto;
+  border-top: 1px solid var(--rule);
+  content: "";
 }
 
 .open {
   display: grid;
   flex: 1;
+  align-self: stretch;
+  align-content: center;
   min-width: 0;
   padding: var(--space-3) 0;
   border: 0;
@@ -46,18 +73,84 @@
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  font-weight: 600;
+  color: var(--warning-text);
 }
 
-button.action {
-  flex-shrink: 0;
-  min-height: var(--touch-small);
-  padding-inline: var(--space-4);
-  white-space: nowrap;
+.action {
+  align-self: center;
+}
+
+@media (max-width: 999px) {
+  .action {
+    font-size: var(--text-body-small);
+  }
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gray);
+  font-size: var(--text-body-small);
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .done {
   display: grid;
   padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
   overflow-wrap: anywhere;
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-12) 0;
+  text-align: center;
+}
+
+.empty svg {
+  color: var(--done);
+}
+
+.empty h2 {
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.empty p {
+  color: var(--gray);
+  font-size: var(--text-body-small);
+}
+
+@media (min-width: 1000px) {
+  .lists {
+    align-content: start;
+    padding-block: var(--space-5);
+  }
+
+  ul.group {
+    padding: 0;
+    border: 0;
+  }
+
+  .row {
+    margin-inline: calc(-1 * var(--space-3));
+  }
+
+  /* As ações ficam no item aberto ao lado. */
+  .row .action {
+    display: none;
+  }
+
+  p.urgent {
+    margin-bottom: var(--space-4);
+  }
 }

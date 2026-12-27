@@ -1,42 +1,35 @@
 import { useState } from 'react'
 import type { ReportType } from '../../../api/reports.ts'
-import patientStyles from '../patient/Patient.module.css'
-import PlanRow from '../plan/PlanRow.tsx'
-import { REPORT_TYPES, typeLabel } from './labels.ts'
+import { REPORT_TYPES } from './labels.ts'
 import styles from './Report.module.css'
 import ReportPeriod from './ReportPeriod.tsx'
 
-// Uma decisão por vez: o tipo e depois o período.
-export default function NewReport() {
-  const [type, setType] = useState<ReportType | null>(null)
+type NewReportProps = {
+  onSaved?: () => void // um relatório entrou na lista, mesmo cancelado tarde demais
+}
 
-  if (!type) {
-    return (
-      <ul className={styles.rows}>
-        {REPORT_TYPES.map(({ value, label, text, icon }) => (
-          <PlanRow
-            key={value}
-            title={label}
-            lines={[text]}
-            icon={icon}
-            onOpen={() => setType(value)}
-          />
-        ))}
-      </ul>
-    )
-  }
+// O tipo e o período juntos: numa folha no celular, ao lado da lista no computador.
+export default function NewReport({ onSaved }: NewReportProps) {
+  const [type, setType] = useState<ReportType>('doctor')
 
   return (
-    <>
-      <button
-        type="button"
-        className={patientStyles.textButton}
-        onClick={() => setType(null)}
-      >
-        Trocar o tipo
-      </button>
-      <h2>{typeLabel(type)}</h2>
-      <ReportPeriod type={type} />
-    </>
+    <ReportPeriod type={type} onSaved={onSaved}>
+      <fieldset className={styles.types} aria-label="Tipo de relatório">
+        {REPORT_TYPES.map(({ value, label, text }) => (
+          <label key={value}>
+            <span>
+              <strong>{label}</strong>
+              <small>{text}</small>
+            </span>
+            <input
+              type="radio"
+              name="type"
+              checked={type === value}
+              onChange={() => setType(value)}
+            />
+          </label>
+        ))}
+      </fieldset>
+    </ReportPeriod>
   )
 }

@@ -12,8 +12,8 @@ import UndoToast from '../../../components/UndoToast.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import patientStyles from '../patient/Patient.module.css'
 import rowStyles from '../plan/PlanRow.module.css'
-import PlanSection from '../plan/PlanSection.tsx'
 import { formatWhen } from './labels.ts'
+import ReportCard from './ReportCard.tsx'
 import RemovedSentences from './RemovedSentences.tsx'
 import styles from './Report.module.css'
 import type { EditingProps } from './ReportView.tsx'
@@ -59,7 +59,7 @@ export default function ReportSection({
 
   return (
     <>
-      <PlanSection title={block.title}>
+      <ReportCard title={block.title}>
         {kept.map((sentence) => (
           <li key={sentence.id}>
             <button
@@ -132,7 +132,7 @@ export default function ReportSection({
             <FormError message={setRemoved.error} />
           </li>
         )}
-      </PlanSection>
+      </ReportCard>
       <Sheet
         open={open !== undefined}
         title="De onde veio"

@@ -13,7 +13,7 @@ export default function EmergencyButton({
       className={`${styles.button} ${className}`}
       onClick={onClick}
     >
-      <Siren size={20} aria-hidden />
+      <Siren size={18} aria-hidden />
       Emergência
     </button>
   )

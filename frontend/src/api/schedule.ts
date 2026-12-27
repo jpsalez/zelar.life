@@ -1,7 +1,18 @@
+import { whenLoaded } from '../offline/outbox.ts'
+import { remember } from '../offline/reads.ts'
 import { getPatientList } from './care.ts'
+import { NetworkError } from './errors.ts'
 import { api } from './http.ts'
 import { createOnce, withIntent } from './intent.ts'
 import { getCurrentUser } from './session.ts'
+import {
+  ACTIVE_SHIFT,
+  localShiftId,
+  type QueuedEnd,
+  type QueuedStart,
+  queuedShift,
+  sendStart,
+} from './unsentShifts.ts'
 
 export type ShiftStatus =
   | 'scheduled'
@@ -235,11 +246,14 @@ type ShiftRequestStatus =
 // O cuidador pede o horário; o responsável aprova. Devolve o id do pedido, para
 // o "Desfazer".
 export async function volunteerForGap(patientId: string, gap: Gap) {
+  // Do vago que já começou, pede-se o que falta, a partir do minuto atual.
+  const minute = Math.floor(Date.now() / 60_000) * 60_000
+  const start = new Date(Math.max(Date.parse(gap.start), minute)).toISOString()
   const send = () =>
     withIntent(`gap:${patientId}:${gap.start}:${gap.end}`, (id) =>
       api<{ id: string; status: ShiftRequestStatus }>(
         `${base(patientId)}/shift-requests`,
-        { method: 'POST', body: { id, start: gap.start, end: gap.end } },
+        { method: 'POST', body: { id, start, end: gap.end } },
       ),
     )
   // O reenvio de um pedido cuja resposta se perdeu volta como ele está agora.
@@ -261,18 +275,40 @@ export const cancelShiftRequest = (patientId: string, requestId: string) =>
 
 type StartedShift = ServerShift & { startedAt: string }
 
-export const getActiveShift = async () =>
-  (await api<StartedShift | undefined>('/me/shifts/active')) ?? null
+// O que está na fila vale mais que o que o servidor ainda diz.
+export async function getActiveShift(): Promise<ActiveShift | null> {
+  await whenLoaded()
+  const queued = queuedShift()
+  if (queued && !queued.operation) {
+    const { startedAt } = queued.payload as QueuedStart
+    return { id: queued.id, patientId: queued.patientId, startedAt }
+  }
+  const ended = (queued?.payload as QueuedEnd | undefined)?.id
+  try {
+    const shift = await api<StartedShift | undefined>(ACTIVE_SHIFT)
+    if (!shift) return null
+    const id = localShiftId(shift.id, shift.startedAt)
+    return ended === id || ended === shift.id ? null : { ...shift, id }
+  } catch (error) {
+    if (ended && error instanceof NetworkError) return null
+    throw error
+  }
+}
 
-export async function startShift(patientId: string) {
+export async function startShift(patientId: string): Promise<ActiveShift> {
   const send = () =>
-    withIntent(`start:${patientId}`, (id, at) =>
-      api<StartedShift>(`${base(patientId)}/shifts/start`, {
-        method: 'POST',
-        body: { id, startedAt: at, createdAt: at },
-        deviceTime: true,
-      }),
-    )
+    withIntent(`start:${patientId}`, async (id, at) => {
+      const body = { id, startedAt: at, createdAt: at }
+      const sent = await sendStart(patientId, body, () =>
+        api<StartedShift>(`${base(patientId)}/shifts/start`, {
+          method: 'POST',
+          body,
+          deviceTime: true,
+        }),
+      )
+      if (sent && !sent.endedAt) await remember(ACTIVE_SHIFT, sent)
+      return sent ?? { id, patientId, startedAt: at, endedAt: null }
+    })
   const shift = await send()
   // Reenvio de um início cuja resposta se perdeu, de um turno já encerrado.
   return shift.endedAt ? send() : shift

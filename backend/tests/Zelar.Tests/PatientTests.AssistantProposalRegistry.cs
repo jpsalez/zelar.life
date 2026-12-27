@@ -23,7 +23,6 @@ public sealed partial class PatientTests
         var inputs = new Dictionary<string, object>
         {
             ["propose_access_change"] = AccessInput("invite"),
-            ["propose_memory_change"] = new { newText = "Gosta de chá." },
             ["propose_message"] = MessageInput("question", "a fralda ta acabando", "A fralda está acabando."),
             ["propose_report"] = new { type = "family", from = "2029-12-30", to = "2030-01-01" },
             ["propose_plan_change"] = PlanInput("update", item["id"]!.GetValue<string>(), new { strength = "100 mg" }),

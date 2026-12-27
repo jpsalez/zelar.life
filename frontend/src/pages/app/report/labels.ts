@@ -1,10 +1,3 @@
-import {
-  ClipboardList,
-  type LucideIcon,
-  Stethoscope,
-  TriangleAlert,
-  Users,
-} from 'lucide-react'
 import type { ReportType } from '../../../api/reports.ts'
 import {
   formatClock,
@@ -12,37 +5,31 @@ import {
   parseISODate,
 } from '../../../utils/date.ts'
 
-type TypeInfo = {
-  value: ReportType
-  label: string
-  text: string
-  icon: LucideIcon
-}
+export const TITLE = 'Relatório'
+export const NEW_LABEL = 'Novo relatório'
+
+type TypeInfo = { value: ReportType; label: string; text: string }
 
 export const REPORT_TYPES: TypeInfo[] = [
   {
     value: 'doctor',
     label: 'Para o médico',
     text: 'Remédios, sinais e sintomas',
-    icon: Stethoscope,
   },
   {
     value: 'family',
     label: 'Para a família',
     text: 'Como tem estado',
-    icon: Users,
   },
   {
     value: 'care',
     label: 'Do cuidado',
     text: 'Turnos e tarefas',
-    icon: ClipboardList,
   },
   {
     value: 'incidents',
     label: 'De ocorrências',
     text: 'Quedas e emergências',
-    icon: TriangleAlert,
   },
 ]
 
@@ -52,11 +39,16 @@ export const typeLabel = (type: ReportType) =>
 const formatDate = (iso: string) =>
   parseISODate(iso).toLocaleDateString('pt-BR', {
     day: 'numeric',
-    month: 'short',
+    month: 'long',
   })
 
-export const formatPeriod = (from: string, to: string) =>
-  `${formatDate(from)} – ${formatDate(to)}`
+// "1 a 26 de dezembro" ou "28 de novembro a 4 de dezembro"
+export function formatPeriod(from: string, to: string) {
+  if (from === to) return formatDate(to)
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7)
+  const start = sameMonth ? parseISODate(from).getDate() : formatDate(from)
+  return `${start} a ${formatDate(to)}`
+}
 
 // "4 de dez., 09:05", no fuso do paciente.
 export const formatWhen = (iso: string) =>

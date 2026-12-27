@@ -31,10 +31,12 @@ export type Emergency = {
   rangAt: string // o último toque; um toque novo a traz de volta à tela
   closed?: { outcome: EmergencyOutcome; by: string; at: string }
   responders: EmergencyResponder[]
+  notified?: { name: string; seenAt?: string }[] // a API antiga não manda
   isMine: boolean
   canRespond: boolean
   canClose: boolean
   canMarkMistake: boolean
+  nobodyNotified?: boolean // não havia mais ninguém para receber o aviso
   unsent?: boolean // só neste aparelho: a família ainda não foi avisada
 }
 

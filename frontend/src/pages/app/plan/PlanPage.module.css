@@ -1,3 +1,69 @@
 .page {
-  max-width: 44rem;
+  /* No celular, o fim da tela fica livre da barra de adicionar. */
+  gap: 0;
+  padding-bottom: 7rem;
+}
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: var(--space-2) 0 var(--space-3);
+  background: var(--linen);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--gray);
+  font-size: var(--text-body-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.note {
+  padding-block: var(--space-4);
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+@media (min-width: 1000px) {
+  .page {
+    padding: 0 var(--space-10) var(--space-8);
+  }
+
+  .history {
+    border-top: 0;
+  }
+
+  /* Sem detalhe para abrir, os assuntos se espalham pela largura. */
+  .care {
+    padding-block: var(--space-6);
+    columns: 3 20rem;
+    column-gap: var(--space-10);
+  }
+
+  .care > * {
+    break-inside: avoid;
+  }
+
+  .care > section:nth-child(n) {
+    margin: 0 0 var(--space-8);
+  }
 }

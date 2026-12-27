@@ -81,7 +81,7 @@ Com `Auth:RequireConfirmedEmail` ligada, as rotas fora de `/auth` respondem 403 
 | Método e rota | Permissão | Corpo | Resposta | Erros |
 |---|---|---|---|---|
 | GET `{p}/members` | membro | | `Member[]` | |
-| PUT `{p}/members/{userId}/roles` | resp. | `{roles}` | `{vacatedShifts: [{id, label}]}` | `last_responsible` |
+| PUT `{p}/members/{userId}/roles` | resp. | `{roles}` (o servidor completa com `caregiver`) | 204 | `last_responsible` |
 | DELETE `{p}/members/{userId}` | resp. | | `{vacatedShifts: [{id, label}]}` | `last_responsible`, `use_leave` |
 | POST `{p}/leave` | membro | | 204 | `last_responsible` |
 | GET `{p}/invitations` | resp. | | `Invitation[]` | |
@@ -233,7 +233,6 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - **Id do aparelho.** `POST /patients` e `POST /patients/{id}/invitations` aceitam `id` opcional (regra em `00-arquitetura.md`, Identificadores). O paciente reenviado pela mesma conta devolve o já criado (o consentimento não é gravado de novo); o id de paciente de outra conta dá 409 `id_in_use`. O convite reenviado com o mesmo id devolve o convite com `"code": null` (o campo vem, nulo): o servidor só guarda o hash e gerar outro invalidaria o link que talvez já tenha sido entregue. Quem perdeu a resposta chama `POST .../invitations/{id}/resend` para ter um link. A resposta do convite traz `status` (`pending`, `expired`, `used`, `canceled`, `declined`): na lista só aparecem os dois primeiros; a criação reenviada de um convite já cancelado ou respondido devolve 201 com a situação dele.
 - **"Sem cuidador fixo".** `Patient.NoCoverage` (migração `ApiGapsAfterIntegration`): `noCoverage` em `POST /patients` (padrão `false`), em `PATCH .../profile` e na resposta da ficha. Ligado, a cobertura esperada é nenhuma (`Coverage.Gaps` devolve vazio: Escala, agenda, "Me prontifico", aviso de turno vago e relatório). Ligado com faixas de cobertura é 400 (`errors.noCoverage`): para ligar numa ficha com faixas, enviar junto `coverage: []`.
 - **Convite.** `GET /invitations/{code}` responde `declined` para o recusado (antes vinha `canceled`). Com token, traz `alreadyMember` (vínculo ativo com o paciente do convite); sem token o campo não vem. A rota é anônima: com a sessão vencida ela responde como a quem não tem conta, sem 401 e sem o campo.
-- **"Já cuidou".** O item de paciente (`GET /patients`, criar e aceitar convite) traz `hadShift`: a conta já iniciou algum turno com aquele paciente. É a mesma consulta que libera a lista de passagens ao familiar (`ShiftRules.HadShiftAsync`).
 
 ### Anotado para depois
 
@@ -248,4 +247,3 @@ Testes: `C9_5_Nome_errado`, `C9_5_Desfaz`, `C9_5_Apaga_apos_7_dias`, rodar o tra
 - O que o cookie protege: o script injetado na página não lê o token de renovação, então não leva a sessão de 30 dias embora. O que não protege: com a página aberta, esse script consegue pedir a renovação e usar o token de acesso de 15 min que volta. A defesa contra o script injetado é a CSP (`StaticSite.cs`), não o cookie.
 
 - Dois `POST /patients` simultâneos com o mesmo id e a mesma conta: não há paciente para travar antes de ele existir, então o que esbarra na chave primária procura de novo e devolve 201 com o paciente que o outro criou. `id_in_use` fica só para o id de outra conta.
-- `hadShift` não é recalculado no aparelho: muda quando a lista de pacientes é lida de novo.

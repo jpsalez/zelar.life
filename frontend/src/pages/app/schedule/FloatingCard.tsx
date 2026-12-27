@@ -35,15 +35,18 @@ export default function FloatingCard({
     }
     if (!element.matches(':popover-open')) {
       element.showPopover()
-      element.querySelector('button')?.focus()
+      element.querySelector<HTMLElement>('input, button')?.focus()
     }
     if (!anchor) return
 
     const target = anchor.getBoundingClientRect()
     const { width, height } = element.getBoundingClientRect()
     const fitsRight = target.right + GAP + width <= innerWidth - MARGIN
-    const left = fitsRight ? target.right + GAP : target.left - GAP - width
-    element.style.left = `${Math.max(MARGIN, left)}px`
+    const before = target.left - GAP - width
+    // Na visão Dia a coluna ocupa tudo: o cartão fica por cima, à direita.
+    const inside = innerWidth - MARGIN - width
+    const left = before >= MARGIN ? before : inside
+    element.style.left = `${fitsRight ? target.right + GAP : left}px`
     element.style.top = `${Math.max(MARGIN, Math.min(target.top, innerHeight - height - MARGIN))}px`
   }, [open, anchor])
 

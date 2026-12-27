@@ -3,7 +3,6 @@ import { errorMessage, hasCode } from '../../api/http.ts'
 import CodeField from '../../components/CodeField.tsx'
 import FormError from '../../components/FormError.tsx'
 import { useFormSubmit } from '../../hooks/useFormSubmit.ts'
-import patientStyles from '../app/patient/Patient.module.css'
 import styles from './auth.module.css'
 
 type SignInCodeProps = {
@@ -46,11 +45,7 @@ export default function SignInCode({
           {pending ? 'Conferindo…' : 'Confirmar'}
         </button>
       </form>
-      <button
-        type="button"
-        className={patientStyles.textButton}
-        onClick={() => onBack()}
-      >
+      <button type="button" className="text-action" onClick={() => onBack()}>
         Voltar
       </button>
     </>

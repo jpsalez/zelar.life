@@ -14,11 +14,16 @@ public record RespondEmergencyRequest(EmergencyAction Action, DateTimeOffset? At
 
 public record ResponderView(string Name, EmergencyAction Action, DateTimeOffset At);
 
+public record NotifiedView(
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? SeenAt);
+
 public record ClosureView(EmergencyOutcome Outcome, string By, DateTimeOffset At);
 
 public record EmergencyView(
     Guid Id, Guid PatientId, string Reason, EmergencySource Source, string TriggeredBy, DateTimeOffset StartedAt,
     DateTimeOffset ReceivedAt, bool CheckClock, DateTimeOffset RangAt, bool Ringing, ResponderView[] Responders,
+    NotifiedView[] Notified,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EscalatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClosureView? Closed,
     bool NobodyNotified, bool SmsFailed, bool IsMine, bool CanRespond, bool CanClose, bool CanMarkMistake);

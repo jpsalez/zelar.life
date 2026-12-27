@@ -5,6 +5,7 @@ export type Days =
   | { kind: 'every_day' }
   | { kind: 'weekdays'; days: number[] } // 0 = domingo
   | { kind: 'every_n_days'; every: number; from: string }
+  | { kind: 'once'; date: string } // só em rotina
 
 export type Schedule =
   | { kind: 'fixed'; times: string[] } // "08:00"
@@ -88,14 +89,18 @@ type RoutineData = {
 
 export type Routine = PlanItemFields &
   RoutineData &
-  Upcoming<PlanItemFields & RoutineData>
+  Upcoming<PlanItemFields & RoutineData> & {
+    canEdit?: boolean // só na de um dia: quem criou ou o responsável
+  }
 
 export type CareNote = {
   id: string
   kind: 'restriction' | 'protocol'
   title: string
   text: string
+  version: number
 }
+export type CareNoteInput = Omit<CareNote, 'id' | 'version'>
 export type Contact = {
   id: string
   kind: 'family' | 'doctor' | 'emergency' | 'health_plan' | 'pharmacy'
@@ -183,6 +188,8 @@ export const getPlanHistory = (patientId: string, cursor?: string) =>
     `${base(patientId)}/plan/history${cursor ? `?cursor=${cursor}` : ''}`,
   )
 
+type SavedItem = { id: string; version: number }
+
 // Cria o item ou, com `current`, muda o que está na tela.
 function saveItem(
   path: string,
@@ -191,12 +198,15 @@ function saveItem(
   current?: Medication | Routine,
 ) {
   return current
-    ? api(`${path}/${current.id}`, {
+    ? api<SavedItem>(`${path}/${current.id}`, {
         method: 'PUT',
         body: { input, version: current.version, ...options },
       })
     : createOnce(`${path}:${JSON.stringify(input)}`, (id) =>
-        api(path, { method: 'POST', body: { id, input, ...options } }),
+        api<SavedItem>(path, {
+          method: 'POST',
+          body: { id, input, ...options },
+        }),
       )
 }
 
@@ -242,12 +252,12 @@ export const deletePlanItem = (
     method: 'DELETE',
   })
 
-export function saveContact(
-  patientId: string,
-  input: ContactInput,
-  current?: Contact,
+// Contatos e cuidados: o mesmo caminho de criar, mudar e apagar.
+function saveEntry(
+  path: string,
+  input: ContactInput | CareNoteInput,
+  current?: Contact | CareNote,
 ) {
-  const path = `${base(patientId)}/contacts`
   return current
     ? api(`${path}/${current.id}`, {
         method: 'PUT',
@@ -258,10 +268,26 @@ export function saveContact(
       )
 }
 
-export const deleteContact = (patientId: string, { id, version }: Contact) =>
-  api(`${base(patientId)}/contacts/${id}?version=${version}`, {
-    method: 'DELETE',
-  })
+const deleteEntry = (path: string, { id, version }: Contact | CareNote) =>
+  api(`${path}/${id}?version=${version}`, { method: 'DELETE' })
+
+export const saveContact = (
+  patientId: string,
+  input: ContactInput,
+  current?: Contact,
+) => saveEntry(`${base(patientId)}/contacts`, input, current)
+
+export const deleteContact = (patientId: string, contact: Contact) =>
+  deleteEntry(`${base(patientId)}/contacts`, contact)
+
+export const saveCareNote = (
+  patientId: string,
+  input: CareNoteInput,
+  current?: CareNote,
+) => saveEntry(`${base(patientId)}/plan/care-notes`, input, current)
+
+export const deleteCareNote = (patientId: string, note: CareNote) =>
+  deleteEntry(`${base(patientId)}/plan/care-notes`, note)
 
 export async function readPrescription(patientId: string, photo: File) {
   if (photo.size > MAX_PHOTO_BYTES) {

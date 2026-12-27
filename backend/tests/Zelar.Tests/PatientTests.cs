@@ -56,7 +56,7 @@ public sealed partial class PatientTests : IDisposable
         var item = Assert.Single((await GetAsync(client, "/api/v1/patients")).AsArray())!;
         Assert.Equal("Dona Maria", item["name"]!.GetValue<string>());
         Assert.Equal("1942-05-03", item["birthDate"]!.GetValue<string>());
-        Assert.Equal("""["responsible"]""", item["roles"]!.ToJsonString());
+        Assert.Equal("""["responsible","caregiver","family"]""", item["roles"]!.ToJsonString());
         Assert.False(item["assistantOff"]!.GetValue<bool>());
         Assert.False(item["consentRevoked"]!.GetValue<bool>());
         var consent = await GetAsync(client, Route(item["id"]!.GetValue<Guid>(), "consent"));
@@ -488,7 +488,8 @@ public sealed partial class PatientTests : IDisposable
             {
                 UserId = userId,
                 PatientId = patientId,
-                Roles = [role],
+                // O responsável da família, como a migração deixa quem só tinha esse papel.
+                Roles = Membership.Complete(role == Role.Responsible ? [role, Role.Family] : [role]),
                 Relation = "Outro",
                 JoinedAt = _clock.Now,
                 RemovedAt = removedAt,

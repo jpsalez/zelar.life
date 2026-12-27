@@ -5,20 +5,22 @@
   font-weight: 500;
 }
 
-.field,
-.group {
+.field {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
 }
 
 .field :is(input, select) {
   width: 100%;
   min-height: var(--touch);
   padding: 0 var(--space-4);
-  border: 2px solid var(--field-border);
-  border-radius: var(--radius);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
   background: var(--white);
+  color: var(--ink);
   font-size: var(--text-base);
 }
 
@@ -40,29 +42,6 @@
   font-size: var(--text-small);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chip {
-  min-height: var(--touch-small);
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--rose);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.chip[aria-checked="true"],
-.day[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--white);
-  font-weight: 600;
-}
-
 .days {
   display: flex;
   gap: var(--space-2);
@@ -78,26 +57,15 @@
   cursor: pointer;
 }
 
+.day[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 600;
+}
+
 .notice {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
   background: var(--rose);
   font-size: var(--text-body-small);
-}
-
-.actions {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.cancel {
-  border: 2px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
-}
-
-@media (min-width: 600px) {
-  .actions {
-    grid-template-columns: 1fr 1fr;
-  }
 }

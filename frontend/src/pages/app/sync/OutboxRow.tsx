@@ -1,14 +1,8 @@
 import { ChevronRight, Clock, MessageCircle, TriangleAlert } from 'lucide-react'
-import type { OutboxItem } from '../../../offline/outbox.ts'
+import { isStuck, type OutboxItem } from '../../../offline/outbox.ts'
 import { formatMoment } from '../../../utils/date.ts'
+import { KINDS } from './kinds.ts'
 import styles from './Sync.module.css'
-
-const KINDS: Record<OutboxItem['kind'], string> = {
-  record: 'Registro',
-  emergency: 'Emergência',
-  assistant_message: 'Mensagem ao assistente',
-  supply: 'Reposição',
-}
 
 type OutboxRowProps = {
   item: OutboxItem
@@ -16,10 +10,18 @@ type OutboxRowProps = {
   onOpen: () => void
 }
 
-function state({ status, rejection }: OutboxItem) {
+const warning = (
+  <TriangleAlert size={22} aria-hidden className={styles.warning} />
+)
+
+function state(item: OutboxItem) {
+  const { status, rejection } = item
+  if (isStuck(item)) {
+    return { icon: warning, text: 'O servidor está falhando. Toque para ver.' }
+  }
   if (status === 'rejected') {
     return {
-      icon: <TriangleAlert size={22} aria-hidden className={styles.warning} />,
+      icon: warning,
       text: `Não aceito: ${rejection?.message}`,
     }
   }
@@ -32,7 +34,7 @@ function state({ status, rejection }: OutboxItem) {
   return { icon: <Clock size={22} aria-hidden />, text: 'Aguardando envio' }
 }
 
-// Tipo, título, hora do fato e estado; só o recusado abre.
+// Tipo, título, hora do fato e estado; só o que tem problema abre.
 export default function OutboxRow({
   item,
   patientName,
@@ -56,7 +58,7 @@ export default function OutboxRow({
 
   return (
     <li>
-      {item.status === 'rejected' ? (
+      {item.status === 'rejected' || isStuck(item) ? (
         <button type="button" className={styles.row} onClick={onOpen}>
           {body}
           <ChevronRight size={22} aria-hidden />

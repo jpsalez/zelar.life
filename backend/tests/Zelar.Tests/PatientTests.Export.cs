@@ -48,8 +48,8 @@ public sealed partial class PatientTests
         var export = JsonNode.Parse(text)!;
         Assert.Equal(
             [
-                "accounts", "assistantActions", "audit", "careSignals", "consents", "conversation", "emergencies", "exportedAt", "handoffs",
-                "invitations", "members", "memory", "notices", "photos", "plan", "planChangesSeen", "profile",
+                "accounts", "assistantActions", "audit", "careSignals", "consents", "conversation", "emergencies", "exportedAt", "facts", "handoffs",
+                "invitations", "members", "notices", "photos", "plan", "planChangesSeen", "profile",
                 "proposals", "questions", "records", "reports",
                 "shiftRequests",
                 "shifts", "shiftSeries", "supplies",

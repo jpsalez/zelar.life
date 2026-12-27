@@ -9,6 +9,7 @@ namespace Zelar.Api.Modules.Plan;
 [JsonDerivedType(typeof(EveryDay), "every_day")]
 [JsonDerivedType(typeof(Weekdays), "weekdays")]
 [JsonDerivedType(typeof(EveryNDays), "every_n_days")]
+[JsonDerivedType(typeof(Once), "once")]
 public record Days;
 
 public record EveryDay : Days;
@@ -17,6 +18,9 @@ public record EveryDay : Days;
 public record Weekdays(int[] Days) : Days;
 
 public record EveryNDays(int Every, DateOnly From) : Days;
+
+/// <summary>Só em rotina: a tarefa de um dia só.</summary>
+public record Once(DateOnly Date) : Days;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(FixedTimes), "fixed")]

@@ -7,7 +7,7 @@ import {
   type Invite,
   subscribeSession,
 } from '../../api/auth.ts'
-import { ROLE_LABELS } from '../../api/care.ts'
+import { describeWho } from '../../api/care.ts'
 import { errorMessage } from '../../api/http.ts'
 import StatusMessage from '../../components/StatusMessage.tsx'
 import InviteAnswer from './InviteAnswer.tsx'
@@ -82,9 +82,7 @@ export default function InviteSignUp() {
         <p>
           <strong>{invite.invitedBy}</strong> convidou você para o Zelar
           <br />
-          <span className={styles.role}>
-            {invite.roles.map((role) => ROLE_LABELS[role]).join(' e ')}
-          </span>
+          <span className={styles.role}>{describeWho(invite.roles)}</span>
         </p>
       </div>
       <div className={styles.heading}>

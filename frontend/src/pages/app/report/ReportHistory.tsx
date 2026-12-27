@@ -1,27 +1,42 @@
-import { useCallback } from 'react'
-import { useNavigate } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useEffectEvent } from 'react'
+import { Link } from 'react-router'
 import { listReports, type ReportSummary } from '../../../api/reports.ts'
 import StatusMessage from '../../../components/StatusMessage.tsx'
-import { formatMoment, isPast } from '../../../utils/date.ts'
+import { formatInstant, isPast } from '../../../utils/date.ts'
 import { useLoad } from '../patient/useLoad.ts'
-import PlanRow from '../plan/PlanRow.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import { formatPeriod, typeLabel } from './labels.ts'
 import styles from './Report.module.css'
 
-// Uma palavra sobre a situação: link ativo ou conferido.
 function status({ reviewedAt, linkExpiresAt }: ReportSummary) {
   if (linkExpiresAt && !isPast(linkExpiresAt)) {
-    return ' · Link ativo'
+    const day = formatInstant(linkExpiresAt, {
+      day: 'numeric',
+      month: 'long',
+    })
+    return `link até ${day}`
   }
-  return reviewedAt ? ' · Conferido' : ''
+  return reviewedAt ? 'conferido' : 'falta conferir'
 }
 
-export default function ReportHistory() {
+type ReportHistoryProps = {
+  openId?: string // o aberto ao lado, no computador
+  version?: number // quando sobe, a lista se atualiza sem sair da tela
+}
+
+export default function ReportHistory({
+  openId,
+  version = 0,
+}: ReportHistoryProps) {
   const { patient } = useAppContext()
-  const navigate = useNavigate()
   const load = useCallback(() => listReports(patient.id), [patient.id])
   const { data, failed, reload } = useLoad(load)
+
+  const refresh = useEffectEvent(reload)
+  useEffect(() => {
+    if (version > 0) void refresh()
+  }, [version])
 
   if (failed) {
     return (
@@ -38,17 +53,22 @@ export default function ReportHistory() {
   }
 
   return (
-    <ul className={styles.rows}>
+    <ul className={`card ${styles.list}`}>
       {data.map((report) => (
-        <PlanRow
-          key={report.id}
-          title={typeLabel(report.type)}
-          lines={[
-            `${formatPeriod(report.from, report.to)}${status(report)}`,
-            `${report.generatedBy} · ${formatMoment(report.generatedAt)}`,
-          ]}
-          onOpen={() => navigate(`/relatorio/${report.id}`)}
-        />
+        <li key={report.id}>
+          <Link
+            to={`/relatorio/${report.id}`}
+            aria-current={report.id === openId || undefined}
+          >
+            <span>
+              <strong>{typeLabel(report.type)}</strong>
+              <small className={report.reviewedAt ? '' : styles.pending}>
+                {formatPeriod(report.from, report.to)}, {status(report)}
+              </small>
+            </span>
+            <ChevronRight size={20} aria-hidden />
+          </Link>
+        </li>
       ))}
     </ul>
   )

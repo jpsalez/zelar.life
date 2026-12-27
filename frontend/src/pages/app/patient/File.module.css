@@ -1,0 +1,266 @@
+/* O título fica só para leitores de tela: quem abre a tela é a identidade. */
+.file > header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.identity {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+.who {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.who > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who button {
+  align-self: center;
+  min-height: var(--touch-small);
+}
+
+.face {
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--rose);
+  color: var(--ink);
+  font-size: var(--text-lead);
+}
+
+.name {
+  font-size: var(--text-lead);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.allergy {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-large);
+  background: var(--rose);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.allergy svg {
+  flex-shrink: 0;
+}
+
+.allergy small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.rows {
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  padding: var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.rows span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.times {
+  display: flex;
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.times li {
+  display: grid;
+  flex: 1;
+}
+
+.times li + li {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--rule);
+}
+
+.times strong {
+  font-size: var(--text-large);
+  font-weight: 600;
+}
+
+.times span {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.rows > .contact {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.contact > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.contact strong {
+  display: block;
+  font-weight: 600;
+}
+
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.call {
+  margin-right: calc(-1 * var(--space-3));
+}
+
+/* O número não quebra no meio. */
+.rows .phone {
+  display: inline;
+  white-space: nowrap;
+}
+
+.memory {
+  padding: var(--space-2) 0;
+}
+
+.fact {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.fact > div {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-line;
+}
+
+.more {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* O elemento no seletor vence o `padding` do `.button`. */
+@media (max-width: 999px) {
+  a.today,
+  button.today {
+    align-self: flex-start;
+    padding: 0;
+  }
+}
+
+/* Antes disso as alergias não cabem ao lado do nome e das ações. */
+@media (min-width: 1280px) {
+  .identity {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .identity {
+    gap: var(--space-6);
+    align-items: center;
+    padding: var(--space-6);
+  }
+
+  .face {
+    width: 5rem;
+    height: 5rem;
+    font-size: var(--text-heading);
+  }
+
+  .name {
+    font-size: var(--text-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .allergy {
+    min-height: 5.5rem;
+    padding-inline: var(--space-6);
+    font-size: var(--text-lead);
+  }
+
+  /* Os cartões preenchem as colunas que couberem, sem buraco embaixo. */
+  .columns {
+    columns: 3 21rem;
+    column-gap: var(--space-5);
+  }
+
+  .sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .sections :global(.text-action) {
+    margin-top: var(--space-3);
+  }
+
+  .columns > section {
+    margin-bottom: var(--space-5);
+    break-inside: avoid;
+  }
+
+  .contact {
+    gap: 0;
+  }
+
+  @media (hover: hover) {
+    .icon:hover {
+      background: var(--rose);
+    }
+  }
+}

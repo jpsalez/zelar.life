@@ -1,0 +1,16 @@
+const S=storage,c=S.c;await S.page('Plano');
+S.meds=[['Omeprazol 20 mg','07:00, em jejum'],['Losartana 50 mg','08:00'],['Metformina 850 mg','08:00 e 20:00, após comer'],['Sinvastatina 20 mg','21:00'],['Colírio, 1 gota em cada olho','06:00, 14:00 e 22:00'],['Dipirona 500 mg','Só se tiver dor ou febre']];
+S.plano=b=>{S.seg(b,20,76,350,['Remédios','Rotinas','Cuidados'],0);S.meds.forEach((m,n)=>S.item(b,20,132+n*73,350,...m,null,{go:true}));S.txt(b,'Ver mudanças anteriores',20,576,250,52,15,500,c.gray);S.icon(b,'right',346,592,20,c.gray);S.btn(b,'Adicionar',20,700,169,52,'primary');S.btn(b,'Ler receita',201,700,169,52,'second','camera');};
+let b=S.sub('Celular · Plano',0,'Plano de cuidados');S.plano(b);
+b=S.sub('Celular · Remédio aberto',450,'Plano de cuidados');S.plano(b);let y=S.over(b,'Losartana 50 mg',470);
+[['Dose','1 comprimido'],['Horário','08:00, todos os dias'],['Até quando','Uso contínuo'],['Última dose','Ontem, 08:05']].forEach(([l,v],n)=>{S.txt(b,l,20,y+76+n*56,120,56,15,500,c.gray);S.txt(b,v,140,y+76+n*56,230,56,16,600,c.ink);if(n<3)S.line(b,20,y+132+n*56,350);});
+S.btn(b,'Editar',20,y+330,350,52,'primary');S.btn(b,'Suspender',20,y+392,350,48,'second');
+b=S.sub('Celular · Adicionar remédio',900,'Plano de cuidados');S.plano(b);y=S.over(b,'Novo remédio',680);
+S.field(b,20,y+72,350,'Nome','Ex.: Losartana',{ph:true});S.field(b,20,y+162,167,'Força','Ex.: 50 mg',{ph:true});S.field(b,203,y+162,167,'Quanto dar','1 comprimido',{drop:true});
+S.txt(b,'Horários',20,y+256,200,22,14,600,c.soft);S.btn(b,'08:00',20,y+284,84,44,'chip');S.btn(b,'20:00',114,y+284,84,44,'chip');S.btn(b,'+ Horário',208,y+284,108,44,'rose');
+S.field(b,20,y+346,350,'Dias','Todos os dias',{drop:true});S.field(b,20,y+436,350,'Observação (opcional)','Ex.: em jejum',{ph:true});S.btn(b,'Salvar remédio',20,y+592,350,52,'primary');
+b=S.desk('Computador · Plano','Plano de cuidados');S.seg(b,272,152,400,['Remédios','Rotinas','Cuidados'],0);S.btn(b,'Ler receita',1090,92,150,44,'second','camera');S.btn(b,'Adicionar',1250,92,150,44,'primary');
+S.box(b,'remédio aberto',260,212+73,524,73,{fill:c.rose,r:12});S.meds.forEach((m,n)=>S.item(b,272,212+n*73,500,...m,null,{go:true}));S.txt(b,'Ver mudanças anteriores',272,660,250,52,15,500,c.gray);S.icon(b,'right',748,676,20,c.gray);
+S.box(b,'divisa',816,152,1,700,{fill:c.rule});S.txt(b,'Losartana 50 mg',856,152,500,40,24,600,c.ink);
+[['Dose','1 comprimido'],['Horário','08:00, todos os dias'],['Até quando','Uso contínuo'],['Última dose','Ontem, 08:05']].forEach(([l,v],n)=>{S.txt(b,l,856,208+n*56,140,56,15,500,c.gray);S.txt(b,v,1000,208+n*56,400,56,16,600,c.ink);S.line(b,856,264+n*56,544);});
+S.btn(b,'Editar',856,456,130,48,'primary');S.btn(b,'Suspender',998,456,150,48,'second');

@@ -27,7 +27,10 @@ public static class AssistantEndpoints
         services.AddScoped<UndoSaved>();
         services.AddScoped<Proposer>();
         services.AddScoped<ProposalAnswers>();
+        services.AddScoped<IAssistantTool, AddDelayReasonTool>();
+        services.AddScoped<IAssistantTool, AddHandoffNoteTool>();
         services.AddScoped<IAssistantTool, AddSupplyTool>();
+        services.AddScoped<IAssistantTool, AddTaskTool>();
         services.AddScoped<IAssistantTool, AskChoiceTool>();
         services.AddScoped<IAssistantTool, ClaimSupplyTool>();
         services.AddScoped<IAssistantTool, CompleteSupplyTool>();
@@ -42,14 +45,15 @@ public static class AssistantEndpoints
         services.AddScoped<IAssistantTool, PendingItemsTool>();
         services.AddScoped<IAssistantTool, PlanTool>();
         services.AddScoped<IAssistantTool, ProposeAccessChangeTool>();
-        services.AddScoped<IAssistantTool, ProposeMemoryChangeTool>();
         services.AddScoped<IAssistantTool, ProposeMessageTool>();
         services.AddScoped<IAssistantTool, ProposePlanChangeTool>();
         services.AddScoped<IAssistantTool, ProposeReportTool>();
         services.AddScoped<IAssistantTool, ProposeScheduleChangeTool>();
         services.AddScoped<IAssistantTool, ProposeSupplyRemovalTool>();
         services.AddScoped<IAssistantTool, RecordsTool>();
+        services.AddScoped<IAssistantTool, RememberFactTool>();
         services.AddScoped<IAssistantTool, ScheduleTool>();
+        services.AddScoped<IAssistantTool, SearchKnowledgeTool>();
         services.AddScoped<IAssistantTool, SuppliesTool>();
     }
 
@@ -107,9 +111,9 @@ public static class AssistantEndpoints
         reader.ReadAsync(patientId, principal.UserId(), photo, cancellationToken);
 
     private static Task<Transcript> TranscribeAsync(
-        Guid patientId, IFormFileCollection files, ClaimsPrincipal principal, VoiceTranscription transcription,
-        CancellationToken cancellationToken) =>
-        transcription.TranscribeAsync(patientId, principal.UserId(), files, cancellationToken);
+        Guid patientId, IFormFileCollection files, [FromForm] int? seconds, ClaimsPrincipal principal,
+        VoiceTranscription transcription, CancellationToken cancellationToken) =>
+        transcription.TranscribeAsync(patientId, principal.UserId(), files, seconds, cancellationToken);
 
     private static Task<MessagePage> GetMessagesAsync(
         Guid patientId, long? before, int? limit, ClaimsPrincipal principal, ZelarDbContext database,

@@ -12,10 +12,10 @@
 .control :is(input, select, textarea) {
   display: block;
   width: 100%;
-  min-height: 3rem;
+  min-height: var(--touch);
   padding: 0 var(--space-4);
-  border: 2px solid var(--field-border);
-  border-radius: var(--radius-large);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
   background: var(--white);
   font-size: var(--text-base);
   appearance: none;
@@ -45,4 +45,10 @@
   color: var(--ink);
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+.control textarea {
+  padding-block: var(--space-3);
+  font-family: inherit;
+  resize: vertical;
 }

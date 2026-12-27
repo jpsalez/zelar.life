@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Shifts;
 
@@ -20,7 +21,8 @@ public static class ShiftCheck
     {
         ScheduleRules.Check(input);
         // Sem isto, os avisos revelariam a agenda de quem não cuida do paciente.
-        await ScheduleWriter.RequireCaregiverAsync(database, patientId, input.CaregiverId, cancellationToken);
+        var roles = await ScheduleWriter.RequireMemberAsync(
+            database, patientId, input.CaregiverId, cancellationToken);
         var patient = await database.Patients.SingleAsync(entity => entity.Id == patientId, cancellationToken);
         List<Guid> replaced = [];
         IReadOnlySet<DateOnly> removedDays = new HashSet<DateOnly>();
@@ -46,12 +48,16 @@ public static class ShiftCheck
                 && (shift.UserId == input.CaregiverId || shift.PatientId == patientId))
             .Within(around)
             .ToListAsync(cancellationToken);
-        return ShiftWarnings.For(
+        var warnings = ShiftWarnings.For(
             input, added,
             [.. shifts.Where(shift => shift.UserId == input.CaregiverId && shift.PlannedStart != null)
                 .Select(shift => shift.PeriodAt(now))],
             [.. shifts.Where(shift => shift.UserId != input.CaregiverId).Select(shift => shift.PeriodAt(now))],
             patient.TimeZone);
+        // Os avisos de jornada são de quem trabalha com isso.
+        return Membership.IsProfessional(roles)
+            ? warnings
+            : [.. warnings.Where(warning => warning == ShiftWarning.Overlap)];
     }
 
     /// <summary>Os horários ainda por vir que a entrada criaria; de uma série, os das próximas 8 semanas.</summary>

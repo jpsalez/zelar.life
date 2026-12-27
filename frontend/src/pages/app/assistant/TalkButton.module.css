@@ -1,0 +1,28 @@
+/* O elemento no seletor vence o `.button` global. */
+button.head {
+  display: none;
+}
+
+.bar svg {
+  flex-shrink: 0;
+}
+
+.bar:not(:only-child) {
+  flex: 0 0 var(--touch);
+  padding: 0;
+}
+
+.bar:not(:only-child) span {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  button.head {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  button.bar {
+    display: none;
+  }
+}

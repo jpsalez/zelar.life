@@ -65,9 +65,10 @@ public class CareNote
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public required Guid PatientId { get; init; }
-    public required CareNoteKind Kind { get; init; }
-    public required string Title { get; init; }
-    public required string Text { get; init; }
+    public required CareNoteKind Kind { get; set; }
+    public required string Title { get; set; }
+    public required string Text { get; set; }
+    public uint Version { get; set; }
 }
 
 public enum ContactKind

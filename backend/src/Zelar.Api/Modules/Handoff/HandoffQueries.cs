@@ -55,7 +55,6 @@ public static class HandoffQueries
         ZelarDbContext database, Guid viewerId, Guid patientId, Guid? cursor, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        await RequireCareHistoryAsync(database, viewerId, patientId, cancellationToken);
         var handoffs = await VisibleAsync(database, viewerId, patientId, now, cancellationToken);
         if (cursor is not null)
         {
@@ -72,17 +71,6 @@ public static class HandoffQueries
         var items = await ResponsesAsync(
             database, viewerId, patientId, [.. page.Take(PageSize)], now, cancellationToken);
         return new(items, page.Count > PageSize ? items[^1].Id : null);
-    }
-
-    private static async Task RequireCareHistoryAsync(
-        ZelarDbContext database, Guid viewerId, Guid patientId, CancellationToken cancellationToken)
-    {
-        var roles = await PatientAccess.RolesAsync(database, viewerId, patientId, cancellationToken);
-        if (roles is [Role.Family]
-            && !await ShiftRules.HadShiftAsync(database, viewerId, patientId, cancellationToken))
-        {
-            throw new ApiError(403, "forbidden", "Esta tela é para quem cuida e para o responsável.");
-        }
     }
 
     /// <summary>
@@ -175,6 +163,17 @@ public static class HandoffQueries
             .Where(ack => ids.Contains(ack.HandoffId) && ack.UserId == viewerId)
             .ToDictionaryAsync(ack => ack.HandoffId, ack => ack.ReadAt, cancellationToken);
         var changes = await PlanChanges.ForReaderAsync(database, viewerId, patientId, now, cancellationToken);
+        var shiftIds = handoffs.Select(handoff => handoff.ShiftId).ToList();
+        var audios = (await database.HandoffAudios.AsNoTracking()
+            .Where(audio => shiftIds.Contains(audio.ShiftId) && audio.DeletedAt == null)
+            .OrderBy(audio => audio.CreatedAt).ThenBy(audio => audio.Id)
+            .ToListAsync(cancellationToken))
+            .ToLookup(audio => audio.ShiftId, HandoffAudioResponse.From);
+        var notes = (await database.HandoffNotes.AsNoTracking()
+            .Where(note => shiftIds.Contains(note.ShiftId) && note.DeletedAt == null)
+            .OrderBy(note => note.CreatedAt).ThenBy(note => note.Id)
+            .ToListAsync(cancellationToken))
+            .ToLookup(note => note.ShiftId, note => new HandoffNoteResponse(note.Id, note.Text, note.CreatedAt));
         var latestId = (await LatestAsync(database, patientId, cancellationToken))?.Id;
         return
         [
@@ -182,7 +181,8 @@ public static class HandoffQueries
                 handoff.Id, handoff.PatientId, names[handoff.FromUserId], Name(handoff.ToUserId), handoff.ShiftStart,
                 handoff.ShiftEnd, handoff.Summary,
                 roles.Contains(Role.Responsible) ? handoff.OriginalSummary : null,
-                Name(handoff.SummaryEditedByUserId), handoff.Note, handoff.Pending, ChangesOf(handoff),
+                Name(handoff.SummaryEditedByUserId), handoff.Note, [.. audios[handoff.ShiftId]],
+                [.. notes[handoff.ShiftId]], handoff.Pending, ChangesOf(handoff),
                 handoff.Upcoming, reads.TryGetValue(handoff.Id, out var readAt) ? readAt : null,
                 Name(handoff.ClosedByUserId), handoff.ClosedBySystem)),
         ];

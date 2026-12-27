@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { initials } from '../../../utils/initials.ts'
 import type { Invitation } from '../../../api/people.ts'
+import Avatar from '../../../components/Avatar.tsx'
 import FormError from '../../../components/FormError.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
-import { describeRoles, formatDay } from './format.ts'
-import styles from './Patient.module.css'
+import styles from './Care.module.css'
+import { formatDay } from './format.ts'
 
 type InvitationRowProps = {
   invitation: Invitation
@@ -22,22 +24,27 @@ export default function InvitationRow({
   const { name, relation, roles, expiresAt, expired } = invitation
 
   return (
-    <li className={styles.invitation}>
-      <div className={styles.personText}>
-        <strong>{name}</strong>
-        <span>
-          {relation} · {describeRoles(roles)}
-        </span>
-        <span>
-          {expired ? 'Venceu em' : 'Vale até'} {formatDay(expiresAt)}
-        </span>
+    <div className={`card ${styles.invitation}`}>
+      <div className={styles.person}>
+        <Avatar label={initials(name)} className={styles.invited} />
+        <div className={styles.text}>
+          <strong>{name}</strong>
+          <span>
+            {relation}
+            {roles.includes('responsible') && ', vai organizar o cuidado'}
+          </span>
+          <span>
+            {expired ? 'Convite venceu em' : 'Convite sem resposta, até'}{' '}
+            {formatDay(expiresAt)}
+          </span>
+        </div>
       </div>
-      <div className={styles.rowActions}>
+      <div className={styles.invitationActions}>
         {confirming ? (
           <>
             <button
               type="button"
-              className={styles.textButton}
+              className="text-action"
               disabled={cancel.pending}
               onClick={cancel.run}
             >
@@ -45,7 +52,7 @@ export default function InvitationRow({
             </button>
             <button
               type="button"
-              className={styles.textButton}
+              className="text-action"
               onClick={() => setConfirming(false)}
             >
               Voltar
@@ -55,16 +62,16 @@ export default function InvitationRow({
           <>
             <button
               type="button"
-              className={styles.textButton}
+              className="text-action"
               aria-label={`Reenviar o convite de ${name}`}
               disabled={resend.pending}
               onClick={resend.run}
             >
-              Reenviar
+              Reenviar convite
             </button>
             <button
               type="button"
-              className={styles.textButton}
+              className="text-action"
               aria-label={`Cancelar o convite de ${name}`}
               onClick={() => setConfirming(true)}
             >
@@ -74,6 +81,6 @@ export default function InvitationRow({
         )}
       </div>
       <FormError message={resend.error || cancel.error} />
-    </li>
+    </div>
   )
 }

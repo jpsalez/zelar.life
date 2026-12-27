@@ -43,6 +43,7 @@ public class Delivery
 public class Device
 {
     public const string Android = "android";
+    public const string Web = "web";
 
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public required Guid UserId { get; init; }

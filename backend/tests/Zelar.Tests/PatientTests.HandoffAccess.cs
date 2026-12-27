@@ -46,7 +46,7 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task C5_1_Familiar_sem_turno_nao_ve_passagens_e_quem_nao_e_membro_recebe_404()
+    public async Task C5_1_Sem_turno_nao_ha_o_que_receber_e_quem_nao_e_membro_recebe_404()
     {
         var care = await CareAsync();
         var handoff = (await ReadAsync(await EndAsync(care, NewEnd())))["handoff"]!;
@@ -55,9 +55,7 @@ public sealed partial class PatientTests
         var (stranger, _) = await SignUpAsync();
         string[] routes = ["handoffs", "handoffs/to-receive", $"handoffs/{Id(handoff)}"];
 
-        await AssertErrorAsync(
-            await family.GetAsync(Route(care.PatientId, routes[0]), Cancellation), HttpStatusCode.Forbidden,
-            "forbidden");
+        Assert.Empty((await GetAsync(family, Route(care.PatientId, routes[0])))["items"]!.AsArray());
         await AssertErrorAsync(
             await family.GetAsync(Route(care.PatientId, routes[1]), Cancellation), HttpStatusCode.Forbidden,
             "forbidden");
@@ -81,7 +79,7 @@ public sealed partial class PatientTests
         await AssertErrorAsync(
             await SeeChangeAsync(stranger, care.PatientId, Guid.NewGuid()), HttpStatusCode.NotFound, "not_found");
         await AssertErrorAsync(
-            await SeeChangeAsync(family, care.PatientId, Guid.NewGuid()), HttpStatusCode.Forbidden, "forbidden");
+            await SeeChangeAsync(family, care.PatientId, Guid.NewGuid()), HttpStatusCode.NotFound, "not_found");
     }
 
     [Fact]

@@ -108,12 +108,12 @@ public sealed partial class PatientTests
     {
         var membership = await database.Memberships.SingleAsync(
             entity => entity.PatientId == patientId && entity.UserId == userId, Cancellation);
-        membership.Roles = [role];
+        membership.Roles = Membership.Complete([role]);
         await database.SaveChangesAsync(Cancellation);
     });
 
     [Fact]
-    public async Task C9_2_Sem_passagens_para_quem_nao_cuida()
+    public async Task C9_2_Familiar_tambem_ve_as_passagens_no_relatorio()
     {
         var (team, _) = await ReportTeamAsync();
         var lunch = await AddMealAsync(team, "12:00");
@@ -127,7 +127,7 @@ public sealed partial class PatientTests
         var family = await ReadAsync(await PostReportAsync(team.Family, team.PatientId, today));
         var responsible = await ReadAsync(await PostReportAsync(team.Owner, team.PatientId, today));
 
-        Assert.Equal(["shifts", "tasks"], BlockKeys(family));
+        Assert.Equal(["shifts", "tasks", "handoffs"], BlockKeys(family));
         Assert.Equal(["shifts", "tasks", "handoffs"], BlockKeys(responsible));
     }
 

@@ -100,7 +100,7 @@ async function createPeople() {
   await join(carla, maria.id, joana, 'Cuidadora', ['caregiver'])
   await join(carla, maria.id, sueli, 'Cuidadora', ['caregiver'])
   await invite(carla, maria.id, 'Marta Lopes', 'Folguista', 'marta@exemplo.com', ['caregiver'])
-  await join(rafael, jose.id, carla, 'Filha', ['caregiver'])
+  await join(rafael, jose.id, carla, 'Filha', ['family'])
   return { carla, rafael, joana, sueli, maria, jose }
 }
 
@@ -116,12 +116,14 @@ async function fillProfile(carla, P) {
     coverage: [{ days: [0, 1, 2, 3, 4, 5, 6], from: '07:00', to: '19:00' }],
     routine: { wakeUp: '06:30', bedtime: '21:30' },
   })
-  const memory = await call(carla, 'GET', `${P}/memory`)
-  await call(carla, 'PUT', `${P}/memory`, {
-    version: memory.version,
-    text: 'Prefere tomar os remédios com suco de laranja. Não gosta de banho frio. '
-      + 'Fica mais tranquila com o rádio ligado baixinho à tarde.',
-  })
+  // O mesmo texto de novo devolve o fato que já existe.
+  for (const text of [
+    'Prefere tomar os remédios com suco de laranja',
+    'Não gosta de banho frio',
+    'Fica mais tranquila com o rádio ligado baixinho à tarde',
+  ]) {
+    await call(carla, 'POST', `${P}/facts`, { id: randomUUID(), text })
+  }
 }
 
 const CONTACTS = [

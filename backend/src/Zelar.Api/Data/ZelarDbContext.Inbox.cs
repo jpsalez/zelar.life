@@ -39,7 +39,7 @@ public partial class ZelarDbContext
         });
         modelBuilder.Entity<Device>(device =>
         {
-            device.Property(entity => entity.PushToken).HasMaxLength(512);
+            device.Property(entity => entity.PushToken).HasMaxLength(2048);
             device.Property(entity => entity.AppVersion).HasMaxLength(30);
             device.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
             device.HasIndex(entity => entity.PushToken).IsUnique();

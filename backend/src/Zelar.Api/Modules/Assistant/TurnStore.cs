@@ -226,7 +226,9 @@ public partial class TurnStore(
             Context = ModelRequest.Context(
                 now, patient.TimeZone, patient.Nickname, name, roles, onShift,
                 await AssistantQueries.ProposalsAsync(
-                    database, conversation.Id, now, cancellationToken)),
+                    database, conversation.Id, now, cancellationToken),
+                await FactQueries.ForMessageAsync(database, patient.Id, draft.Text, cancellationToken),
+                draft.Screen),
         };
         var startsSegment = segment != conversation.Segment;
         turn.Begin(draft, startsSegment ? await RecentAsync(conversation.Id, cancellationToken) : []);

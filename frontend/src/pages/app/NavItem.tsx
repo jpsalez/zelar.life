@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
 import styles from './NavItem.module.css'
 import type { Screen } from './navigation.ts'
 
@@ -15,8 +16,15 @@ export default function NavItem({
   badge = 0,
   onClick,
 }: NavItemProps) {
+  // No computador o relatório abre dentro da própria tela, com endereço dele.
+  const isDesktop = useIsDesktop()
   return (
-    <NavLink to={to} end className={styles[variant]} onClick={onClick}>
+    <NavLink
+      to={to}
+      end={!isDesktop}
+      className={styles[variant]}
+      onClick={onClick}
+    >
       <Icon size={24} strokeWidth={1.6} aria-hidden className={styles.icon} />
       <span className={styles.label}>{label}</span>
       {badge > 0 && (

@@ -1,7 +1,8 @@
-/* O miolo dos cartões "Quem cobre?" e do turno. */
+/* O miolo dos cartões "Quem fica?" e do turno. */
 .subtitle {
   margin-top: var(--space-1);
   color: var(--ink-soft);
+  font-size: var(--text-body-small);
 }
 
 .status {
@@ -14,89 +15,97 @@
 }
 
 .sheetBody {
-  padding-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
 }
 
-.label {
-  margin-top: var(--space-4);
-}
-
-.people,
-.actions {
+.times {
   display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 var(--space-4);
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.people {
+  margin: var(--space-1) 0 var(--space-4);
   padding: 0;
   list-style: none;
-}
-
-.actions {
-  margin-top: var(--space-4);
 }
 
 .person {
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-2);
-  border-radius: var(--radius);
-}
-
-.person:hover,
-.person:focus-within {
-  background: var(--rose);
-}
-
-.person .avatar {
-  background: var(--rose-deep);
-  color: var(--ink);
+  min-height: 3.75rem;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
 }
 
 .name {
   flex: 1;
-  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.support {
+  display: block;
+  color: var(--gray);
+  font-size: var(--text-small);
   font-weight: 500;
 }
 
-.choose {
-  min-height: var(--touch-small);
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-pill);
+/* O rádio continua no teclado e no leitor de tela; o círculo é o desenho dele. */
+.radio {
+  position: absolute;
+  opacity: 0;
+}
+
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--gray);
+  border-radius: 50%;
+  color: transparent;
+}
+
+.radio:checked + .mark {
+  border-color: var(--ink);
   background: var(--ink);
   color: var(--white);
+}
+
+.radio:focus-visible + .mark {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.note {
+  margin-bottom: var(--space-4);
+  color: var(--gray);
   font-size: var(--text-small);
-  font-weight: 600;
-  cursor: pointer;
+  text-align: center;
+}
+
+.primary,
+.adjust {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.adjust {
+  font-size: var(--text-small);
+  line-height: 1.3;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .actions button {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  width: 100%;
   min-height: var(--touch-small);
   padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  font-size: var(--text-lead);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.actions button:hover {
-  background: var(--rose);
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
 }

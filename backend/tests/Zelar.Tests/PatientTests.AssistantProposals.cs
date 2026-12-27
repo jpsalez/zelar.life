@@ -98,16 +98,16 @@ public sealed partial class PatientTests
         var team = await TeamAsync();
         _model.Stop(
             "tool_use",
-            ToolUse("a", "propose_memory_change", new { newText = "Gosta de chá." }),
-            ToolUse("b", "propose_memory_change", new { newText = "Gosta de café." }));
+            ToolUse("a", "propose_plan_change", PlanInput("create", fields: NewRemedyFields())),
+            ToolUse("b", "propose_access_change", AccessInput("invite")));
 
         var card = await ReadAsync(await SendAsync(team.Owner, team.PatientId, Ask));
 
-        Assert.Equal("Gosta de chá.", Text(card["change"]!, "after"));
+        Assert.Contains("Metformina", Text(card["change"]!, "title"));
         Assert.Equal(1, await CountPendingActionsAsync());
 
         _model.Call("record_care", CareInput("hygiene"));
-        _model.Call("propose_memory_change", new { newText = "Gosta de café." });
+        _model.Call("propose_plan_change", PlanInput("create", fields: NewRemedyFields()));
         _model.Say("Gravei. Peça a mudança de novo.");
         var saved = await ReadAsync(await SendAsync(team.Owner, team.PatientId, Ask));
 
@@ -120,7 +120,7 @@ public sealed partial class PatientTests
     public async Task C8_3_Modelo_nao_tem_como_confirmar()
     {
         var team = await TeamAsync();
-        await ProposeAsync(team.Owner, team.PatientId, "propose_memory_change", new { newText = "Gosta de chá." });
+        await ProposeRemedyAsync(team.Owner, team.PatientId);
         var before = await DomainStateAsync();
 
         await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Sim, confirmo."));

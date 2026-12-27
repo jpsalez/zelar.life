@@ -3,7 +3,6 @@ import {
   isMedication,
   type Medication,
   type Routine,
-  type Schedule,
 } from '../../../api/plan.ts'
 import FormError from '../../../components/FormError.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
@@ -11,12 +10,13 @@ import {
   CONDITION_LABELS,
   daysText,
   describeMedication,
-  describeMedicationDetail,
   describeRoutine,
   formatDate,
   hoursText,
   joinList,
   limitsText,
+  quantityText,
+  ROUTE_LABELS,
   VITAL_LABELS,
 } from '../../../utils/planText.ts'
 import styles from './ItemDetail.module.css'
@@ -24,15 +24,20 @@ import RunningLow from './RunningLow.tsx'
 
 type Fact = [label: string, value: string | undefined]
 
-function scheduleFacts(schedule: Schedule): Fact[] {
+function scheduleFacts({ schedule, days }: Medication): Fact[] {
   switch (schedule.kind) {
     case 'fixed':
-      return [['Horários', joinList(schedule.times.toSorted())]]
+      return [
+        [
+          'Horário',
+          `${joinList(schedule.times.toSorted())}, ${daysText(days)}`,
+        ],
+      ]
     case 'interval':
       return [
         [
-          'De quanto em quanto tempo',
-          `${hoursText(schedule.everyHours)}, a partir das ${schedule.startsAt}`,
+          'Horário',
+          `A cada ${hoursText(schedule.everyHours)}, a partir das ${schedule.startsAt}, ${daysText(days)}`,
         ],
       ]
     case 'as_needed':
@@ -45,29 +50,28 @@ function scheduleFacts(schedule: Schedule): Fact[] {
 }
 
 function medicationFacts(medication: Medication): Fact[] {
-  const { schedule, days, condition, duration } = medication
-  const scheduled = schedule.kind !== 'as_needed'
+  const { schedule, condition, duration } = medication
   return [
-    ...scheduleFacts(schedule),
-    [
-      'Dias',
-      scheduled && days.kind !== 'every_day' ? daysText(days) : undefined,
-    ],
+    ['Dose', quantityText(medication)],
+    ['Via', ROUTE_LABELS[medication.route]],
+    ...scheduleFacts(medication),
     [
       'Junto com a comida',
       condition === 'none' ? undefined : CONDITION_LABELS[condition],
     ],
     [
-      'Por quanto tempo',
+      'Até quando',
       duration.kind === 'continuous'
-        ? 'Contínuo'
-        : `Até ${formatDate(duration.until)}`,
+        ? 'Uso contínuo'
+        : formatDate(duration.until),
     ],
     [
       'Atrasada depois de',
-      scheduled ? `${medication.lateToleranceMinutes} minutos` : undefined,
+      schedule.kind === 'as_needed'
+        ? undefined
+        : `${medication.lateToleranceMinutes} minutos`,
     ],
-    ['Receitada por', medication.prescribedBy],
+    ['Receitado por', medication.prescribedBy],
     ['Observações', medication.notes],
   ]
 }
@@ -77,11 +81,8 @@ function routineFacts(routine: Routine): Fact[] {
   return [
     [
       'Quando',
-      timing.kind === 'fixed'
-        ? timing.time
-        : `Entre ${timing.from} e ${timing.to}`,
+      `${timing.kind === 'fixed' ? timing.time : `Entre ${timing.from} e ${timing.to}`}, ${daysText(recurrence)}`,
     ],
-    ['Repete', daysText(recurrence)],
     [
       'O que medir',
       vitals && joinList(vitals.measure.map((kind) => VITAL_LABELS[kind])),
@@ -132,6 +133,9 @@ export default function ItemDetail({
   const reactivate = useAction(onReactivate)
   const suspended = item.status === 'suspended'
   const scheduled: Fact = ['Mudança agendada', upcomingText(item)]
+  // A de um dia só, quem criou também apaga, sem prazo.
+  const ownDay = !isMedication(item) && item.canEdit === true
+  const canDelete = ownDay || (canEdit && canDeletePlanItem(item))
   const facts = [
     ...(isMedication(item) ? medicationFacts(item) : routineFacts(item)),
     scheduled,
@@ -139,26 +143,21 @@ export default function ItemDetail({
 
   return (
     <div className={styles.detail}>
-      <p className={styles.summary}>
-        {isMedication(item)
-          ? describeMedicationDetail(item)
-          : `${describeRoutine(item)}${item.vitals ? '' : '.'}`}
-      </p>
       <dl className={styles.facts}>
         {suspended && (
           <div>
-            <dt className="label">Suspensa</dt>
+            <dt>Suspensa</dt>
             <dd>{item.suspendedReason}</dd>
           </div>
         )}
         {facts.map(([label, value]) => (
           <div key={label}>
-            <dt className="label">{label}</dt>
+            <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      {(canEdit || isMedication(item)) && (
+      {(canEdit || canDelete || isMedication(item)) && (
         <div className={styles.actions}>
           <FormError message={reactivate.error} />
           {canEdit && (
@@ -186,8 +185,12 @@ export default function ItemDetail({
             </button>
           )}
           {isMedication(item) && <RunningLow medication={item} />}
-          {canEdit && canDeletePlanItem(item) && (
-            <button type="button" className={styles.delete} onClick={onDelete}>
+          {canDelete && (
+            <button
+              type="button"
+              className={`text-action ${styles.delete}`}
+              onClick={onDelete}
+            >
               Excluir
             </button>
           )}

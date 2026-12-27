@@ -19,7 +19,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 | `AssistantTurn` | `MessageId` (PK, a da pessoa), `ConversationId`, `Status` processing\|done\|failed, `StartedAt`, `Attempts` | único parcial (`ConversationId`) onde `Status = processing` |
 | `PendingAction` | `Id`, `PatientId`, `UserId`, `MessageId` (a da pessoa), `Tool`, `Command` json (os dados exatos, validados, com a versão do alvo), `ExpiresAt` | único `MessageId`. O antes e o depois ficam no `Reply` da mensagem e o estado no `resolved`; a linha sai ao confirmar, cancelar ou vencer |
 | `AgentAction` | `Id` (derivado de `MessageId`, ferramenta e posição), `Seq`, `PatientId`, `UserId`, `MessageId`, `Tool`, `Level` 2\|3, `EntityType`, `EntityId`, `Before` json?, `After` json?, `CreatedAt`, `UndoUntil`? (nulo no nível 3), `UndoneAt`?, `UndoneBy`? | índices (`PatientId`, `Seq`), `EntityId`, `MessageId` |
-| `PatientMemory` | `PatientId` (PK), `Text` (até 2000), `UpdatedBy`, `UpdatedAt` | `xmin` |
+| `PatientFact` | `Id`, `PatientId`, `Text` (até 300), `Words` (sem acentos), `Search` (`tsvector` gerado, `portuguese`), `AuthorUserId`, `Via`, `CreatedAt`, `ReplacedById`?, `DeletedAt`? | índice GIN em `Search`; (`PatientId`, `CreatedAt`); `xmin`; até 500 vigentes |
 | `Account` (em `Records`) | `Id`, `PatientId`, `AuthorUserId`, `What` (até 2000), `OccurredAt`, `Involved`? (até 200), `CreatedAt`, `UpdatedAt`, `DeletedAt`?, `Previous`? (o texto antes da última correção, para desfazê-la) | índice (`PatientId`, `OccurredAt`); `xmin` |
 
 - `Content` é coluna `json`, **não jsonb**: o jsonb reordena chaves, e o histórico reenviado tem de ser idêntico ao recebido (cache e verificação dos blocos de raciocínio).
@@ -35,14 +35,16 @@ Base `/api/v1/patients/{patientId}`. Todos exigem vínculo ativo; os de IA, tamb
 | Método e rota | Permissão | Corpo | Resposta | Erros (`code`) |
 |---|---|---|---|---|
 | GET `/assistant/messages?before=&limit=` | usar assistente; só a própria | | `{ messages: Message[], nextCursor }` (50) | `not_found` |
-| POST `/assistant/messages` | idem | `{ id, text, choiceOf? }` (texto até 4000) | `Message` do assistente | `validation`, `consent_required`, `ai_consent_required`, `assistant_busy`, `id_in_use`, `ai_unavailable`, `rate_limited` |
+| POST `/assistant/messages` | idem | `{ id, text, choiceOf?, screen? }` (texto até 4000; `screen`: `tasks`, `schedule`, `inbox`, `handoff`, `plan`, `supplies`, `report`, `file`, `care`) | `Message` do assistente | `validation`, `consent_required`, `ai_consent_required`, `assistant_busy`, `id_in_use`, `ai_unavailable`, `rate_limited` |
 | POST `/assistant/messages/{id}/confirm` | dono da conversa **e** permissão da ação | | `Message` | `forbidden`, `conflict`, `action_expired`, `consent_required`, `ai_consent_required` e os erros da regra do módulo |
 | POST `/assistant/messages/{id}/cancel` | dono | | `Message` | `conflict` |
 | POST `/assistant/messages/{id}/undo` | dono | | `Message` | `undo_expired`, `conflict` |
 | GET `/assistant/actions?before=` | responsável | | `AgentAction[]`, 50 por vez, da mais nova; `before` = o `seq` da última (sem texto de conversa nem de relato) | `forbidden` |
 | POST `/handoffs/draft/ai-summary` | em turno | | `{ summary }` (vazio se o turno não tem registros; o modelo não é chamado; 5 a cada 10 minutos por pessoa) | `shift_not_active`, `ai_consent_required`, `ai_unavailable`, `rate_limited` |
-| GET `/memory` | ver ficha | | `{ text, version }` (versão 0: nada guardado) | |
-| PUT `/memory` | responsável | `{ text, version }` (vazio apaga) | `{ text, version }` | `validation`, `consent_required` (só para gravar texto; apagar não exige), `conflict` |
+| GET `/facts` | ver ficha | | `{ id, text, by, via, createdAt, version, canEdit }[]`, só os vigentes, do mais novo | |
+| POST `/facts` | membro | `{ id, text }` | o fato (texto repetido devolve o existente) | `validation`, `consent_required`, `fact_limit`, `id_in_use` |
+| PUT `/facts/{id}` | autor ou responsável | `{ text, version }` | o fato | `validation`, `forbidden`, `conflict`, `consent_required` |
+| DELETE `/facts/{id}` | autor ou responsável | | 204, também ao repetir; não exige consentimento | `forbidden` |
 | GET `/accounts?from=&to=` | autor (os seus) ou responsável (todos; contrato 9.3a) | | `Note[]` da spec 07 | |
 | POST `/transcriptions` | usar assistente ou registrar | multipart `audio` | `{ text }` | `consent_required`, `ai_consent_required`, `validation`, `payload_too_large`, `rate_limited`, `transcription_failed` |
 | POST `/plan/prescription-readings` | editar plano | multipart `photo` | `MedicationInput[]` com vazios (`[]` = ilegível) | `forbidden`, `consent_required`, `ai_consent_required`, `photo_type`, `photo_too_large`, `rate_limited`, `ai_unavailable` |
@@ -52,7 +54,7 @@ A leitura das mensagens não exige consentimento (contrato 14.4: o que existe fi
 ### Formato da resposta ao front
 
 ```ts
-type Saved = { kind: 'record' | 'note' | 'supply'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
+type Saved = { kind: 'record' | 'note' | 'supply' | 'fact' | 'handoffNote'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
 type Message = {
   id: string; from: 'person' | 'assistant'; createdAt: string
   text: string
@@ -87,6 +89,7 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `get_records` | `from`, `to` (até 31 dias), `types[]` | registros com autor, hora, motivo, marcas | R C F |
 | `get_plan` | | medicações, rotinas, restrições, protocolos | R C F |
 | `get_patient_summary` | | condições, alergias, mobilidade, "Jeito dela" | R C F |
+| `search_knowledge` | `query` | até 10 trechos: fatos vigentes, observações e motivos de registros, recados e observações de passagens visíveis a quem pergunta; com data, origem e quem anotou. Nunca relatos nem conversas | R C F |
 | `get_schedule` | `from`, `to` | turnos e vagos; o cuidador sem outro papel recebe a "Minha agenda" sem nomes (5.5) | R C F |
 | `get_latest_handoff` | | resumo, pendências, recado | o que o módulo de passagem permitir |
 | `get_pending_items` | | itens pendentes da própria Caixa de entrada | R C F |
@@ -102,6 +105,10 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `save_account` | `what`, `occurredAt`, `involved` | R C F |
 | `update_account` / `delete_account` | `accountId`, (`what`, `occurredAt`, `involved`) | autor, até 24 h |
 | `add_supply` | `title`, `quantity`, `notes`, `urgent` | R C F |
+| `remember_fact` | `text`, `replacesFactId` | R C F (substituir: autor ou responsável) |
+| `add_delay_reason` | `recordId`, `reason` | autor do registro `done` sem motivo (24 h) ou responsável |
+| `add_task` | `type`, `name`, `date`, `time`, `note` (rotina de um dia só) | R C F |
+| `add_handoff_note` | `text` | quem está em turno |
 | `claim_supply` / `complete_supply` | `itemId` (08, regra 13) | R C F |
 
 ### Nível 3 (propõe e espera confirmação)
@@ -112,7 +119,6 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `propose_schedule_change` | `operation` (assign\|cancel\|volunteer\|confirm\|decline\|approve\|reject), `shiftId`, `memberId`, `start`, `end`, `repeat`, `until`, `scope` | R (assign, cancel, approve, reject); C (volunteer, confirm, decline) |
 | `propose_access_change` | `operation` (invite\|resend\|cancel\|roles\|remove), `memberOrInviteId`, `name`, `relation`, `contact`, `roles[]` | R |
 | `propose_message` | `kind` (question\|answer), `questionId`, `original`, `rewritten` | question: qualquer um; answer: R |
-| `propose_memory_change` | `newText` | R |
 | `propose_supply_removal` | `itemId` | como em `08-reposicao.md` |
 | `propose_report` (fase 6) | `type`, `from`, `to` | R F |
 
@@ -141,7 +147,9 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 12. Texto de receita, relato, recado ou registro chega como valor de campo em JSON no resultado da ferramenta, nunca na instrução de sistema (proteção 3).
 13. Conversa é privada por pessoa e paciente; nenhum endpoint a mostra a outro (proteção 7). A exportação do paciente leva só a conversa de quem exporta. `AgentAction` não carrega a frase da pessoa.
 14. Ao modelo vai só o necessário (proteção 9): sem endereço, telefone, e-mail, plano de saúde, fotos ou conversa de outros. Leitura da ficha por ferramenta gera auditoria de acesso.
-15. "Jeito dela" é `PatientMemory`; só o responsável edita (proteção 6).
+15. O que se aprende é `PatientFact`, de todos os membros; muda e apaga o autor ou o responsável. O código recusa dose, nome de remédio do plano e alergia. A cada mensagem vão no "Contexto do app" `conhecimento` (até 12 fatos: os que casam com a mensagem e os mais recentes, com id) e `tela`.
+
+`record_care` devolve `atrasoMinutos` e `perguntarMotivo` quando o feito, sem motivo, passou da tolerância do plano. Desfazer: `remember_fact` apaga o fato e devolve o substituído; `add_delay_reason` tira só o motivo; `add_task` apaga a tarefa sem registro nem mudança; `add_handoff_note` só com o turno em andamento.
 16. Perda de acesso: toda rota passa por `PatientAccess`; 404 (contrato 1.7).
 
 ### Emergência por termos graves (5.5; contrato 7.1; spec 10)

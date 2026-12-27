@@ -1,10 +1,17 @@
 import { useState } from 'react'
 import { isSkipped, type RecordDraft } from '../../../api/records.ts'
+import type { QueuedAudio, QueuedEnd } from '../../../api/unsentShifts.ts'
 import Sheet from '../../../components/Sheet.tsx'
-import { dropItems, type OutboxItem, putItem } from '../../../offline/outbox.ts'
+import {
+  dropItems,
+  isStuck,
+  type OutboxItem,
+  putItem,
+} from '../../../offline/outbox.ts'
 import { flush } from '../../../offline/sender.ts'
 import { formatMoment } from '../../../utils/date.ts'
 import dialogStyles from '../plan/DialogForm.module.css'
+import AudioPlayer from '../handoff/AudioPlayer.tsx'
 import { describeData } from '../records/recordData.ts'
 import RecordConflict from './RecordConflict.tsx'
 import styles from './Sync.module.css'
@@ -17,6 +24,13 @@ function summary({ kind, operation, payload, occurredAt }: OutboxItem) {
     const step = action === 'claim' ? 'Eu compro' : 'Chegou'
     return `${operation ? step : 'Item novo'} · ${when}`
   }
+  if (kind === 'shift' && operation) {
+    const { handoff } = payload as QueuedEnd
+    const reasons = handoff.decisions?.map(({ reason }) => reason) ?? []
+    return [handoff.summary, handoff.note, ...reasons, when]
+      .filter(Boolean)
+      .join(' · ')
+  }
   if (kind !== 'record') return when
   const draft = payload as RecordDraft
   const what = isSkipped(draft)
@@ -27,12 +41,22 @@ function summary({ kind, operation, payload, occurredAt }: OutboxItem) {
 
 type RejectedSheetProps = { item?: OutboxItem; onClose: () => void }
 
-// O envio que o servidor não aceitou: o motivo, o que foi registrado, tentar
-// de novo ou descartar (spec 15). Em `conflict`, repetir daria na mesma recusa:
+// O envio que o servidor não aceitou, ou falha em processar: o motivo, o que
+// foi registrado, tentar de novo ou descartar (spec 15). Em `conflict`, repetir
+// daria na mesma recusa:
 // resta corrigir ou descartar.
 export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
   const [discarding, setDiscarding] = useState(false)
   const conflict = item?.rejection?.code === 'conflict'
+  const stuck = item !== undefined && isStuck(item)
+  const discardWarning =
+    item?.kind === 'emergency'
+      ? 'A família não foi avisada. Ligue para alguém antes de descartar.'
+      : item?.operation === 'delete' && item.kind === 'audio'
+        ? 'Descartar a exclusão deixa o áudio na passagem.'
+        : stuck
+          ? 'Descartar apaga do aparelho o que o servidor não confirmou.'
+          : 'Descartar apaga este registro do aparelho. Ele não foi gravado.'
 
   function close() {
     setDiscarding(false)
@@ -53,25 +77,34 @@ export default function RejectedSheet({ item, onClose }: RejectedSheetProps) {
   return (
     <Sheet
       open={item !== undefined}
-      eyebrow="Envio não aceito"
+      eyebrow={stuck ? 'Envio com problema' : 'Envio não aceito'}
       title={item?.title ?? ''}
       onClose={close}
     >
       {item && (
         <div className={dialogStyles.dialog}>
-          <p className={dialogStyles.text}>{item.rejection?.message}</p>
+          <p className={dialogStyles.text}>
+            {stuck
+              ? 'O servidor está falhando neste envio. O app continua tentando.'
+              : item.rejection?.message}
+          </p>
           <div className={styles.kept}>
             <p className="label">O que você registrou</p>
             <p>{summary(item)}</p>
+            {item.kind === 'audio' && !item.operation && (
+              <ul className={styles.unsent}>
+                <AudioPlayer
+                  {...(item.payload as QueuedAudio)}
+                  label="áudio não enviado"
+                  load={async () => (item.payload as QueuedAudio).blob}
+                />
+              </ul>
+            )}
           </div>
           {item.kind === 'record' && conflict && (
             <RecordConflict key={item.id} item={item} onFixed={close} />
           )}
-          {discarding && (
-            <p role="alert">
-              Descartar apaga este registro do aparelho. Ele não foi gravado.
-            </p>
-          )}
+          {discarding && <p role="alert">{discardWarning}</p>}
           <div className={dialogStyles.actions}>
             <button
               type="button"

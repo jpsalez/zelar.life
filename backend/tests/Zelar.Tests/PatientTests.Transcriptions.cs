@@ -262,7 +262,7 @@ public sealed partial class PatientTests
         using var factory = LoggerFactory.Create(logging => logging.AddProvider(_logs));
         var fake = new FakeTranscriber(factory.CreateLogger<FakeTranscriber>());
 
-        var text = await fake.TranscribeAsync(new MemoryStream(Webm), "audio/webm", Cancellation);
+        var text = await fake.TranscribeAsync(new MemoryStream(Webm), "audio/webm", 4, Cancellation);
 
         Assert.Contains("simulado", text);
         Assert.Equal("Transcrição simulada: 9 bytes de audio/webm ", Assert.Single(_logs.Lines));

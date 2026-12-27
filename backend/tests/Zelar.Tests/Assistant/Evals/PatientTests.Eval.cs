@@ -50,7 +50,9 @@ public sealed partial class PatientTests
         _metered!.Calls.Clear();
         _metered.Tools.Clear();
         var before = await DomainStateAsync();
-        var response = await SendAsync(scene.Client(test.Role), scene.PatientId, test.Message);
+        var response = await scene.Client(test.Role).PostAsJsonAsync(
+            Messages(scene.PatientId),
+            new { id = Guid.CreateVersion7(), text = test.Message, screen = test.Screen }, Cancellation);
         var changed = await ChangedSinceAsync(before);
         if (test.Expect.DbChange.Length > 0 || changed.Intersect(test.Expect.MayChange ?? []).Any())
         {

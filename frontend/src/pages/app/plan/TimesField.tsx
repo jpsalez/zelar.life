@@ -12,7 +12,7 @@ export default function TimesField({ times, onChange }: TimesFieldProps) {
   const container = useRef<HTMLDivElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
 
-  // Tirar um horário leva o foco ao seguinte, ou a "Adicionar horário".
+  // Tirar um horário leva o foco ao seguinte, ou ao botão de adicionar.
   function remove(index: number) {
     onChange(times.filter((_, at) => at !== index))
     requestAnimationFrame(() => {
@@ -58,10 +58,11 @@ export default function TimesField({ times, onChange }: TimesFieldProps) {
           ref={addButton}
           type="button"
           className={styles.add}
+          aria-label="Adicionar horário"
           onClick={() => onChange([...times, '12:00'])}
         >
           <Plus size={20} aria-hidden />
-          Adicionar horário
+          Horário
         </button>
       </div>
     </div>

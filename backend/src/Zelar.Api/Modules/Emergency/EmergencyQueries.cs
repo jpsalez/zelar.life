@@ -91,16 +91,65 @@ public static class EmergencyQueries
                 .. emergency.Responses.OrderBy(response => response.At).Select(response =>
                     new ResponderView(FirstName(names[response.UserId]), response.Action, response.At)),
             ];
+        var notified = accessRemoved
+            ? []
+            : await NotifiedAsync(database, emergency, cancellationToken);
         var closed = accessRemoved || emergency.ClosedAt is not { } closedAt
             ? null
             : new ClosureView(emergency.Outcome!.Value, FirstName(names[emergency.ClosedByUserId!.Value]), closedAt);
         return new(
             emergency.Id, emergency.PatientId, emergency.Reason, emergency.Source,
             FirstName(names[emergency.TriggeredByUserId]), emergency.StartedAt, emergency.ReceivedAt,
-            emergency.CheckClock, emergency.RangAt, ringing, responders, emergency.EscalatedAt, closed,
+            emergency.CheckClock, emergency.RangAt, ringing, responders, notified, emergency.EscalatedAt, closed,
             nobodyNotified, smsFailed,
             IsMine: emergency.TriggeredByUserId == viewerId,
             canRespond, canClose, canMarkMistake);
+    }
+
+    /// <summary>
+    /// Vale o aviso do último toque que a pessoa recebeu; responder depois dele também é ter visto.
+    /// </summary>
+    private static async Task<NotifiedView[]> NotifiedAsync(
+        ZelarDbContext database, Emergency emergency, CancellationToken cancellationToken)
+    {
+        var notices = await (
+            from item in NoticesOf(database, emergency.Id)
+            join user in database.Users on item.RecipientUserId equals user.Id
+            select new { item.RecipientUserId, user.Name, item.CreatedAt, item.SeenAt })
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. notices.GroupBy(notice => notice.RecipientUserId)
+                .Select(group => group.MaxBy(notice => notice.CreatedAt)!)
+                .OrderBy(notice => notice.Name)
+                .Select(notice => new NotifiedView(
+                    FirstName(notice.Name),
+                    notice.SeenAt ?? emergency.Responses.Find(response =>
+                        response.UserId == notice.RecipientUserId && response.At >= notice.CreatedAt)?.At)),
+        ];
+    }
+
+    /// <summary>
+    /// Quem recebeu a aberta pelo app a viu; só a primeira vez grava. É secundário: a falha não derruba a leitura.
+    /// </summary>
+    public static async Task MarkSeenAsync(
+        ZelarDbContext database, Guid viewerId, Guid patientId, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var open = database.Emergencies.Open(patientId).Select(emergency => emergency.Id.ToString());
+            await database.InboxItems
+                .Where(item => item.RecipientUserId == viewerId && item.SeenAt == null
+                    && item.SubjectType == SubjectTypes.Emergency && open.Contains(item.SubjectId))
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.SeenAt, now), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                "Falha ao marcar a emergência como vista no paciente {PatientId}: {Exception}", patientId,
+                exception.GetType().Name);
+        }
     }
 
     /// <summary>Contrato 7.5: o que quem socorre precisa, sem exigir consentimento.</summary>

@@ -120,14 +120,14 @@ public sealed partial class PatientTests
         await ReadAsync(await StartShiftAsync(care.Next, care.PatientId, NewStart()));
 
         var onShift = await RunToolAsync(care.Next, care.PatientId, "get_latest_handoff", "{}");
-        var refused = await RunToolAsync(family, care.PatientId, "get_latest_handoff", "{}");
+        var offShift = await RunToolAsync(family, care.PatientId, "get_latest_handoff", "{}");
 
         var latest = Assert.Single(onShift.Json["latest"]!.AsArray())!;
         Assert.Equal("Reclamou do joelho", Text(latest, "note"));
         Assert.Null(latest["originalSummary"]);
-        Assert.True(refused.IsError);
-        Assert.Equal("Esta tela é para quem cuida e para o responsável.", refused.Result);
-        Assert.Null(refused.Reply["action"]);
+        // Fora do turno, sem ter entregado nem lido, não há passagem para ela.
+        Assert.False(offShift.IsError);
+        Assert.Empty(offShift.Json["latest"]!.AsArray());
     }
 
     [Fact]

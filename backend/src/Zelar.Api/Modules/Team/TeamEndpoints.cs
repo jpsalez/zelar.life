@@ -31,11 +31,14 @@ public static class TeamEndpoints
             .ToArrayAsync(cancellationToken);
     }
 
-    private static async Task<RemovalResponse> ChangeRolesAsync(
+    private static async Task<IResult> ChangeRolesAsync(
         Guid patientId, Guid userId, RolesRequest request, ClaimsPrincipal principal, ZelarDbContext database,
-        TimeProvider clock, CancellationToken cancellationToken) =>
-        new(await MemberWriter.ChangeRolesAsync(
-            database, principal.UserId(), patientId, userId, request.Roles, clock, cancellationToken));
+        TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await MemberWriter.ChangeRolesAsync(
+            database, principal.UserId(), patientId, userId, request.Roles, clock, cancellationToken);
+        return Results.NoContent();
+    }
 
     private static async Task<RemovalResponse> RemoveAsync(
         Guid patientId, Guid userId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,

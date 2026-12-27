@@ -1,0 +1,18 @@
+const S=storage,c=S.c;if(!S.txt)return 'sem funções';
+S.ic.msg="<path d='M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719'/>";
+S.ic.phone="<path d='M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384'/>";
+S.ic.camera="<path d='M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z'/><circle cx='12' cy='13' r='3'/>";
+S.page=async n=>{let p=penpotUtils.getPageByName(n);if(!p){p=penpot.createPage();p.name=n;}await penpot.openPage(p);return p;};
+S.mob=(name,x,title,tab,comp=true)=>{const b=S.board(name,x,0,390,844,c.linen);S.top(b);S.txt(b,title,20,68,240,40,26,600,c.ink);if(comp)S.composer(b,20,702,350);S.tabs(b,tab);return b;};
+S.sub=(name,x,title)=>{const b=S.board(name,x,0,390,844,c.linen);S.icon(b,'left',16,20,24,c.ink);S.txt(b,title,50,10,182,44,17,600,c.ink);S.btn(b,'Emergência',232,10,138,44,'red','siren');S.tabs(b,'Mais');return b;};
+S.seg=(b,x,y,w,ls,on)=>{S.box(b,'seletor',x,y,w,44,{fill:c.rose,r:14});const k=w/ls.length;ls.forEach((l,n)=>{const a=n===on;if(a)S.box(b,'opção ativa',x+n*k+3,y+3,k-6,38,{fill:c.ink,r:11});S.txt(b,l,x+n*k,y,k,44,15,600,a?c.white:c.ink,'center');});};
+S.item=(b,x,y,w,t,d,act,o={})=>{const bw=act?Math.round(act.length*8.8+34):0;S.txt(b,t,x+(o.pad??0),y+13,w-bw-12-(o.pad??0),24,16,600,c.ink);S.txt(b,d,x+(o.pad??0),y+37,w-bw-12-(o.pad??0),22,14,500,o.warn?c.warnText:c.gray);if(act)S.btn(b,act,x+w-bw,y+14,bw,44,o.kind??'second');if(o.go)S.icon(b,'right',x+w-24,y+26,20,c.gray);if(o.line!==false)S.line(b,x,y+72,w);};
+S.over=(b,title,h)=>{S.box(b,'véu',0,0,390,844,{fill:c.veil,op:.4});const y=844-h;S.box(b,'folha',0,y,390,h+30,{fill:c.linen,r:24});S.txt(b,title,20,y+16,290,44,22,600,c.ink);S.box(b,'botão fechar',326,y+16,44,44);S.icon(b,'x',350,y+28,20,c.ink);b.clipContent=true;return y;};
+S.field=(b,x,y,w,l,v,o={})=>{S.txt(b,l,x,y,w,22,14,600,c.soft);S.box(b,'campo '+l,x,y+26,w,o.h??52,{fill:c.white,stroke:c.field,r:12});S.txt(b,v,x+16,y+26,w-50,52,16,500,o.ph?c.gray:c.ink);if(o.drop)S.icon(b,'down',x+w-34,y+43,18,c.gray);};
+await S.page('Avisos');
+S.avisos=(b)=>{S.seg(b,20,120,350,['Para resolver','Histórico'],0);[['Omeprazol atrasado','Era para 07:00','Resolver',{warn:true}],['Dúvida da Joana','Hoje, 07:20','Responder'],['Sueli se ofereceu','Sexta, 1 de janeiro, 07 às 19','Aceitar'],['Domingo sem ninguém','27 de dezembro, 07 às 19','Escolher'],['Colírio acabando','Urgente','Eu compro']].forEach((a,n)=>S.item(b,20,176+n*73,350,...a));S.txt(b,'Seu José tem 2 avisos',20,556,220,56,15,500,c.gray);S.btn(b,'Ver',302,562,68,44,'rose');};
+let b=S.mob('Celular · Avisos',0,'Avisos','Avisos');S.avisos(b);const ids=[b.id];
+b=S.mob('Celular · Avisos, histórico',450,'Avisos','Avisos');S.seg(b,20,120,350,['Para resolver','Histórico'],1);
+S.txt(b,'Hoje',20,180,200,28,15,600,c.soft);[['Joana iniciou o turno','07:02'],['Colírio feito com atraso','07:45, estava dormindo']].forEach((a,n)=>S.item(b,20,206+n*73,350,...a,null,{go:true}));
+S.txt(b,'Ontem',20,364,200,28,15,600,c.soft);[['Remédio não dado','Metformina, recusou'],['Plano alterado','Sinvastatina agora às 21:00'],['Rafael aceitou o convite','18:10']].forEach((a,n)=>S.item(b,20,390+n*73,350,...a,null,{go:true}));ids.push(b.id);
+return ids;

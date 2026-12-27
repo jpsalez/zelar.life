@@ -43,7 +43,7 @@ export default function WaitingMessage({
       ) : (
         <p className={styles.failed} role="status">
           <Clock size={14} aria-hidden />
-          Sem internet. Para registrar agora, use as Tarefas.
+          Sem internet. Para registrar agora, use a tela Tarefas.
         </p>
       )}
     </div>

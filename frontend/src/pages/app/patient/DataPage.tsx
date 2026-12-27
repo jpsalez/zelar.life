@@ -12,10 +12,11 @@ import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import { saveFile } from '../../../utils/saveFile.ts'
-import PlanSection from '../plan/PlanSection.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ConsentChoices, { type Choices } from './ConsentChoices.tsx'
 import DeletePatient from './DeletePatient.tsx'
+import FileCard from './FileCard.tsx'
+import fileStyles from './File.module.css'
 import { formatDay } from './format.ts'
 import PageHead from './PageHead.tsx'
 import styles from './Patient.module.css'
@@ -28,8 +29,11 @@ export default function DataPage() {
   const canEdit = patient.role === 'responsible'
   // Embrulhado, porque o consentimento revogado é `null`.
   const load = useCallback(
-    () => getConsent(patient.id).then((consent) => ({ consent })),
-    [patient.id],
+    // Quem não organiza é levado à ficha: nem faz o pedido, que daria 403.
+    async () => ({
+      consent: canEdit ? await getConsent(patient.id) : null,
+    }),
+    [patient.id, canEdit],
   )
   const { data, failed, reload } = useLoad(load)
   const [draft, setDraft] = useState<Choices | null>(null)
@@ -51,7 +55,7 @@ export default function DataPage() {
 
   const head = (
     <>
-      <Link to="/ficha" className={`${styles.textButton} ${styles.back}`}>
+      <Link to="/ficha" className={`text-action ${styles.back}`}>
         Voltar à ficha
       </Link>
       <PageHead title="Privacidade e dados" />
@@ -88,67 +92,69 @@ export default function DataPage() {
       {!consent && (
         <StatusMessage kind="empty" message="O consentimento foi revogado." />
       )}
-      {consent && (
-        <PlanSection title="Consentimento">
-          <li className={styles.value}>
-            <p>
-              {consent.givenByName} consentiu em {formatDay(consent.givenAt)}{' '}
-              (texto {consent.version}). Guardamos dados de saúde, remédios,
-              registros e contatos; dá para ver, corrigir e apagar.
-            </p>
-          </li>
-          <li className={styles.value}>
-            <ConsentChoices
-              choices={{ aiProcessing, photos }}
-              onChange={setDraft}
-            />
-            {changed && (
-              <>
-                {erasesPhotos && (
-                  <p>Desmarcar apaga as fotos já enviadas. Isso não volta.</p>
-                )}
-                <FormError message={save.error} />
-                <button
-                  type="button"
-                  className="button"
-                  disabled={save.pending}
-                  onClick={() => save.run({ aiProcessing, photos })}
-                >
-                  {erasesPhotos ? 'Apagar fotos e salvar' : 'Salvar'}
-                </button>
-                <button
-                  type="button"
-                  className={styles.textButton}
-                  onClick={() => setDraft(null)}
-                >
-                  Voltar
-                </button>
-              </>
-            )}
-          </li>
-        </PlanSection>
-      )}
+      <div className={fileStyles.sections}>
+        {consent && (
+          <FileCard title="Consentimento">
+            <div className={styles.step}>
+              <p className={styles.soft}>
+                {consent.givenByName} consentiu em {formatDay(consent.givenAt)}{' '}
+                (texto {consent.version}). Guardamos dados de saúde, remédios,
+                registros e contatos; dá para ver, corrigir e apagar.
+              </p>
+              <ConsentChoices
+                choices={{ aiProcessing, photos }}
+                onChange={setDraft}
+              />
+              {changed && (
+                <>
+                  {erasesPhotos && (
+                    <p>Desmarcar apaga as fotos já enviadas. Isso não volta.</p>
+                  )}
+                  <FormError message={save.error} />
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={save.pending}
+                    onClick={() => save.run({ aiProcessing, photos })}
+                  >
+                    {erasesPhotos ? 'Apagar fotos e salvar' : 'Salvar'}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-action"
+                    onClick={() => setDraft(null)}
+                  >
+                    Voltar
+                  </button>
+                </>
+              )}
+            </div>
+          </FileCard>
+        )}
 
-      <button
-        type="button"
-        className={`button button-secondary ${styles.today}`}
-        disabled={download.pending}
-        onClick={download.run}
-      >
-        <Download size={20} aria-hidden />
-        Baixar todos os dados
-      </button>
-      <FormError message={download.error} />
+        <FileCard title="Seus dados">
+          <button
+            type="button"
+            className={`button button-secondary ${fileStyles.today}`}
+            disabled={download.pending}
+            onClick={download.run}
+          >
+            <Download size={20} aria-hidden />
+            Baixar todos os dados
+          </button>
+          <FormError message={download.error} />
 
-      {!patient.deleteAt && (
-        <button
-          type="button"
-          className={styles.textButton}
-          onClick={() => setDeleting(true)}
-        >
-          Excluir paciente
-        </button>
-      )}
+          {!patient.deleteAt && (
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => setDeleting(true)}
+            >
+              Excluir paciente
+            </button>
+          )}
+        </FileCard>
+      </div>
       <Sheet
         open={deleting}
         size="dialog"

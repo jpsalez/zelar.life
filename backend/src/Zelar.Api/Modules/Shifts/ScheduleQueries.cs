@@ -67,7 +67,7 @@ public static class ScheduleQueries
             ?? throw new ApiError(409, "not_vacant", "Este horário não está mais vago.");
     }
 
-    /// <summary>Os turnos da pessoa e, onde ela é cuidadora, os vagos que ainda não começaram.</summary>
+    /// <summary>Os turnos da pessoa e, onde ela é cuidadora, os vagos que ainda não acabaram.</summary>
     public static async Task<Agenda> AgendaAsync(
         ZelarDbContext database, Guid userId, DateOnly from, DateOnly to, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -77,14 +77,13 @@ public static class ScheduleQueries
             where membership.UserId == userId && membership.RemovedAt == null
             join patient in database.Patients on membership.PatientId equals patient.Id
             orderby patient.Nickname
-            select new { Patient = patient, membership.Roles })
+            select patient)
             .ToListAsync(cancellationToken);
         var (mine, open) = (new List<ShiftResponse>(), new List<OpenShift>());
         foreach (var entry in memberships)
         {
             var agenda = await PatientAgendaAsync(
-                database, userId, entry.Patient, entry.Roles.Contains(Role.Caregiver), from, to, now,
-                cancellationToken);
+                database, userId, entry, from, to, now, cancellationToken);
             mine.AddRange(agenda.Shifts);
             open.AddRange(agenda.Open);
         }
@@ -94,7 +93,7 @@ public static class ScheduleQueries
 
     /// <summary>A parte de um paciente na agenda.</summary>
     public static async Task<Agenda> PatientAgendaAsync(
-        ZelarDbContext database, Guid userId, Patient patient, bool isCaregiver, DateOnly from, DateOnly to,
+        ZelarDbContext database, Guid userId, Patient patient, DateOnly from, DateOnly to,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         var shifts = await database.Shifts
@@ -103,13 +102,24 @@ public static class ScheduleQueries
             .OrderBy(shift => shift.PlannedStart ?? shift.StartedAt)
             .ToListAsync(cancellationToken);
         var responses = await ShiftQueries.ResponsesAsync(database, shifts, now, cancellationToken);
-        var gaps = isCaregiver
-            ? await GapsAsync(database, patient, from, to, now, cancellationToken)
-            : [];
+        var gaps = await GapsAsync(database, patient, from, to, now, cancellationToken);
         return new(
             [.. responses.Select(shift => shift with { PatientName = patient.Nickname })],
-            [.. gaps.Where(gap => gap.Start > now)
+            [.. gaps.Select(gap => Remaining(gap, now))
+                .OfType<TimeRange>()
                 .Select(gap => new OpenShift(patient.Id, patient.Nickname, gap.Start, gap.End))]);
+    }
+
+    /// <summary>O vago em andamento começa agora; nulo no que acabou ou tem menos de um minuto.</summary>
+    private static TimeRange? Remaining(TimeRange gap, DateTimeOffset now)
+    {
+        if (gap.Start > now)
+        {
+            return gap;
+        }
+
+        var rest = gap with { Start = PatientTime.ToMinute(now) };
+        return gap.End > now && rest.End - rest.Start >= TimeSpan.FromMinutes(1) ? rest : null;
     }
 
     public static async Task<ShiftCaregiver[]> CaregiversAsync(
@@ -118,7 +128,6 @@ public static class ScheduleQueries
         var members = await (
             from membership in database.Memberships
             where membership.PatientId == patientId && membership.RemovedAt == null
-                && membership.Roles.Contains(Role.Caregiver)
             join user in database.Users on membership.UserId equals user.Id
             orderby user.Name
             select new { user.Id, user.Name })

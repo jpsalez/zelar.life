@@ -66,8 +66,17 @@
   background: none;
   color: inherit;
   font-weight: 600;
+  text-align: left;
   text-decoration: none;
   cursor: pointer;
+}
+
+.signOut small {
+  display: block;
+  color: var(--gray);
+  font-size: var(--text-small);
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 @media (hover: hover) {
@@ -99,5 +108,12 @@
   /* A largura do menu menos o respiro dos lados (2rem). */
   .menu {
     width: calc(var(--nav-width) - 2rem);
+  }
+}
+
+/* No computador o turno já está no topo da tela. */
+@media (min-width: 1000px) {
+  .menu .shift {
+    display: none;
   }
 }

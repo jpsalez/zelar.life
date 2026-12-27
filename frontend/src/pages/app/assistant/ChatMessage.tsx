@@ -6,6 +6,7 @@ import ChoiceButtons from './ChoiceButtons.tsx'
 import ConfirmCard from './ConfirmCard.tsx'
 import NoPermissionCard from './NoPermissionCard.tsx'
 import RecordCard from './RecordCard.tsx'
+import ReplyText from './ReplyText.tsx'
 
 type ChatMessageProps = {
   message: Message
@@ -83,7 +84,7 @@ export default function ChatMessage({
 
   return (
     <div className={styles.answer}>
-      <p>{message.text}</p>
+      <ReplyText text={message.text} />
       {message.saved && (
         <RecordCard message={message} onReplace={cardProps.onReplace} />
       )}

@@ -9,6 +9,7 @@ import { addDays } from '../../../utils/date.ts'
 import { useLoad } from '../patient/useLoad.ts'
 import dialogStyles from '../plan/DialogForm.module.css'
 import { useAppContext } from '../useAppContext.ts'
+import styles from './Handoff.module.css'
 
 // Só o responsável: o turno de outra pessoa que passou do fim e segue aberto.
 export default function OverdueShifts({ onClosed }: { onClosed: () => void }) {
@@ -31,7 +32,7 @@ export default function OverdueShifts({ onClosed }: { onClosed: () => void }) {
   const [closing, setClosing] = useState<Shift | null>(null)
   const close = useAction(async (shift: Shift) => {
     try {
-      await closeShift(patient.id, shift.id, {})
+      await closeShift(patient.id, shift.id)
     } catch (error) {
       if (!hasCode(error, 'shift_not_active')) throw error
     }
@@ -46,7 +47,7 @@ export default function OverdueShifts({ onClosed }: { onClosed: () => void }) {
         <button
           key={shift.id}
           type="button"
-          className="button button-secondary"
+          className={`button button-secondary ${styles.end}`}
           onClick={() => setClosing(shift)}
         >
           Encerrar turno de {shift.caregiver.name}

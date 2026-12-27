@@ -5,8 +5,14 @@ import { isOwned, readAll, update } from './db.ts'
 export type OutboxItem = {
   id: string // nasce no toque; o reenvio repete e o servidor não duplica
   patientId: string
-  kind: 'emergency' | 'record' | 'assistant_message' | 'supply'
-  operation?: 'update' // sem ela, é uma criação
+  kind:
+    | 'emergency'
+    | 'record'
+    | 'assistant_message'
+    | 'supply'
+    | 'shift' // início (criação) e fim com a passagem (`update`)
+    | 'audio' // vai pela rota própria
+  operation?: 'update' | 'delete' // sem ela, é uma criação
   dependsOn?: string // o envio que precisa ser aceito antes deste
   title: string // o que a lista de envios mostra
   payload: unknown // o mesmo corpo da API
@@ -16,7 +22,12 @@ export type OutboxItem = {
   // `current`: em `conflict`, o que ficou gravado no servidor.
   rejection?: { code: string; message: string; current?: unknown }
   tried?: boolean // já saiu um pedido: o servidor pode ter gravado
+  failures?: number // vezes em que o servidor falhou com ele
 }
+
+// Depois disso ele não segura mais os outros e pode ser descartado.
+export const isStuck = ({ status, failures = 0 }: OutboxItem) =>
+  status === 'queued' && failures >= 3
 
 // Sempre um objeto novo a cada mudança; `items` só muda quando a fila muda.
 type Outbox = {

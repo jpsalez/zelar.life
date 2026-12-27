@@ -65,16 +65,6 @@ public class AssistantTurn
     public int Attempts { get; set; }
 }
 
-/// <summary>O que o assistente guarda do "Jeito dela"; só o responsável muda (contrato 8, proteção 6).</summary>
-public class PatientMemory
-{
-    public required Guid PatientId { get; init; }
-    public required string Text { get; set; }
-    public required Guid UpdatedBy { get; set; }
-    public required DateTimeOffset UpdatedAt { get; set; }
-    public uint Version { get; set; }
-}
-
 /// <summary>
 /// O que o assistente fez a pedido de alguém (contrato 8, proteção 4). Não leva a frase da pessoa nem texto de relato.
 /// </summary>

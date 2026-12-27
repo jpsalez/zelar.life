@@ -51,6 +51,9 @@ public class InboxItem
     public required DateTimeOffset HappenedAt { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? ReadAt { get; set; }
+
+    /// <summary>Só na emergência: quando o app de quem recebeu a mostrou.</summary>
+    public DateTimeOffset? SeenAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
     public required bool Pending { get; init; }
     public required bool Alert { get; init; }

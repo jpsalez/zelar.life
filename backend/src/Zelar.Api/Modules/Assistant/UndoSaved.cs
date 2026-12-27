@@ -1,8 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
+using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shopping;
 using Zelar.Api.Modules.Team;
@@ -56,6 +59,11 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
         AgentAction action, Guid userId, Role[] roles, DateTimeOffset now, CancellationToken cancellationToken) =>
         action.EntityType switch
         {
+            nameof(CareRecord) when action.Tool == AddDelayReasonTool.ToolName =>
+                AddDelayReasonTool.UndoAsync(database, action, userId, roles, now, cancellationToken),
+            nameof(PatientFact) => UndoFactAsync(action, userId, now, cancellationToken),
+            nameof(PlanItem) => AddTaskTool.UndoAsync(database, action, userId, now, cancellationToken),
+            nameof(HandoffNote) => AddHandoffNoteTool.UndoAsync(database, action, now, cancellationToken),
             nameof(Account) => UndoAccountAsync(action, userId, now, cancellationToken),
             nameof(ShoppingItem) => UndoSupplyAsync(action, userId, roles, now, cancellationToken),
             _ => RemoveRecordAsync(action, userId, roles, now, cancellationToken),
@@ -127,6 +135,36 @@ public class UndoSaved(ZelarDbContext database, TimeProvider clock)
 
         await PatientAccess.RequireConsentAsync(database, action.PatientId, cancellationToken);
         await RecordWriter.RemoveAsync(database, record, userId, AuditVia.Assistant, now, cancellationToken);
+    }
+
+    /// <summary>Apaga o fato e traz de volta o que ele substituiu, se ninguém mexeu depois.</summary>
+    private async Task UndoFactAsync(
+        AgentAction action, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var fact = await database.PatientFacts.SingleAsync(
+            fact => fact.Id == action.EntityId && fact.PatientId == action.PatientId, cancellationToken);
+        if (fact.DeletedAt is not null)
+        {
+            return;
+        }
+
+        var written = JsonNode.Parse(action.After!)!["text"]!.GetValue<string>();
+        if (fact.ReplacedById is not null || fact.Text != written)
+        {
+            throw new ApiError(409, "conflict", "Este aprendizado já mudou.");
+        }
+
+        fact.DeletedAt = now;
+        var old = await database.PatientFacts.SingleOrDefaultAsync(
+            old => old.PatientId == action.PatientId && old.ReplacedById == fact.Id, cancellationToken);
+        if (old is not null)
+        {
+            old.ReplacedById = null;
+        }
+
+        database.AddAudit(
+            action.PatientId, userId, "undo", nameof(PatientFact), fact.Id, now, new { fact.Text },
+            via: AuditVia.Assistant);
     }
 
     private async Task UndoAccountAsync(

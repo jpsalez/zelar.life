@@ -1,4 +1,4 @@
-import { NotebookPen, Package, Pill } from 'lucide-react'
+import { Lightbulb, NotebookPen, Package, Pill } from 'lucide-react'
 import { Link } from 'react-router'
 import { type Message, type Saved, undoSaved } from '../../../api/assistant.ts'
 import FormError from '../../../components/FormError.tsx'
@@ -7,11 +7,19 @@ import { SCREENS } from '../navigation.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
 
-const ICONS = { record: Pill, note: NotebookPen, supply: Package }
+const ICONS = {
+  record: Pill,
+  note: NotebookPen,
+  supply: Package,
+  fact: Lightbulb,
+  handoffNote: NotebookPen,
+}
 const UNDONE: Record<Saved['kind'], string> = {
   record: 'Registro desfeito',
   note: 'Registro desfeito',
   supply: 'Desfeito',
+  fact: 'Desfeito',
+  handoffNote: 'Desfeito',
 }
 const MARKS: Record<NonNullable<Saved['mark']>, string> = {
   offShift: 'fora do turno',

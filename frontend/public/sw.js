@@ -46,3 +46,55 @@ self.addEventListener('fetch', (event) => {
       .then((response) => response ?? fetch(request)),
   )
 })
+
+// Os avisos com o app fechado. Sem título, o servidor manda calar o que já foi
+// mostrado com a mesma marca.
+self.addEventListener('push', (event) => {
+  const { title, alarm, link, tag, patientId } = event.data.json()
+  if (!title) {
+    event.waitUntil(
+      self.registration
+        .getNotifications({ tag })
+        .then((shown) => shown.forEach((notification) => notification.close())),
+    )
+    return
+  }
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      tag,
+      icon: '/icons/icon-192.png',
+      requireInteraction: alarm,
+      renotify: alarm,
+      vibrate: alarm ? [400, 200, 400, 200, 400] : undefined,
+      // A emergência se resolve em Tarefas.
+      data: { link: alarm ? '/tarefas' : link, patientId },
+    }),
+  )
+})
+
+// Só caminho do próprio app: um endereço de fora cai no início.
+function appPath({ link, patientId }) {
+  const url = new URL(link || '/', location.origin)
+  if (url.origin !== location.origin) return '/'
+  if (patientId) url.searchParams.set('paciente', patientId)
+  return url.pathname + url.search
+}
+
+// Com o app aberto, a janela vem para a frente e troca de tela sem recarregar.
+async function open(path) {
+  const windows = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  })
+  const app = windows.find(
+    (client) => !new URL(client.url).pathname.startsWith('/r/'),
+  )
+  if (!app) return self.clients.openWindow(path)
+  await app.focus()
+  app.postMessage({ open: path })
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(open(appPath(event.notification.data)))
+})

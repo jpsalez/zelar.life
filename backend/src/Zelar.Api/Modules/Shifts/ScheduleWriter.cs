@@ -142,17 +142,14 @@ public static class ScheduleWriter
             shift => shift.PatientId == patientId && shift.Id == shiftId, cancellationToken)
         ?? throw ApiError.NotFound();
 
-    public static async Task RequireCaregiverAsync(
-        ZelarDbContext database, Guid patientId, Guid userId, CancellationToken cancellationToken)
-    {
-        if (!await database.Memberships.AnyAsync(
-            member => member.PatientId == patientId && member.UserId == userId && member.RemovedAt == null
-                && member.Roles.Contains(Role.Caregiver),
-            cancellationToken))
-        {
-            throw new ApiError(409, "not_a_caregiver", "Só quem tem o papel de cuidador pode ser escalado.");
-        }
-    }
+    /// <returns>Os papéis de quem vai ser escalado.</returns>
+    public static async Task<Role[]> RequireMemberAsync(
+        ZelarDbContext database, Guid patientId, Guid userId, CancellationToken cancellationToken) =>
+        await database.Memberships
+            .Where(member => member.PatientId == patientId && member.UserId == userId && member.RemovedAt == null)
+            .Select(member => member.Roles)
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? throw new ApiError(409, "not_a_caregiver", "Só quem está no cuidado pode ser escalado.");
 
     /// <summary>Cria o turno ou a série; quem chama trava o paciente e grava.</summary>
     /// <param name="removedDays">Só na troca de uma série: os dias que já tinham saído dela.</param>
@@ -160,7 +157,7 @@ public static class ScheduleWriter
         ZelarDbContext database, Guid actorId, Patient patient, ShiftInput input, DateTimeOffset now,
         CancellationToken cancellationToken, IReadOnlySet<DateOnly>? removedDays = null)
     {
-        await RequireCaregiverAsync(database, patient.Id, input.CaregiverId, cancellationToken);
+        await RequireMemberAsync(database, patient.Id, input.CaregiverId, cancellationToken);
         return input.Repeat is NoRepeat
             ? [await AddSingleAsync(database, actorId, patient, input, now, cancellationToken)]
             : await AddSeriesAsync(database, actorId, patient, input, now, removedDays, cancellationToken);

@@ -1,0 +1,36 @@
+.day {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.day + .day {
+  border-top: 1px solid var(--rule);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.title button {
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title button::first-letter {
+  text-transform: uppercase;
+}
+
+.date {
+  display: block;
+  color: var(--gray);
+  font-size: var(--text-small);
+  font-weight: 500;
+}

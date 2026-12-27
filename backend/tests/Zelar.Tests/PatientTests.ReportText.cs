@@ -121,7 +121,7 @@ public sealed partial class PatientTests
         await SeedAccountAsync(team.PatientId, team.CaregiverId, "Relato reservado", 3);
         await ReadAsync(await team.Owner.PostAsJsonAsync(
             Route(team.PatientId, "contacts"), NewContact(), Cancellation));
-        await ReadAsync(await PutMemoryAsync(team.Owner, team.PatientId, "Gosta de rádio", 0));
+        await ReadAsync(await PostFactAsync(team.Owner, team.PatientId, "Gosta de rádio"));
         await SetPhotosConsentAsync(team.Owner, team.PatientId, """{"aiProcessing": true, "photos": true}""");
         await UploadAsync(team.Owner, team.PatientId, await ReadAsync(
             await PostRecordAsync(team.Owner, team.PatientId, NewRecord())));

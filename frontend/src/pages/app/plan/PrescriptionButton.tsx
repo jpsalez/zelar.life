@@ -10,7 +10,7 @@ type PrescriptionButtonProps = {
 // Abre a câmera (ou o seletor de fotos) e entrega a foto da receita.
 export default function PrescriptionButton({
   className,
-  label = 'Foto da receita',
+  label = 'Ler receita',
   onFile,
 }: PrescriptionButtonProps) {
   const input = useRef<HTMLInputElement>(null)

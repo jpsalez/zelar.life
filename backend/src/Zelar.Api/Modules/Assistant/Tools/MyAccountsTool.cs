@@ -15,7 +15,7 @@ public class MyAccountsTool(ZelarDbContext database, TimeProvider clock) : Query
     public override IReadOnlyDictionary<string, JsonElement> Parameters { get; } =
         new Dictionary<string, JsonElement> { ["from"] = ToolInput.Date, ["to"] = ToolInput.Date };
 
-    protected override Source Source => new("Seus relatos", "/");
+    protected override Source Source => new("Seus relatos", "/assistente");
 
     protected override async Task<object> QueryAsync(Query query, CancellationToken cancellationToken)
     {

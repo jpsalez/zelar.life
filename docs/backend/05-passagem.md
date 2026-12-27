@@ -37,6 +37,9 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 ### HandoffAck
 `HandoffId`, `UserId`, `ReadAt` (aparelho), `ReceivedAt`. Chave única `(HandoffId, UserId)`.
 
+### HandoffAudio e HandoffNote (observações do turno)
+São do turno (`ShiftId`), porque a passagem só existe quando ele termina; `AuthorUserId` é o dono; exclusão lógica. Áudio: `Id` do aparelho, `ContentType`, `SizeBytes`, `Seconds` (1 a 120), `StorageKey` (pasta do paciente no `IFileStore`), `CreatedAt`, `ReceivedAt`. Observação: `Text` (máx. 1000), `CreatedAt`; quem cria é o assistente, por `HandoffNoteRules.AddAsync`.
+
 ### PlanChangeSeen (módulo `Plan`, criada aqui, na 3.3)
 `PlanItemVersionId`, `UserId`, `SeenAt`; único `(PlanItemVersionId, UserId)`. É a confirmação única de "Vi a mudança" na passagem, nas Tarefas e na Caixa (C2.6). Só mudança de medicação pede; uma por pessoa e versão; versão com vigência futura já pede, e uma substituída deixa de pedir. `GET /plan` passa a devolver `unseenChangeId?` nas medicações, para o cuidador.
 
@@ -53,10 +56,13 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (C se�
 | GET `P/handoffs?cursor=` | ver regra 2 | | página de `Handoff` | `forbidden` |
 | GET `P/handoffs/{id}` | ver regra 2 | | `Handoff` | `not_found` |
 | POST `P/plan-changes/{versionId}/seen` | responsável ou cuidador | `{ seenAt }` | 204 (repetir também) | |
+| PUT `P/shifts/{shiftId}/audios/{audioId}` | dono, turno em andamento | multipart `audio`, `seconds`, `createdAt` | 201 `{ id, seconds, createdAt }`; 200 no reenvio | `validation`, `consent_required`, `shift_not_active`, `audio_limit`, `payload_too_large`, `id_in_use` |
+| DELETE `P/shifts/{shiftId}/audios/{audioId}` e `.../notes/{noteId}` | dono, turno em andamento | | 204 (repetir também) | `shift_not_active` |
+| GET `P/handoff-audios/{audioId}` | ver regra 25 | | o arquivo, com `Range` | `not_found` |
 
 `decisions[]`: `{ pendingId, decision: 'pass' | 'wontDo', reason? }`.
 
-`Handoff` na resposta: campos da spec 06 (`from`, `to`, `shiftStart`, `shiftEnd`, `summary`, `originalSummary`, `summaryEditedBy`, `note`, `pending`, `planChanges`, `upcoming`, `readAt`, `closedBy`, `closedBySystem`). `readAt` é o da pessoa que pergunta. `planChanges` é calculado para essa pessoa: `{ id: versionId, description, medication, effectiveFrom, seenAt? }`. `originalSummary` só para o responsável.
+`Handoff` na resposta: campos da spec 06 (`from`, `to`, `shiftStart`, `shiftEnd`, `summary`, `originalSummary`, `summaryEditedBy`, `note`, `pending`, `planChanges`, `upcoming`, `readAt`, `closedBy`, `closedBySystem`). `readAt` é o da pessoa que pergunta. `planChanges` é calculado para essa pessoa: `{ id: versionId, description, medication, effectiveFrom, seenAt? }`. `originalSummary` só para o responsável. `audios: { id, seconds, createdAt }[]` e `notes: { id, text, createdAt }[]` vão em todas as respostas, inclusive rascunho, encerramento, sincronização e exportação.
 
 A rota de encerrar é a mesma da 3.1: `Shifts` chama `HandoffRules.Close` na mesma transação. Assim não existe turno encerrado sem passagem.
 
@@ -64,7 +70,7 @@ A rota de encerrar é a mesma da 3.1: `Shifts` chama `HandoffRules.Close` na mes
 
 ### Acesso
 1. Qualquer papel que iniciou turno recebe e entrega (C5.1; spec 06).
-2. Responsável vê todas. Os demais veem as que entregaram, as que já leram e, em turno, a que há para receber. Familiar que nunca teve turno: `forbidden`.
+2. Responsável vê todas. Os demais veem as que entregaram, as que já leram e, em turno, a que há para receber.
 3. Encerrar o turno de outra pessoa, só o responsável; `ClosedByUserId` é ele.
 4. Quem perde o acesso não lê mais nada (C1.7); passagens continuam com o nome.
 
@@ -93,6 +99,12 @@ A rota de encerrar é a mesma da 3.1: `Shifts` chama `HandoffRules.Close` na mes
 22. `seen` é idempotente e vale para Tarefas, passagem e Caixa (C2.6); resolve o aviso correspondente (4.1).
 23. Offline: `kind = handoff` no `/sync/outbox` para `read`; o encerramento vai como `kind = shift` (`update`) com `handoff` no corpo; `seen` entra como `handoff`. `ReadAt` e `SeenAt` são do aparelho.
 24. Cada encerramento grava `AuditEntry` (ator `system` quando automático), sem o texto do recado.
+
+### Observações
+25. Ouve o áudio o autor e quem pode ver a passagem do turno (regra 2); durante o turno não há passagem, então só o autor. Os demais recebem `not_found`.
+26. Até 5 áudios (10 MB cada) e 20 observações por turno. Pedem consentimento ativo, não o de IA nem o de fotos; revogar o de fotos não os apaga. O tipo vem da assinatura do conteúdo (WebM, Ogg, MP4).
+27. Encerrado o turno, por quem for, nada entra nem sai; o que já foi enviado fica, também quando o fim real chega depois do automático. O reenvio de um áudio já aceito continua respondendo 200.
+28. Saem no expurgo do paciente; a exportação leva os metadados e os textos junto das passagens (os de turno em andamento, não).
 
 ## 5. Front e endpoints
 
@@ -129,7 +141,7 @@ Testes:
 - `wontDo` sem motivo é recusado e nada encerra
 - `wontDo` de remédio cria registro e avisa o responsável
 - primeiro turno devolve 204
-- familiar sem turno recebe 403; não membro, 404
+- não membro recebe 404
 - cuidador não encerra turno alheio nem vê `originalSummary`
 
 ### Decisões tomadas na construção

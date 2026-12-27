@@ -99,7 +99,7 @@ export default function SentenceDetail({
           </button>
           <button
             type="button"
-            className={patientStyles.textButton}
+            className="text-action"
             disabled={removing}
             onClick={onRemove}
           >

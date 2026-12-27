@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import {
   cancelShift,
   cancelShiftRequest,
@@ -7,23 +8,27 @@ import {
   declineShift,
   type Gap,
   type Scope,
+  type ServerShift,
   type Shift,
   saveShift,
   type ShiftInput,
   volunteerForGap,
 } from '../../../api/schedule.ts'
+import { firstName } from '../../../api/auth.ts'
 import { CHANGED_MEANWHILE, hasCode } from '../../../api/http.ts'
 import FormError from '../../../components/FormError.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import UndoToast from '../../../components/UndoToast.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
-import { addDays, toISODate } from '../../../utils/date.ts'
+import { addDays } from '../../../utils/date.ts'
+import { newId } from '../../../utils/id.ts'
+import AssistantBar from '../assistant/AssistantBar.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import {
-  isPast,
-  periodLabel,
+  monthName,
   periodTitle,
+  remainingGap,
   step,
   successorOf,
   type View,
@@ -35,7 +40,6 @@ import {
   valuesFromRange,
   valuesFromShift,
 } from './formValues.ts'
-import GapsPanel from './GapsPanel.tsx'
 import PendingAnswers from './PendingAnswers.tsx'
 import ScheduleBody from './ScheduleBody.tsx'
 import ScheduleCard from './ScheduleCard.tsx'
@@ -48,13 +52,21 @@ import { useCaregivers } from './useCaregivers.ts'
 import { useLastValue } from './useLastValue.ts'
 import { useSchedule } from './useSchedule.ts'
 
-const REQUEST_UNDO_MS = 6000
+const UNDO_MS = 6000
+
+// O aviso curto: o que acabou de ser gravado, com o "Desfazer", ou por que não
+// dá para agendar ali.
+type Notice = {
+  id: string
+  message: string
+  undo?: () => Promise<unknown>
+}
 
 // O que está aberto sobre a escala. Os dois primeiros são cartões ao lado do
 // bloco; o formulário e a pergunta de escopo são diálogos. `anchor` é o bloco
 // de onde tudo saiu, para devolver o foco a ele.
 type Panel = { anchor: HTMLElement | null } & (
-  | { kind: 'who'; gap: Gap }
+  | { kind: 'who'; session: number; gap: Gap }
   | { kind: 'shift'; shift: Shift }
   | {
       kind: 'form'
@@ -70,19 +82,35 @@ type Panel = { anchor: HTMLElement | null } & (
 export default function SchedulePage() {
   const { patient, today, user, refreshSummary } = useAppContext()
   const isDesktop = useIsDesktop()
-  const [view, setView] = useState<View>('week')
+  const [view, setView] = useState<View>(isDesktop ? 'week' : 'day')
   const [date, setDate] = useState(today)
-  const [panel, setPanel] = useState<Panel | null>(null)
-  const [requestedId, setRequestedId] = useState<string | null>(null)
+  // Quem veio de "Marcar plantão" já chega no turno novo, com a pessoa.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const askedFor: string | undefined = location.state?.caregiverId
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    askedFor
+      ? {
+          kind: 'form',
+          session: 0,
+          values: blankValues(today, askedFor),
+          anchor: null,
+        }
+      : null,
+  )
+  // Recarregar ou voltar não reabre.
+  useEffect(() => {
+    if (askedFor) void navigate('.', { replace: true, state: null })
+  }, [askedFor, navigate])
+  const [notice, setNotice] = useState<Notice | null>(null)
   const sessions = useRef(0)
   const previousPanel = useRef<Panel | null>(null)
 
   const canEdit = patient.role === 'responsible'
   const canVolunteer = !canEdit && patient.roles.includes('caregiver')
-  const gapAction = canEdit ? 'Cobrir' : 'Me prontifico'
+  const gapAction = canEdit ? 'Agendar' : 'Me prontifico'
 
   const days = visibleDays(view, date)
-  const weekDays = visibleDays('week', date)
   const { schedule, failed, reload, retry } = useSchedule(
     patient.id,
     days[0],
@@ -106,12 +134,6 @@ export default function SchedulePage() {
     if (panel || !anchor) return
     requestAnimationFrame(() => anchor.focus())
   }, [panel])
-
-  const weekGaps =
-    schedule?.gaps.filter(
-      ({ start, end }) =>
-        weekDays.includes(toISODate(new Date(start))) && !isPast(end),
-    ) ?? null
 
   const closeOf =
     (...kinds: Panel['kind'][]) =>
@@ -145,29 +167,43 @@ export default function SchedulePage() {
 
   function volunteer(gap: Gap) {
     if (mutation.pending) return
-    mutation.run(async () =>
-      setRequestedId(await volunteerForGap(patient.id, gap)),
-    )
+    mutation.run(async () => {
+      const id = await volunteerForGap(patient.id, gap)
+      setNotice({
+        id,
+        message: 'Pedido enviado.',
+        undo: () => cancelShiftRequest(patient.id, id),
+      })
+    })
   }
 
-  function undoRequest() {
-    if (!requestedId) return
-    setRequestedId(null)
-    mutation.run(() => cancelShiftRequest(patient.id, requestedId))
+  function undoNotice() {
+    if (!notice?.undo) return
+    setNotice(null)
+    mutation.run(notice.undo)
   }
 
   function choose(gap: Gap, caregiver: Caregiver) {
     if (mutation.pending) return
     setPanel(null)
-    mutation.run(() =>
-      saveShift(patient.id, {
+    mutation.run(async () => {
+      const [{ id }] = (await saveShift(patient.id, {
         caregiverId: caregiver.id,
         start: gap.start,
         end: gap.end,
         repeat: { kind: 'none' },
         until: null,
-      }),
-    )
+      })) as ServerShift[]
+      setNotice({
+        id,
+        // O servidor só avisa quem foi escalado por outra pessoa.
+        message:
+          caregiver.id === user.id
+            ? 'Turno salvo.'
+            : `Aviso enviado para ${firstName(caregiver)}.`,
+        undo: () => cancelShift(patient.id, id, 'this'),
+      })
+    })
   }
 
   function edit(shift: Shift, scope?: Scope, notice?: string) {
@@ -216,8 +252,17 @@ export default function SchedulePage() {
     setPanel(null)
   }
 
+  // Clicar na grade, ou num vago, abre "Quem fica?" com o horário marcado.
+  const pickSlot = (gap: Gap, blockAnchor: HTMLElement) =>
+    setPanel({
+      kind: 'who',
+      session: ++sessions.current,
+      gap,
+      anchor: blockAnchor,
+    })
+
   function openGap(gap: Gap, blockAnchor: HTMLElement) {
-    if (canEdit) return setPanel({ kind: 'who', gap, anchor: blockAnchor })
+    if (canEdit) return pickSlot(remainingGap(gap), blockAnchor)
     volunteer(gap)
   }
 
@@ -230,68 +275,69 @@ export default function SchedulePage() {
   )
   const form = useLastValue(panel?.kind === 'form' ? panel : null)
   const scope = useLastValue(panel?.kind === 'scope' ? panel : null)
-  // Turno que começou ou terminou não muda mais.
-  const canChange =
-    canEdit &&
+  // Turno que começou ou terminou não muda mais; antes disso, o responsável o
+  // altera e quem foi escalado responde por ele.
+  const upcoming =
     card?.kind === 'shift' &&
     ['scheduled', 'awaiting_confirmation', 'not_started'].includes(
       card.shift.status,
     )
-  // Quem foi escalado responde pelo próprio turno enquanto ele não começa.
-  const ownShift =
-    card?.kind === 'shift' &&
-    card.shift.caregiver.id === user.id &&
-    ['scheduled', 'awaiting_confirmation', 'not_started'].includes(
-      card.shift.status,
-    )
+      ? card.shift
+      : null
+  const canChange = canEdit && upcoming !== null
+  const ownShift = upcoming?.caregiver.id === user.id
   const coverGap = canEdit || canVolunteer ? openGap : undefined
 
   return (
-    <div className={styles.page} data-day>
-      <div className={styles.center}>
-        <ScheduleHeader
-          view={view}
-          onView={setView}
-          title={periodTitle(view, date, days)}
-          onStep={(direction) => setDate(step(view, date, direction))}
-          onToday={() => setDate(today)}
-          onAdd={canEdit ? createShift : undefined}
-        />
-        <FormError message={mutation.error} />
-        <PendingAnswers schedule={schedule} onChanged={reload} />
-        <div className={styles.body}>
-          <ScheduleBody
-            schedule={schedule}
-            failed={failed}
-            onRetry={retry}
-            view={view}
-            isDesktop={isDesktop}
-            days={days}
-            date={date}
-            today={today}
-            busy={mutation.pending}
-            gapAction={gapAction}
-            onSelectDay={setDate}
-            onShift={openShift}
-            onGap={coverGap}
-            onCreate={canEdit ? createShift : undefined}
-          />
-        </div>
-      </div>
-      {isDesktop && (
-        <GapsPanel
-          gaps={weekGaps}
-          busy={mutation.pending}
-          gapAction={gapAction}
-          onGap={coverGap}
-        />
-      )}
+    <div className={styles.page}>
+      <ScheduleHeader
+        isDesktop={isDesktop}
+        view={view}
+        onView={setView}
+        title={isDesktop ? 'Escala' : monthName(date)}
+        period={periodTitle(view, date, days)}
+        onStep={(direction) => setDate(step(view, date, direction))}
+        onToday={() => setDate(today)}
+        onAdd={canEdit ? createShift : undefined}
+      />
+      <FormError message={mutation.error} />
+      <PendingAnswers schedule={schedule} onChanged={reload} />
+      <ScheduleBody
+        schedule={schedule}
+        failed={failed}
+        onRetry={retry}
+        view={view}
+        isDesktop={isDesktop}
+        days={days}
+        date={date}
+        today={today}
+        busy={mutation.pending}
+        gapAction={gapAction}
+        highlightId={notice?.id}
+        onSelectDay={setDate}
+        onShift={openShift}
+        onGap={coverGap}
+        draft={panel?.kind === 'who' ? panel.gap : undefined}
+        onOpenDay={(day) => {
+          setDate(day)
+          setView('day')
+        }}
+        onSlot={canEdit ? pickSlot : undefined}
+        onPast={() =>
+          // O "Desfazer" que está na tela não se perde.
+          setNotice((current) =>
+            current?.undo
+              ? current
+              : { id: newId(), message: 'Esse horário já passou.' },
+          )
+        }
+      />
 
       <ScheduleCard
         open={panel !== null && panel === card}
         title={
           card?.kind === 'who'
-            ? periodLabel(card.gap)
+            ? 'Quem fica?'
             : (card?.shift.caregiver.name ?? '')
         }
         anchor={card?.anchor ?? null}
@@ -301,14 +347,21 @@ export default function SchedulePage() {
           <ShiftCardContent
             target={card}
             caregivers={caregivers}
+            shifts={schedule?.shifts ?? []}
+            userId={user.id}
             busy={mutation.pending}
             onChoose={choose}
-            onAdjust={(gap) =>
+            onSlot={(gap) =>
+              setPanel((current) =>
+                current?.kind === 'who' ? { ...current, gap } : current,
+              )
+            }
+            onAdjust={(gap, caregiverId) =>
               openForm(
                 valuesFromRange(
                   new Date(gap.start),
                   new Date(gap.end),
-                  firstCaregiver,
+                  caregiverId,
                 ),
               )
             }
@@ -317,7 +370,7 @@ export default function SchedulePage() {
               canChange ? (shift) => askScope('cancel', shift) : undefined
             }
             onConfirm={
-              ownShift && card.shift.status === 'awaiting_confirmation'
+              ownShift && upcoming?.status === 'awaiting_confirmation'
                 ? (shift) => askScope('confirm', shift)
                 : undefined
             }
@@ -351,20 +404,21 @@ export default function SchedulePage() {
             editingId={form.shift?.id}
             hideRepeat={form.scope === 'this'}
             onSubmit={submit}
-            onCancel={() => setPanel(null)}
           />
         )}
       </Sheet>
 
-      {requestedId && (
+      {notice && (
         <UndoToast
-          key={requestedId}
-          message="Pedido enviado."
-          duration={REQUEST_UNDO_MS}
-          onUndo={undoRequest}
-          onExpire={() => setRequestedId(null)}
+          key={notice.id}
+          message={notice.message}
+          duration={UNDO_MS}
+          onUndo={notice.undo && undoNotice}
+          warning={!notice.undo}
+          onExpire={() => setNotice(null)}
         />
       )}
+      <AssistantBar />
     </div>
   )
 }

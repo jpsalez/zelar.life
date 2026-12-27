@@ -1,4 +1,4 @@
-import { api, hasCode } from './http.ts'
+import { api, download, hasCode } from './http.ts'
 import { withIntent } from './intent.ts'
 
 export type PendingDecision = {
@@ -22,6 +22,12 @@ export type HandoffChange = {
   effectiveFrom: string
 }
 
+// Gravado por quem entrega; `seconds` vem do aparelho (o WebM não informa).
+export type HandoffAudio = { id: string; seconds: number; createdAt: string }
+
+// O que a pessoa falou ao agente durante o turno e ele guardou em texto.
+export type HandoffNote = { id: string; text: string; createdAt: string }
+
 export type Handoff = {
   id: string
   from: string
@@ -32,6 +38,8 @@ export type Handoff = {
   originalSummary?: string // só o responsável recebe
   summaryEditedBy?: string
   note?: string
+  audios?: HandoffAudio[] // a API antiga não manda
+  notes?: HandoffNote[] // idem
   pending: Pending[]
   planChanges: HandoffChange[]
   upcoming: { time: string; title: string }[]
@@ -47,6 +55,7 @@ export type HandoffInput = {
 }
 
 const base = (patientId: string) => `/patients/${patientId}`
+const UPLOAD_TIMEOUT_MS = 60_000
 
 // `null`: ainda não há passagem (primeiro turno).
 export const getHandoffToReceive = async (patientId: string) =>
@@ -73,23 +82,60 @@ export const confirmHandoffRead = (patientId: string, handoffId: string) =>
   )
 
 // Encerra o turno e envia a passagem numa chamada só.
-export const closeShift = (
+export const postShiftEnd = (
   patientId: string,
-  shiftId: string,
-  input: HandoffInput,
+  { id, ...body }: { id: string } & Record<string, unknown>,
 ) =>
+  api<{ handoff: Handoff | null }>(`${base(patientId)}/shifts/${id}/end`, {
+    method: 'POST',
+    body,
+    deviceTime: true,
+  })
+
+// O turno de outra pessoa, que o responsável encerra na hora.
+export const closeShift = (patientId: string, shiftId: string) =>
   withIntent(`end:${shiftId}`, (id, at) =>
-    api<{ handoff: Handoff | null }>(
-      `${base(patientId)}/shifts/${shiftId}/end`,
-      {
-        method: 'POST',
-        body: { endedAt: at, createdAt: at, handoff: { id, ...input } },
-        deviceTime: true,
-      },
-    ),
+    postShiftEnd(patientId, {
+      id: shiftId,
+      endedAt: at,
+      createdAt: at,
+      handoff: { id },
+    }),
   )
 
-// `null` para o familiar que nunca cuidou: a tela não é dele.
+const shiftPath = (patientId: string, shiftId: string) =>
+  `${base(patientId)}/shifts/${shiftId}`
+
+// O id é do aparelho: reenviar não grava duas vezes.
+export function uploadAudio(
+  patientId: string,
+  shiftId: string,
+  { id, seconds, createdAt, blob }: HandoffAudio & { blob: Blob },
+) {
+  const form = new FormData()
+  form.set('audio', blob)
+  form.set('seconds', String(seconds))
+  form.set('createdAt', createdAt)
+  return api(`${shiftPath(patientId, shiftId)}/audios/${id}`, {
+    method: 'PUT',
+    body: form,
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+  })
+}
+
+export const deleteAudio = (patientId: string, shiftId: string, id: string) =>
+  api(`${shiftPath(patientId, shiftId)}/audios/${id}`, {
+    method: 'DELETE',
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+  })
+
+export const deleteNote = (patientId: string, shiftId: string, id: string) =>
+  api(`${shiftPath(patientId, shiftId)}/notes/${id}`, { method: 'DELETE' })
+
+export const downloadAudio = async (patientId: string, audioId: string) =>
+  (await download(`${base(patientId)}/handoff-audios/${audioId}`)).blob
+
+// `null` para quem não pode ver as passagens.
 export async function listHandoffs(patientId: string, cursor?: string) {
   const query = cursor ? `?cursor=${cursor}` : ''
   try {

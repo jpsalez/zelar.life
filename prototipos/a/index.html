@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zelar · Tarefas e Diário</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --white: #fff;
+  --mist: #f5f5f7;
+  --ink: #1d1d1f;
+  --gray: #aaa;
+  --blue: #007aff;
+  --ink-soft: #6e6e73;
+  --rule: color-mix(in srgb, var(--gray) 45%, var(--white));
+  --done: #2e7d4f;
+  --warning: #b7791f;
+  --warning-on-ink: color-mix(in srgb, var(--warning) 55%, #fff);
+  --font: "Manrope", system-ui, sans-serif;
+  --touch: 3.25rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: 1.0625rem / 1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.icon { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+
+.label {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Botões: pílula preta, como na tela de entrar. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch);
+  padding: 0 1.5rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  transition: background 0.3s var(--ease-out), color 0.3s var(--ease-out), transform 0.15s var(--ease-out);
+}
+.pill:active { transform: scale(0.97); }
+.pill-outline { border-color: var(--gray); background: transparent; color: var(--ink); }
+.pill-light { border-color: #fff; background: #fff; color: var(--ink); }
+
+/* ---------- Casca ---------- */
+.app { display: grid; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); }
+
+.nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(19rem, 86vw);
+  padding: 1.5rem 1rem;
+  background: var(--ink);
+  color: var(--gray);
+  transform: translateX(-100%);
+  transition: transform 0.35s var(--ease-out);
+}
+.menu-open .nav { transform: none; }
+
+.wordmark { padding: 0 0.75rem 2rem; color: #fff; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.03em; }
+.wordmark span { color: var(--blue); }
+
+.nav ul { display: grid; gap: 0.125rem; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  color: inherit;
+  font-weight: 500;
+  text-align: left;
+  transition: background 0.2s, color 0.2s;
+}
+.nav-item[aria-current="page"] { background: rgb(255 255 255 / 0.1); color: #fff; }
+.nav-count { margin-left: auto; color: var(--blue); font-size: 0.9375rem; font-weight: 700; }
+
+.nav-user { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; padding: 1rem 0.75rem 0; border-top: 1px solid rgb(255 255 255 / 0.12); color: #fff; line-height: 1.3; }
+.nav-user small { display: block; color: var(--gray); font-size: 0.875rem; }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.scrim { position: fixed; inset: 0; z-index: 25; background: rgb(29 29 31 / 0.4); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
+.menu-open .scrim, .sheet-open .scrim { opacity: 1; visibility: visible; }
+
+/* ---------- Centro: o dia ---------- */
+.main { min-width: 0; padding: 0 1.25rem 7.5rem; }
+.page-head { position: sticky; top: 0; z-index: 5; padding: 1rem 0 0.75rem; background: var(--white); }
+.page-title, .head-aside { display: none; }
+.page-date { color: var(--ink-soft); font-size: 1rem; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 0.25rem; border-radius: 999px; background: var(--mist); }
+.tab { min-height: 2.75rem; border: 0; border-radius: 999px; background: none; color: var(--ink-soft); font-weight: 600; transition: background 0.25s var(--ease-out), color 0.25s; }
+.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+.head-line { display: flex; align-items: center; justify-content: space-between; margin-top: 0.75rem; }
+
+.progress { height: 3px; margin-top: 0.75rem; background: var(--mist); }
+.progress span { display: block; height: 100%; background: var(--ink); transition: width 0.5s var(--ease-out); }
+.count strong { color: var(--blue); font-weight: 700; }
+
+.day-nav { display: flex; gap: 0.25rem; }
+.round {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: none;
+  transition: border-color 0.2s;
+}
+.round:disabled { opacity: 0.35; cursor: default; }
+
+.summary { padding: 1.25rem 0 1.75rem; }
+.summary p:last-child { margin-top: 0.5rem; font-size: 1.375rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.35; text-wrap: pretty; }
+.section-head { padding: 0.5rem 0 0.25rem; }
+
+/* Régua do dia: hora, trilho, conteúdo. */
+.timeline { display: grid; }
+.row { position: relative; display: grid; grid-template-columns: 3rem 1.5rem minmax(0, 1fr) auto; column-gap: 0.5rem; align-items: center; min-height: 4.25rem; }
+.row-time { padding-block: 1rem; color: var(--ink); font-weight: 600; text-align: right; }
+.rail { position: relative; align-self: stretch; }
+.rail::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: var(--rule); }
+.row:first-child .rail::before { top: 50%; }
+.row:last-child .rail::before { bottom: 50%; }
+.rail::after { content: ""; position: absolute; top: 50%; left: 50%; width: 0.75rem; height: 0.75rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--white); transform: translate(-50%, -50%); }
+.row-body {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  text-align: left;
+  transition: background 0.2s;
+}
+.row-title { font-weight: 600; }
+.row-sub { color: var(--ink-soft); font-size: 1rem; line-height: 1.35; }
+.row-sub.late { color: var(--warning); font-weight: 600; }
+
+.row.done .row-time, .row.done .row-title { color: var(--ink-soft); font-weight: 500; }
+.row.done .rail::after { border-color: var(--ink); background: var(--ink); }
+.row.event .rail::after { width: 0.5rem; height: 0.5rem; border: 0; background: var(--gray); }
+.row.event .row-title, .row.event .row-time { color: var(--ink-soft); font-weight: 500; }
+.row.late .rail::after { border-color: var(--warning); }
+.row.late .row-time { color: var(--warning); }
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1.5px solid var(--gray);
+  border-radius: 50%;
+  background: none;
+  color: transparent;
+  transition: background 0.25s var(--ease-out), border-color 0.25s, color 0.25s, transform 0.15s var(--ease-out);
+}
+.check:active { transform: scale(0.9); }
+.row-done-mark { display: grid; place-items: center; width: 2.75rem; color: var(--done); }
+.row-who { color: var(--ink-soft); font-size: 0.9375rem; padding-right: 0.5rem; }
+
+.row.now { min-height: 2.25rem; }
+.row.now .row-time { padding-block: 0; color: var(--blue); font-size: 0.9375rem; font-weight: 700; }
+.row.now .rail::after { border-color: var(--blue); background: var(--blue); }
+.row.now .row-line { grid-column: 3 / -1; height: 1px; background: var(--blue); }
+
+.fold { width: 100%; border: 0; background: none; color: var(--ink-soft); font-weight: 600; text-align: left; }
+.fold .row-body { padding-block: 0.5rem; }
+
+.prn .pill { white-space: nowrap; }
+.prn { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 1rem; background: var(--mist); }
+
+/* ---------- Contexto do paciente ---------- */
+.context { order: -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--rule); }
+.menu-button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: var(--mist); }
+.patient h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.patient-meta { color: var(--ink-soft); font-size: 0.9375rem; }
+.patient-meta.wide, .caring, .alerts .label, .alert.info { display: none; }
+.alerts { grid-column: 1 / -1; }
+.alert { padding: 0.25rem 0; font-size: 0.9375rem; font-weight: 600; color: var(--warning); }
+
+.next {
+  position: fixed;
+  inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  border-radius: 1.5rem;
+  background: var(--ink);
+  color: #fff;
+}
+.next-text { flex: 1; min-width: 0; }
+.next .label { color: var(--gray); font-size: 0.75rem; }
+.next .label.late { color: var(--warning-on-ink); }
+.next-title { overflow: hidden; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.next-time { display: none; }
+.next-empty { padding: 0.5rem 0; color: var(--gray); }
+
+/* ---------- Detalhe ---------- */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  display: grid;
+  gap: 1.25rem;
+  max-height: 88dvh;
+  padding: 1.5rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--white);
+  visibility: hidden;
+  transform: translateY(100%);
+  transition: transform 0.4s var(--ease-out), visibility 0.4s;
+}
+.sheet-open .sheet { visibility: visible; transform: none; }
+.sheet h2 { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
+.sheet-top { display: flex; align-items: center; justify-content: space-between; }
+.sheet p { color: var(--ink-soft); }
+.sheet .late-note { color: var(--warning); font-weight: 600; }
+.field { display: grid; gap: 0.25rem; }
+.field input { min-height: 3rem; padding: 0; border: 0; border-bottom: 1px solid var(--gray); border-radius: 0; background: none; outline: 0; }
+.field input:focus { border-color: var(--ink); }
+.sheet-actions { display: grid; gap: 0.5rem; }
+
+.toast {
+  position: fixed;
+  inset: auto 0.75rem 6.5rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--rule);
+  font-weight: 600;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.75rem);
+  transition: opacity 0.3s, transform 0.3s var(--ease-out), visibility 0.3s;
+}
+.toast.show { opacity: 1; visibility: visible; transform: none; }
+.toast button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--mist); font-weight: 600; }
+
+@media (hover: hover) {
+  .nav-item:hover { background: rgb(255 255 255 / 0.06); color: #fff; }
+  .row-body:hover { background: var(--mist); }
+  .check:hover { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .round:not(:disabled):hover { border-color: var(--ink); }
+  .pill-outline:hover { background: var(--ink); color: #fff; }
+  .pill-light:hover { background: var(--mist); }
+  .tab[aria-selected="false"]:hover { color: var(--ink); }
+}
+
+/* ---------- Computador ---------- */
+@media (min-width: 1000px) {
+  .app { height: 100dvh; grid-template-columns: 4.5rem minmax(0, 1fr) 20rem; }
+  .nav { position: static; width: auto; padding: 1.5rem 0.75rem; transform: none; }
+  .wordmark { padding: 0 0 2rem; font-size: 0; text-align: center; }
+  .wordmark::first-letter { font-size: 1.5rem; }
+  .nav-label, .nav-user div { display: none; }
+  .nav-item { justify-content: center; padding: 0; position: relative; }
+  .nav-count { position: absolute; top: 0.5rem; right: 0.5rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--blue); font-size: 0; }
+  .nav-user { padding: 1rem 0 0; justify-content: center; }
+  .menu-button, .tabs { display: none; }
+
+  .main { order: 0; overflow: auto; padding: 0 clamp(2rem, 4vw, 4rem) 3rem; }
+  .main-inner { max-width: 44rem; margin-inline: auto; }
+  .page-head { padding: 2.5rem 0 1rem; }
+  .page-title { display: block; font-size: 2.5rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; }
+  .head-line { margin-top: 0.5rem; }
+  .head-aside { display: flex; }
+  .progress { margin-top: 1.25rem; }
+
+  .context {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2rem;
+    grid-column: 3;
+    grid-row: 1;
+    padding: 2.5rem 1.5rem;
+    overflow: auto;
+    border: 0;
+    background: var(--mist);
+  }
+  .patient h2 { font-size: 1.75rem; letter-spacing: -0.035em; }
+  .patient-meta { font-size: 1rem; }
+  .caring { display: grid; gap: 0.75rem; }
+  .caring-who { display: flex; align-items: center; gap: 0.75rem; line-height: 1.3; }
+  .caring-who small { display: block; color: var(--ink-soft); font-size: 0.9375rem; }
+  .caring .avatar { background: var(--ink); color: #fff; }
+  .alerts .label, .alert.info { display: block; }
+  .alerts { display: grid; gap: 0.25rem; }
+  .alert { padding: 0.75rem 0; border-top: 1px solid var(--rule); color: var(--ink); font-size: 1rem; font-weight: 500; }
+  .alert.late { color: var(--warning); font-weight: 600; }
+
+  .next { position: static; display: grid; gap: 1.25rem; margin-top: auto; padding: 1.5rem; border-radius: 1.25rem; }
+  .next .label { font-size: 0.8125rem; }
+  .next-title { font-size: 1.5rem; letter-spacing: -0.03em; white-space: normal; line-height: 1.15; }
+  .next-time { display: block; margin-top: 0.25rem; color: var(--gray); }
+
+  .sheet {
+    inset: 0 0 0 auto;
+    width: 26rem;
+    max-height: none;
+    align-content: start;
+    padding: 2rem;
+    border-radius: 0;
+    box-shadow: -1px 0 0 var(--rule);
+    transform: translateX(100%);
+  }
+  .toast { inset: auto 0 2rem 4.5rem; width: max-content; }
+}
+
+@media (min-width: 1280px) {
+  .app { grid-template-columns: 16rem minmax(0, 1fr) 22rem; }
+  .nav { padding: 1.5rem 1rem; }
+  .wordmark { padding: 0 0.75rem 2rem; font-size: 1.375rem; text-align: left; }
+  .nav-label, .nav-user div { display: block; }
+  .nav-item { justify-content: flex-start; padding: 0 0.75rem; }
+  .nav-count { position: static; width: auto; height: auto; background: none; font-size: 0.9375rem; }
+  .nav-user { padding: 1rem 0.75rem 0; justify-content: flex-start; }
+  .context { padding: 2.5rem 2rem; }
+  .row { grid-template-columns: 3.5rem 1.75rem minmax(0, 1fr) auto; column-gap: 0.75rem; }
+  .toast { inset: auto 0 2rem 16rem; }
+}
+
+/* Tablet em coluna única: respiro maior e barra de baixo centrada. */
+@media (min-width: 600px) and (max-width: 999px) {
+  .main, .context { padding-inline: max(1.5rem, calc((100% - 40rem) / 2)); }
+  .next { inset-inline: max(0.75rem, calc((100% - 40rem) / 2)); }
+  .sheet { inset-inline: max(0px, calc((100% - 32rem) / 2)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-assistant" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-diary" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></symbol>
+  <symbol id="i-schedule" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="m3 13 3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/></symbol>
+  <symbol id="i-patient" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <nav class="nav" aria-label="Menu principal">
+    <div class="wordmark">Zelar<span>.</span></div>
+    <ul id="menu"></ul>
+    <div class="nav-user">
+      <span class="avatar">CS</span>
+      <div>Carla Souza<small>Em turno desde 14:00</small></div>
+    </div>
+  </nav>
+
+  <main class="main">
+    <div class="main-inner">
+      <header class="page-head">
+        <h1 class="page-title" id="title"></h1>
+        <div class="tabs" role="tablist" aria-label="Tela">
+          <button class="tab" role="tab" data-view="tarefas">Tarefas</button>
+          <button class="tab" role="tab" data-view="diario">Diário</button>
+        </div>
+        <div class="head-line">
+          <p class="page-date">Domingo, 20 de dezembro</p>
+          <p class="count" id="count"></p>
+          <div class="day-nav" id="day-nav" hidden>
+            <button class="round" aria-label="Dia anterior"><svg class="icon"><use href="#i-left"/></svg></button>
+            <button class="round" aria-label="Próximo dia" disabled><svg class="icon"><use href="#i-right"/></svg></button>
+          </div>
+        </div>
+        <div class="progress" id="progress"><span></span></div>
+      </header>
+      <div id="content"></div>
+    </div>
+  </main>
+
+  <aside class="context" aria-label="Contexto do paciente">
+    <button class="menu-button" data-action="menu" aria-label="Abrir menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <section class="patient">
+      <h2>Dona Maria</h2>
+      <p class="patient-meta">84 anos · com Carla desde 14:00</p>
+      <p class="patient-meta wide">84 anos</p>
+    </section>
+    <section class="caring">
+      <p class="label">Cuidando agora</p>
+      <div class="caring-who">
+        <span class="avatar" style="color:#fff">CS</span>
+        <span>Carla Souza<small>Familiar · desde 14:00</small></span>
+      </div>
+      <p class="patient-meta">Antes: Joana, das 06:00 às 14:00</p>
+    </section>
+    <section class="alerts" id="alerts"></section>
+    <section class="next" id="next"></section>
+  </aside>
+
+  <div class="scrim" data-action="close"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Detalhe da tarefa"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+const NOW = "16:20";
+const WEEKDAY_DATE = "Domingo, 20 de dezembro";
+
+const MENU = [
+  ["assistant", "Assistente"], ["tasks", "Tarefas", "tarefas"], ["diary", "Diário", "diario"],
+  ["schedule", "Escala"], ["inbox", "Caixa de entrada", null, 2], ["plan", "Plano de cuidados"],
+  ["report", "Relatório"], ["people", "Pessoas"], ["patient", "Paciente"],
+];
+
+const state = {
+  view: location.hash === "#diario" ? "diario" : "tarefas",
+  showDone: matchMedia("(min-width: 1000px)").matches,
+  doses: [],
+  lastCompleted: null,
+  tasks: [
+    done("07:05", "Losartana 50 mg", "", "Joana"),
+    done("07:35", "Café da manhã", "Aceitou 3/4 · 200 ml", "Joana"),
+    done("09:10", "Banho de chuveiro", "", "Joana"),
+    done("10:05", "Sinais vitais", "Pressão 13 por 8 · glicemia 110", "Joana"),
+    done("12:05", "Almoço", "Aceitou tudo", "Joana"),
+    done("12:10", "Metformina 850 mg", "", "Joana"),
+    todo("14:00", "Mudança de posição", "Virar para o lado direito e conferir se há vermelhidão na pele.", true),
+    todo("16:00", "Lanche", "Fruta e um copo de água, com ela sentada."),
+    todo("18:00", "Caminhada", "Dez minutos pelo corredor, com apoio do andador."),
+    todo("19:30", "Jantar", "Jantar leve. Avise se ela recusar mais da metade."),
+    todo("20:00", "Losartana 50 mg", "Um comprimido, com água."),
+    todo("21:00", "Sinvastatina 20 mg", "Um comprimido, depois do jantar."),
+  ].map((task, index) => ({ id: index, ...task })),
+};
+
+const EVENTS = [
+  { at: "06:00", title: "Joana iniciou o turno" },
+  { at: "11:20", title: "Visita do Pedro (neto)" },
+  { at: "14:00", title: "Joana encerrou o turno e Carla assumiu" },
+];
+
+function done(time, title, detail, by) {
+  return { time, title, detail, by, at: time, done: true };
+}
+
+function todo(time, title, note, late = false) {
+  return { time, title, note, late, done: false };
+}
+
+const $ = (selector) => document.querySelector(selector);
+const icon = (name) => `<svg class="icon"><use href="#i-${name}"/></svg>`;
+const pending = () => state.tasks.filter((task) => !task.done);
+const byId = (id) => state.tasks.find((task) => task.id === Number(id));
+
+/* ---------- Telas ---------- */
+function renderMenu() {
+  $("#menu").innerHTML = MENU.map(([name, label, view, count]) => `
+    <li><button class="nav-item" title="${label}" ${view ? `data-view="${view}"` : ""}
+      ${view === state.view ? 'aria-current="page"' : ""}>
+      ${icon(name)}<span class="nav-label">${label}</span>
+      ${count ? `<span class="nav-count">${count}</span>` : ""}
+    </button></li>`).join("");
+}
+
+function renderHead() {
+  const isTasks = state.view === "tarefas";
+  const finished = state.tasks.length - pending().length;
+  $("#title").textContent = isTasks ? "Tarefas" : "Diário";
+  document.title = `Zelar · ${isTasks ? "Tarefas" : "Diário"}`;
+  $("#count").hidden = !isTasks;
+  $("#progress").hidden = !isTasks;
+  $("#day-nav").hidden = isTasks;
+  $("#count").innerHTML = `<strong>${finished}</strong> de ${state.tasks.length} feitas`;
+  $("#progress span").style.width = `${(finished / state.tasks.length) * 100}%`;
+  document.querySelectorAll(".tab").forEach((tab) =>
+    tab.setAttribute("aria-selected", tab.dataset.view === state.view));
+}
+
+function row({ time, title, sub = "", classes = "", id = null, trailing = "" }) {
+  const body = `<span class="row-title">${title}</span>${sub}`;
+  return `<li class="row ${classes}">
+    <span class="row-time">${time}</span><span class="rail"></span>
+    ${id === null
+      ? `<div class="row-body">${body}</div>`
+      : `<button class="row-body" data-action="open" data-id="${id}">${body}</button>`}
+    ${trailing}
+  </li>`;
+}
+
+function taskRow(task) {
+  if (task.done) {
+    return row({
+      time: task.time, title: task.title, id: task.id, classes: "done",
+      sub: `<span class="row-sub">Feita às ${task.at} · ${task.by}</span>`,
+      trailing: `<span class="row-done-mark">${icon("check")}</span>`,
+    });
+  }
+  const sub = task.late ? '<span class="row-sub late">Atrasada</span>' : "";
+  return row({
+    time: task.time, title: task.title, id: task.id, sub,
+    classes: task.late ? "late" : "",
+    trailing: `<button class="check" data-action="complete" data-id="${task.id}" aria-label="Registrar ${task.title}">${icon("check")}</button>`,
+  });
+}
+
+const nowRow = `<li class="row now"><span class="row-time">Agora</span><span class="rail"></span><span class="row-line"></span></li>`;
+
+function renderTasks() {
+  const finished = state.tasks.length - pending().length;
+  const visible = state.tasks.filter((task) => state.showDone || !task.done);
+  const nowIndex = visible.findIndex((task) => task.time > NOW);
+  const cells = visible.map(taskRow);
+  cells.splice(nowIndex < 0 ? cells.length : nowIndex, 0, nowRow);
+
+  if (!state.showDone && finished) {
+    cells.unshift(`<li class="row fold"><span></span><span class="rail"></span>
+      <button class="row-body" data-action="toggle-done"><span class="row-title">${finished} feitas · mostrar</span></button></li>`);
+  }
+  const given = 1 + state.doses.length;
+  return `
+    <ul class="timeline">${cells.join("")}</ul>
+    <div class="prn">
+      <div><p class="row-title">Dipirona 500 mg</p>
+        <p class="row-sub">Se necessário · ${given} de 4 hoje · desde 14:30</p></div>
+      <button class="pill pill-outline" data-action="dose">Dar agora</button>
+    </div>`;
+}
+
+function renderDiary() {
+  const records = [
+    ...EVENTS.map((event) => ({ ...event, event: true })),
+    ...state.doses,
+    ...state.tasks.filter((task) => task.done),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const late = pending().some((task) => task.late);
+  const text = "Manhã tranquila. Tomou os remédios no horário e comeu bem no almoço."
+    + (late ? " A mudança de posição das 14:00 ainda não foi feita." : "");
+
+  const cells = records.map((record) => row({
+    time: record.at, title: record.title,
+    classes: record.event ? "event" : "done",
+    sub: record.detail ? `<span class="row-sub">${record.detail}</span>` : "",
+    trailing: record.by ? `<span class="row-who">${record.by}</span>` : "",
+  }));
+  return `
+    <section class="summary"><p class="label">Resumo do dia</p><p>${text}</p></section>
+    <p class="label section-head">Linha do tempo</p>
+    <ul class="timeline">${cells.join("")}</ul>`;
+}
+
+function renderContext() {
+  const [upcoming] = pending();
+  const alerts = [];
+  const lateTask = pending().find((task) => task.late);
+  if (lateTask) alerts.push(`<p class="alert late">${lateTask.title} atrasada</p>`);
+  alerts.push(`<p class="alert info">Dipirona 500 mg · ${1 + state.doses.length} de 4 hoje</p>`);
+  $("#alerts").innerHTML = `<p class="label">Alertas do dia</p>${alerts.join("")}`;
+
+  $("#next").innerHTML = upcoming
+    ? `<div class="next-text">
+        <p class="label ${upcoming.late ? "late" : ""}">${upcoming.late ? "Próxima · atrasada" : "Próxima tarefa"}</p>
+        <p class="next-title">${upcoming.title}</p>
+        <p class="next-time">${upcoming.time}</p>
+      </div>
+      <button class="pill pill-light" data-action="complete" data-id="${upcoming.id}">Registrar</button>`
+    : '<p class="next-empty">Tudo feito por hoje.</p>';
+}
+
+function render() {
+  renderMenu();
+  renderHead();
+  renderContext();
+  const scroller = document.querySelector(".main");
+  const top = scroller.scrollTop;
+  $("#content").innerHTML = state.view === "tarefas" ? renderTasks() : renderDiary();
+  scroller.scrollTop = top;
+}
+
+/* ---------- Detalhe e ações ---------- */
+function openDetail(task) {
+  const finished = task.done;
+  $("#sheet").innerHTML = `
+    <div class="sheet-top">
+      <p class="label">${task.time} · ${finished ? "Feita" : "Pendente"}</p>
+      <button class="round" data-action="close" aria-label="Fechar">${icon("close")}</button>
+    </div>
+    <h2>${task.title}</h2>
+    ${task.late ? '<p class="late-note">Atrasada desde as 14:00</p>' : ""}
+    <p>${finished ? `Feita às ${task.at} por ${task.by}.${task.detail ? ` ${task.detail}.` : ""}` : task.note}</p>
+    ${finished ? "" : `
+      <label class="field"><span class="label">Observação (opcional)</span><input id="observation" autocomplete="off"></label>
+      <div class="sheet-actions"><button class="pill" data-action="complete" data-id="${task.id}">Registrar como feita</button></div>`}`;
+  document.body.classList.add("sheet-open");
+}
+
+function closeOverlays() {
+  document.body.classList.remove("sheet-open", "menu-open");
+}
+
+function complete(task) {
+  const observation = $("#observation")?.value.trim();
+  Object.assign(task, { done: true, at: NOW, by: "Carla", detail: observation || task.detail });
+  state.lastCompleted = task;
+  closeOverlays();
+  render();
+  showToast(`${task.title} registrada`, "undo");
+}
+
+let toastTimer;
+function showToast(message, action) {
+  $("#toast").innerHTML = `<span>${message}</span><button data-action="${action}">Desfazer</button>`;
+  $("#toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 4500);
+}
+
+const actions = {
+  open: (id) => openDetail(byId(id)),
+  complete: (id) => complete(byId(id)),
+  close: closeOverlays,
+  menu: () => document.body.classList.add("menu-open"),
+  "toggle-done": () => { state.showDone = true; render(); },
+  dose: () => {
+    state.doses.push({ at: NOW, title: "Dipirona 500 mg", detail: "Se necessário", by: "Carla" });
+    render();
+  },
+  undo: () => {
+    if (!state.lastCompleted) return;
+    state.lastCompleted.done = false;
+    state.lastCompleted = null;
+    $("#toast").classList.remove("show");
+    render();
+  },
+};
+
+function setView(view) {
+  state.view = view;
+  history.replaceState(null, "", view === "diario" ? "#diario" : "#tarefas");
+  closeOverlays();
+  render();
+  $(".main").scrollTop = 0;
+  if (view === "tarefas") scrollToNow();
+}
+
+function scrollToNow() {
+  const marker = document.querySelector(".row.now");
+  const scroller = $(".main");
+  if (!marker || scroller.scrollHeight <= scroller.clientHeight) return;
+  scroller.scrollTop = marker.offsetTop - scroller.clientHeight * 0.4;
+}
+
+document.addEventListener("click", (event) => {
+  const view = event.target.closest("[data-view]");
+  if (view) return setView(view.dataset.view);
+  const trigger = event.target.closest("[data-action]");
+  if (trigger) actions[trigger.dataset.action]?.(trigger.dataset.id);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeOverlays();
+});
+
+render();
+if (state.view === "tarefas") scrollToNow();
+</script>
+</body>
+</html>

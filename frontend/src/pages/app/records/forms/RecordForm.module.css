@@ -2,6 +2,11 @@
   display: grid;
 }
 
+.newTask {
+  display: grid;
+  gap: var(--space-5);
+}
+
 .fields {
   display: grid;
   gap: 1.25rem;
@@ -9,13 +14,19 @@
 }
 
 /* No celular o botão fica preso ao fim do painel, sempre à vista. */
+.day {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: center;
+}
+
 .footer {
   position: sticky;
-  bottom: 0;
+  bottom: var(--sheet-bottom, 0);
   margin-inline: calc(-1 * var(--sheet-gutter));
   padding: 1rem var(--sheet-gutter) calc(1rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
-  background: var(--linen);
+  background: var(--sheet-background, var(--linen));
 }
 
 .footer > :global(.button) {
@@ -30,4 +41,8 @@
     padding-inline: 0;
     border-top: 0;
   }
+}
+
+.footer > [role="alert"] {
+  margin-bottom: var(--space-3);
 }

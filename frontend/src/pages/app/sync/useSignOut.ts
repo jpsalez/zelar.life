@@ -5,7 +5,7 @@ import { useOutbox } from '../../../offline/useOffline.ts'
 // Sair apaga o que não foi enviado: havendo fila, pergunta antes (spec 15).
 // `confirm` são as props de `SignOutConfirm`.
 export function useSignOut(onLeft: () => void = () => {}) {
-  const unsent = useOutbox().items.length
+  const { items } = useOutbox()
   const [asking, setAsking] = useState(false)
 
   async function leave() {
@@ -14,9 +14,10 @@ export function useSignOut(onLeft: () => void = () => {}) {
   }
 
   return {
-    request: () => (unsent > 0 ? setAsking(true) : void leave()),
+    request: () => (items.length > 0 ? setAsking(true) : void leave()),
     confirm: {
-      unsent: asking ? unsent : 0,
+      open: asking && items.length > 0,
+      unsent: items,
       onStay: () => setAsking(false),
       onLeave: leave,
     },

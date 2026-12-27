@@ -1,5 +1,4 @@
 import type { ReportSentence } from '../../../api/reports.ts'
-import patientStyles from '../patient/Patient.module.css'
 import styles from './Report.module.css'
 
 type RemovedSentencesProps = {
@@ -23,7 +22,7 @@ export default function RemovedSentences({
             {sentence.text}
             <button
               type="button"
-              className={patientStyles.textButton}
+              className="text-action"
               disabled={restoring}
               onClick={() => onRestore(sentence)}
             >

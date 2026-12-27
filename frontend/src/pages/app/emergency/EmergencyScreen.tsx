@@ -1,15 +1,18 @@
-import { Copy, MessageSquare, Phone } from 'lucide-react'
+import { Phone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
+  type Emergency,
   type EmergencySheetData,
   getEmergencySheet,
 } from '../../../api/emergency.ts'
 import { formatClock } from '../../../utils/date.ts'
+import EmergencyActions from './EmergencyActions.tsx'
+import EmergencyAddress from './EmergencyAddress.tsx'
+import EmergencyContacts from './EmergencyContacts.tsx'
 import EmergencyRecord from './EmergencyRecord.tsx'
+import EmergencyResponders from './EmergencyResponders.tsx'
 import styles from './EmergencyScreen.module.css'
 import type { EmergencyState } from './useEmergency.ts'
-
-const COPIED_MS = 3000
 
 // A mensagem já escrita aos contatos; a pessoa confirma no app de mensagens.
 function smsLink(patientName: string, sheet?: EmergencySheetData | null) {
@@ -19,9 +22,17 @@ function smsLink(patientName: string, sheet?: EmergencySheetData | null) {
   return `sms:${phones}?body=${encodeURIComponent(text)}`
 }
 
+function title(emergency: Emergency, patientName: string) {
+  if (emergency.unsent) return 'A família ainda não foi avisada.'
+  if (emergency.nobodyNotified) return 'Ninguém foi avisado.'
+  if (emergency.isMine) return 'Aviso enviado.'
+  return `Emergência com ${patientName}.`
+}
+
 type EmergencyScreenProps = { patientName: string; state: EmergencyState }
 
-// Tela cheia vermelha. Esc não a fecha.
+// Tela cheia: o alerta em vermelho, o que se sabe e o que dá para fazer.
+// Esc não a fecha.
 export default function EmergencyScreen({
   patientName,
   state: { emergency, expanded, respond, close, collapse },
@@ -32,7 +43,6 @@ export default function EmergencyScreen({
     data: EmergencySheetData
   } | null>(null)
   const call = useRef<HTMLAnchorElement>(null)
-  const [copied, setCopied] = useState(false)
   const patientId = emergency?.patientId
 
   // O foco inicial é no 192 (spec 10); o `autoFocus` do React não vale em link.
@@ -57,130 +67,75 @@ export default function EmergencyScreen({
     )
   }, [patientId])
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-
+  // Quem disparou acompanha quem já viu.
+  const notified = emergency?.isMine ? emergency.notified : undefined
   const record = loaded?.patientId === patientId ? loaded?.data : null
-  const pending = respond.pending || close.pending
-  // Quem disparou vê só o essencial; o resto é para quem recebe.
-  const mine = Boolean(emergency?.isMine)
-  const canResolve = Boolean(emergency?.canClose)
+  // O aviso do app não chegou a ninguém: quem chamar fica à mão.
+  const onItsOwn = Boolean(emergency?.unsent || emergency?.nobodyNotified)
 
   return (
     <dialog
       ref={dialog}
       className={styles.screen}
-      aria-labelledby="emergency-title"
+      aria-labelledby="emergency-when emergency-title"
       onCancel={(event) => event.preventDefault()}
       // O "voltar" do Android fecha mesmo com o `cancel` impedido: reabre.
       onClose={() => expanded && show()}
       onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
     >
       {emergency && (
-        <div className={styles.content}>
-          <div className={styles.info}>
-            <h2 id="emergency-title">{patientName} está passando mal</h2>
-            <p>
-              {emergency.reason} às {formatClock(new Date(emergency.startedAt))}
+        <>
+          <header className={styles.alarm}>
+            <p id="emergency-when">
+              {emergency.isMine
+                ? `Emergência com ${patientName}, `
+                : `${emergency.triggeredBy} chamou às `}
+              {formatClock(new Date(emergency.startedAt))}
             </p>
+            <h2 id="emergency-title">{title(emergency, patientName)}</h2>
+            {emergency.source !== 'button' && <p>{emergency.reason}</p>}
             {emergency.unsent && (
-              <p role="status">
-                Sem internet. A família só recebe o aviso do app quando a
-                conexão voltar.
-              </p>
+              <p role="status">Sem internet. O aviso sai quando voltar.</p>
             )}
-            <h3>Endereço para informar ao 192</h3>
-            {record && !record.address && (
-              <p>Endereço não cadastrado. Peça ao responsável.</p>
+            {!onItsOwn && emergency.responders.length === 0 && (
+              <p>Ninguém respondeu ainda.</p>
             )}
-            {record?.address && (
-              <p className={styles.address}>{record.address}</p>
-            )}
-            {/* Fora de contexto seguro (IP na rede local) não há `clipboard`. */}
-            {!mine && record?.address && navigator.clipboard && (
-              <button
-                type="button"
-                className={styles.outline}
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(record.address)
-                    .then(() => setCopied(true))
-                }
-              >
-                <Copy size={20} aria-hidden />
-                <span role="status">
-                  {copied ? 'Endereço copiado' : 'Copiar'}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className={styles.actions}>
+            <p>O app não chama o socorro. Ligue você.</p>
             <a ref={call} href="tel:192" className={styles.call}>
-              <Phone size={24} aria-hidden />
+              <Phone size={22} aria-hidden />
               Ligar 192
             </a>
-            {emergency.unsent && (
-              <a href={smsLink(patientName, record)} className={styles.outline}>
-                <MessageSquare size={22} aria-hidden />
-                Enviar SMS
-              </a>
-            )}
-            {emergency.canRespond && (
-              <div className={styles.pair}>
-                <button
-                  type="button"
-                  className={styles.outline}
-                  disabled={pending}
-                  onClick={() => respond.run('coming')}
-                >
-                  Estou indo
-                </button>
-                <button
-                  type="button"
-                  className={styles.outline}
-                  disabled={pending}
-                  onClick={() => respond.run('seen')}
-                >
-                  Estou vendo
-                </button>
-              </div>
-            )}
-            {emergency.canMarkMistake && (
-              <div className={canResolve ? styles.pair : styles.actions}>
-                {canResolve && (
-                  <button
-                    type="button"
-                    className={styles.outline}
-                    disabled={pending}
-                    onClick={() => close.run('resolved')}
-                  >
-                    Resolvida
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={styles.outline}
-                  disabled={pending}
-                  onClick={() => close.run('mistake')}
-                >
-                  Foi engano
-                </button>
-              </div>
-            )}
-            <p role="alert">{respond.error || close.error}</p>
-            {(mine || emergency.responders.length > 0) && (
-              <button type="button" className={styles.back} onClick={collapse}>
-                Voltar ao app
-              </button>
-            )}
-            {!mine && record && <EmergencyRecord {...record} />}
-            <p>O app não aciona socorro sozinho. Ligue 192.</p>
+          </header>
+
+          <div className={styles.side}>
+            <div className={styles.body}>
+              {(emergency.responders.length > 0 ||
+                Boolean(notified?.length)) && (
+                <EmergencyResponders
+                  responders={emergency.responders}
+                  notified={notified}
+                />
+              )}
+              {onItsOwn && record && record.contacts.length > 0 && (
+                <div className="card">
+                  <EmergencyContacts contacts={record.contacts} />
+                </div>
+              )}
+              <EmergencyAddress address={record?.address} />
+              {record && (
+                <EmergencyRecord {...record} withContacts={!onItsOwn} />
+              )}
+            </div>
+
+            <EmergencyActions
+              emergency={emergency}
+              smsHref={onItsOwn ? smsLink(patientName, record) : undefined}
+              respond={respond}
+              close={close}
+              onCollapse={collapse}
+            />
           </div>
-        </div>
+        </>
       )}
     </dialog>
   )

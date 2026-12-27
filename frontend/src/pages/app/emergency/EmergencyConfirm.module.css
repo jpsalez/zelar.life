@@ -10,8 +10,13 @@
   gap: var(--space-3);
 }
 
-.body .confirm {
-  border-color: var(--emergency);
+.body > p:first-child {
+  color: var(--ink-soft);
+}
+
+/* O `:hover` repete para o botão não ficar azul sob o mouse. */
+.body .confirm,
+.body .confirm:hover {
   background: var(--emergency);
 }
 

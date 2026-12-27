@@ -52,10 +52,16 @@ public static class EmergencyEndpoints
     }
 
     private static async Task<IResult> GetActiveAsync(
-        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, CancellationToken cancellationToken) =>
-        await EmergencyQueries.ActiveAsync(database, principal.UserId(), patientId, cancellationToken) is { } view
+        Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
+        ILogger<Emergency> logger, CancellationToken cancellationToken)
+    {
+        var userId = principal.UserId();
+        await EmergencyQueries.MarkSeenAsync(
+            database, userId, patientId, clock.GetUtcNow(), logger, cancellationToken);
+        return await EmergencyQueries.ActiveAsync(database, userId, patientId, cancellationToken) is { } view
             ? Results.Ok(view)
             : Results.NoContent();
+    }
 
     private static async Task<EmergencySheetData> GetSheetAsync(
         Guid patientId, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,

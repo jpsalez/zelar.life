@@ -1,0 +1,74 @@
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  list-style: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.body:disabled {
+  cursor: default;
+}
+
+.time {
+  flex-shrink: 0;
+  width: 3.625rem;
+  color: var(--gray);
+  font-size: var(--text-body-small);
+}
+
+.text small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.text small.late {
+  color: var(--warning-text);
+}
+
+.text small.warning,
+small.warning {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--warning-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+@media (min-width: 1000px) {
+  .row {
+    margin-inline: calc(-1 * var(--space-3));
+    padding-inline: var(--space-3);
+    border-bottom: 0;
+    border-radius: var(--radius);
+  }
+
+  .row:has(.body:enabled:hover) {
+    background: var(--linen);
+  }
+
+  .row[data-selected="true"],
+  .row[data-selected="true"]:has(.body:enabled:hover) {
+    background: var(--rose);
+  }
+
+  .row > svg {
+    flex-shrink: 0;
+  }
+}

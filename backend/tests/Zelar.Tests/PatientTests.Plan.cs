@@ -101,7 +101,7 @@ public sealed partial class PatientTests
             "recurrence": {"kind": "every_n_days", "every": 2, "from": "2030-01-01"},
             "vitals": {"measure": ["glucose"], "critical": {}}}
             """,
-        "Sinais às 07:30, a cada 2 dias. Avisa a família se passar dos limites.")]
+        "Sinais às 07:30, a cada 2 dias a partir de 01/01. Mede glicose. Avisa a família se passar dos limites.")]
     public async Task R3_Routine_history_uses_the_screen_phrases(string routine, string expected)
     {
         var (owner, _) = await SignUpAsync();

@@ -51,7 +51,10 @@ export default function EmergencyConfirm({
           </button>
           <button
             type="button"
-            className={`button ${styles.confirm}`}
+            // Na falha, a principal é ligar.
+            className={
+              failed ? 'button button-secondary' : `button ${styles.confirm}`
+            }
             disabled={pending}
             onClick={onConfirm}
           >

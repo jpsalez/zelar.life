@@ -1,15 +1,24 @@
-import { ArrowUp, Mic } from 'lucide-react'
+import { ArrowUp, Mic, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useDictation } from '../../../hooks/useDictation.ts'
+import { formatDuration } from '../../../hooks/useRecorder.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './Assistant.module.css'
 
-type ComposerProps = { onSend: (text: string) => void; disabled: boolean }
+type ComposerProps = {
+  onSend: (text: string) => void
+  onAdd?: () => void
+  // Falar fica por conta de quem chama, em vez de ditar no campo.
+  onMic?: () => void
+  disabled?: boolean
+}
 
-const formatTime = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
-export default function Composer({ onSend, disabled }: ComposerProps) {
+export default function Composer({
+  onSend,
+  onAdd,
+  onMic,
+  disabled,
+}: ComposerProps) {
   const { patient } = useAppContext()
   const [text, setText] = useState('')
   const dictation = useDictation(patient.id, (heard) =>
@@ -34,6 +43,16 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
         </p>
       )}
       <div className={styles.field}>
+        {onAdd && (
+          <button
+            type="button"
+            className={styles.add}
+            aria-label="Adicionar tarefa"
+            onClick={onAdd}
+          >
+            <Plus size={22} aria-hidden />
+          </button>
+        )}
         <textarea
           rows={1}
           readOnly={disabled}
@@ -45,7 +64,7 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
               ? 'Ouvindo…'
               : transcribing
                 ? 'Transcrevendo…'
-                : 'Escreva ou fale…'
+                : 'Escreva ou fale'
           }
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -55,7 +74,9 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
           }}
         />
         {recording && (
-          <span className={styles.timer}>{formatTime(dictation.seconds)}</span>
+          <span className={styles.timer}>
+            {formatDuration(dictation.seconds)}
+          </span>
         )}
         {canSend ? (
           <button
@@ -72,8 +93,8 @@ export default function Composer({ onSend, disabled }: ComposerProps) {
             className={styles.mic}
             aria-pressed={recording}
             aria-label={recording ? 'Parar de ouvir' : 'Falar'}
-            disabled={transcribing}
-            onClick={recording ? dictation.stop : dictation.start}
+            disabled={transcribing || (onMic && disabled)}
+            onClick={onMic ?? (recording ? dictation.stop : dictation.start)}
           >
             <Mic size={20} aria-hidden />
           </button>

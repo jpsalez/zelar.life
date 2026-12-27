@@ -1,0 +1,272 @@
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.group {
+  padding-bottom: var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.team {
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+}
+
+.team > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.person {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 4.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person[aria-current] {
+  background: var(--rose);
+}
+
+.person > svg {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+}
+
+.face,
+.invited {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--rose);
+  color: var(--ink);
+}
+
+[aria-current] .face {
+  background: var(--white);
+}
+
+.face.onShift {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.invited {
+  border: 1px solid var(--field-border);
+  background: none;
+  color: var(--gray);
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.text strong {
+  font-weight: 600;
+}
+
+.text span {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.invitation {
+  padding-bottom: var(--space-1);
+}
+
+.invitation > .person {
+  min-height: 0;
+  padding: 0 0 var(--space-3);
+  cursor: default;
+}
+
+.invitationActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+}
+
+.identity {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+  padding: var(--space-2) 0 var(--space-5);
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.identity > div {
+  min-width: 0;
+}
+
+.identity .face {
+  width: 4.5rem;
+  height: 4.5rem;
+  font-size: var(--text-large);
+}
+
+.identity h2 {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.3;
+}
+
+.identity p {
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+.facts {
+  padding: 0;
+  list-style: none;
+}
+
+.facts > li,
+.role {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 3.75rem;
+  font-size: var(--text-body-small);
+}
+
+.facts > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* A linha do papel já é a grade quando vira botão. */
+.facts > li:has(.role) {
+  display: block;
+}
+
+.facts span {
+  color: var(--gray);
+}
+
+.facts strong {
+  font-weight: 600;
+}
+
+.role {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.call {
+  display: grid;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  margin-right: calc(-1 * var(--space-3));
+  color: var(--ink);
+}
+
+.shiftsHead {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-small);
+}
+
+.shiftsHead h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.shiftsHead a {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-small);
+  font-size: var(--text-body-small);
+}
+
+.shifts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shifts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  justify-content: space-between;
+  padding: var(--space-3) 0;
+}
+
+.shifts li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.remove {
+  align-self: flex-start;
+}
+
+@media (min-width: 1000px) {
+  .column {
+    padding-inline: var(--space-3);
+  }
+
+  ul.team {
+    padding: 0;
+    border: 0;
+  }
+
+  div.invitation {
+    padding: var(--space-4) var(--space-3);
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .invitationActions {
+    justify-content: flex-start;
+    gap: var(--space-2);
+    border-top: 0;
+  }
+
+  .role .change {
+    align-self: center;
+    color: var(--ink);
+  }
+
+  .identity {
+    padding-top: 0;
+  }
+
+  .detail {
+    max-width: var(--measure);
+  }
+}

@@ -62,7 +62,7 @@ public static class InvitationWriter
             PatientId = patientId,
             Name = request.Name.Trim(),
             Relation = request.Relation.Trim(),
-            Roles = [.. request.Roles.Distinct().Order()],
+            Roles = Membership.Complete(request.Roles),
             Contact = contact,
             CreatedByUserId = userId,
         };

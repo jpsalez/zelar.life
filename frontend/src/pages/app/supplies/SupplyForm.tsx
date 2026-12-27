@@ -44,17 +44,27 @@ export default function SupplyForm({ supply, onSave }: SupplyFormProps) {
   return (
     <form className={formStyles.form} onSubmit={handleSubmit}>
       <div className={formStyles.fields}>
-        <Field label="O que está faltando">
-          <input required maxLength={80} {...text('title')} />
+        <Field label="Nome">
+          <input
+            required
+            maxLength={80}
+            placeholder="Ex.: Fralda geriátrica"
+            {...text('title')}
+          />
         </Field>
-        <Field label="Quantidade">
-          <input maxLength={40} {...text('quantity')} />
+        <Field label="Quantidade (opcional)">
+          <input
+            maxLength={40}
+            placeholder="Ex.: 2 pacotes"
+            {...text('quantity')}
+          />
         </Field>
-        <Field label="Observação">
+        <Field label="Observação (opcional)">
           <input maxLength={500} {...text('notes')} />
         </Field>
         <CheckRow
-          title="Urgente"
+          title="É urgente"
+          text="A equipe recebe um aviso"
           checked={draft.urgent}
           onChange={(urgent) => setDraft({ ...draft, urgent })}
         />
@@ -62,7 +72,7 @@ export default function SupplyForm({ supply, onSave }: SupplyFormProps) {
       <div className={formStyles.footer}>
         <FormError message={error} />
         <button type="submit" className="button" disabled={pending}>
-          Salvar
+          {supply ? 'Salvar' : 'Adicionar'}
         </button>
       </div>
     </form>

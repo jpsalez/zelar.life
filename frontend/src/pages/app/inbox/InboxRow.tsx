@@ -1,60 +1,133 @@
-import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { InboxAction, InboxItem } from '../../../api/inbox.ts'
-import Sheet from '../../../components/Sheet.tsx'
-import { formatMoment } from '../../../utils/date.ts'
-import dialogStyles from '../plan/DialogForm.module.css'
+import {
+  formatClock,
+  formatInstant,
+  toISODate,
+  todayISO,
+} from '../../../utils/date.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './Inbox.module.css'
+import { needsDetail, opensSomething } from './items.ts'
 import { ACTION_LABELS, KIND_ICONS } from './kinds.ts'
-import { opensSomething } from './items.ts'
 import RequestWarnings from './RequestWarnings.tsx'
 
 type InboxRowProps = {
   item: InboxItem
   busy: boolean
+  selected: boolean // aberta ao lado, no computador
+  openable: boolean
   onOpen: (item: InboxItem) => void
   onAct: (item: InboxItem, action: InboxAction) => void
 }
 
-export default function InboxRow({ item, busy, onOpen, onAct }: InboxRowProps) {
-  const { patients } = useAppContext()
-  const [declining, setDeclining] = useState(false)
-  const patient = patients.find(({ id }) => id === item.patientId)
-  const Icon = KIND_ICONS[item.kind]
-  const isEmergency = item.kind === 'emergency'
+export default function InboxRow({
+  item,
+  busy,
+  selected,
+  openable,
+  onOpen,
+  onAct,
+}: InboxRowProps) {
+  const { patient, patients } = useAppContext()
+  const owner = patients.find(({ id }) => id === item.patientId)
+  const zone = owner?.timeZone
+  const happenedAt = new Date(item.happenedAt)
+  const isToday = toISODate(happenedAt, zone) === todayISO(zone)
+  const support = [
+    item.patientId !== patient.id && owner?.name,
+    // No histórico o dia é o título do grupo; a linha diz a hora. No
+    // computador ela fica à direita.
+    !item.pending && !openable && formatClock(happenedAt, zone),
+    item.detail,
+  ]
+    .filter(Boolean)
+    .join(', ')
   // Sem destino, só resta marcar como lido.
-  const clickable = !item.read || opensSomething(item)
-  // Só nestes o "Não posso" pode encerrar a série.
-  const mayEndSeries =
-    item.kind === 'shift_assigned' || item.kind === 'shift_changed'
-
-  function choose(action: InboxAction) {
-    if (action === 'view' || action === 'reply') return onOpen(item)
-    // Desistir de um plantão pede uma confirmação curta.
-    if (action === 'decline_shift') return setDeclining(true)
-    onAct(item, action)
-  }
+  const clickable =
+    openable || needsDetail(item) || !item.read || opensSomething(item)
+  const [primary] = item.actions
+  const Icon = KIND_ICONS[item.kind]
 
   const content = (
     <>
-      <Icon size={22} aria-hidden />
-      <span className={styles.text}>
-        <span className={item.read ? '' : styles.unread}>{item.title}</span>
-        <span>{item.detail}</span>
-        <span className={styles.soft}>
-          {patient?.name} · {formatMoment(item.happenedAt, patient?.timeZone)}
-        </span>
+      <span className={styles.title}>
+        {item.title}
+        {!item.read && !item.pending && (
+          <span className={styles.dot} role="img" aria-label="Não lida" />
+        )}
       </span>
-      {!item.read && <span className={styles.dot} aria-label="Não lida" />}
+      <span
+        className={
+          item.pending && item.kind.startsWith('late_')
+            ? styles.late
+            : styles.soft
+        }
+      >
+        {support}
+      </span>
     </>
   )
 
+  function action() {
+    // Com o detalhe aberto ao lado, as ações ficam lá.
+    if (openable) {
+      return (
+        <time className={styles.soft} dateTime={item.happenedAt}>
+          {isToday || !item.pending
+            ? formatClock(happenedAt, zone)
+            : formatInstant(
+                item.happenedAt,
+                { day: 'numeric', month: 'short' },
+                zone,
+              )}
+        </time>
+      )
+    }
+    if (item.kind === 'emergency') {
+      return (
+        <a href="tel:192" className={`text-action ${styles.action}`}>
+          Ligar 192
+        </a>
+      )
+    }
+    // No histórico, "Ver" é a própria linha.
+    const label =
+      primary && (item.pending || primary !== 'view')
+        ? ACTION_LABELS[primary]
+        : item.pending && opensSomething(item) && 'Resolver'
+    if (!label) {
+      return (
+        opensSomething(item) && (
+          <ChevronRight size={20} aria-hidden className={styles.chevron} />
+        )
+      )
+    }
+    return (
+      <button
+        type="button"
+        className={`text-action ${styles.action}`}
+        disabled={busy}
+        onClick={() => onAct(item, primary ?? 'view')}
+      >
+        {label}
+      </button>
+    )
+  }
+
   return (
-    <li className={styles.row} data-alert={isEmergency && item.pending}>
+    <li
+      className={styles.row}
+      data-alert={item.kind === 'emergency' && item.pending}
+      data-selected={selected}
+      data-openable={openable}
+    >
+      {openable && <Icon size={20} aria-hidden className={styles.icon} />}
       {clickable ? (
         <button
           type="button"
           className={styles.body}
+          aria-current={selected || undefined}
           onClick={() => onOpen(item)}
         >
           {content}
@@ -62,62 +135,15 @@ export default function InboxRow({ item, busy, onOpen, onAct }: InboxRowProps) {
       ) : (
         <div className={styles.body}>{content}</div>
       )}
+      {action()}
       {item.requestId && item.pending && (
-        <RequestWarnings requestId={item.requestId} />
-      )}
-      {item.outcome && <p className={styles.status}>{item.outcome}</p>}
-      {(item.actions.length > 0 || isEmergency) && (
-        <div className={styles.actions}>
-          {isEmergency && (
-            <a href="tel:192" className="button">
-              Ligar 192
-            </a>
-          )}
-          {item.actions.map((action, index) => (
-            <button
-              key={action}
-              type="button"
-              className={`button ${index > 0 || isEmergency ? 'button-secondary' : ''}`}
-              disabled={busy}
-              onClick={() => choose(action)}
-            >
-              {ACTION_LABELS[action]}
-            </button>
-          ))}
+        <div className={styles.extra}>
+          <RequestWarnings requestId={item.requestId} />
         </div>
       )}
-      <Sheet
-        open={declining}
-        size="dialog"
-        title="Avisar que não pode?"
-        onClose={() => setDeclining(false)}
-      >
-        <div className={dialogStyles.dialog}>
-          <p className={dialogStyles.text}>
-            {item.detail}. O horário fica sem ninguém
-            {mayEndSeries && ' e, se o turno se repete, a série é encerrada'}.
-          </p>
-          <div className={dialogStyles.actions}>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setDeclining(false)}
-            >
-              Voltar
-            </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                setDeclining(false)
-                onAct(item, 'decline_shift')
-              }}
-            >
-              Não posso
-            </button>
-          </div>
-        </div>
-      </Sheet>
+      {item.outcome && (
+        <p className={`${styles.extra} ${styles.status}`}>{item.outcome}</p>
+      )}
     </li>
   )
 }

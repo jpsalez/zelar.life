@@ -1,11 +1,11 @@
-import { useEffect, useEffectEvent } from 'react'
+import { Check, TriangleAlert } from 'lucide-react'
+import { useExpire } from '../hooks/useExpire.ts'
 import styles from './UndoToast.module.css'
-
-const DEFAULT_DURATION_MS = 8000
 
 type UndoToastProps = {
   message: string
-  onUndo: () => void
+  onUndo?: () => void // sem ele, só confirma
+  warning?: boolean // explica por que não deu, em vez de confirmar
   onExpire: () => void
   duration?: number // em milissegundos
 }
@@ -14,22 +14,22 @@ type UndoToastProps = {
 export default function UndoToast({
   message,
   onUndo,
+  warning,
   onExpire,
-  duration = DEFAULT_DURATION_MS,
+  duration,
 }: UndoToastProps) {
-  const expire = useEffectEvent(onExpire)
-
-  useEffect(() => {
-    const timer = setTimeout(expire, duration)
-    return () => clearTimeout(timer)
-  }, [duration])
+  useExpire(onExpire, duration)
+  const Icon = warning ? TriangleAlert : Check
 
   return (
     <div className={styles.toast} role="status">
+      <Icon size={18} strokeWidth={2.4} aria-hidden />
       <p>{message}</p>
-      <button type="button" className={styles.undo} onClick={onUndo}>
-        Desfazer
-      </button>
+      {onUndo && (
+        <button type="button" className={styles.undo} onClick={onUndo}>
+          Desfazer
+        </button>
+      )}
     </div>
   )
 }

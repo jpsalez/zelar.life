@@ -103,22 +103,6 @@ public sealed partial class PatientTests
     }
 
     [Fact]
-    public async Task Paciente_diz_se_quem_consulta_ja_fez_turno_com_ele()
-    {
-        var team = await TeamAsync();
-        var otherPatientId = await CreatePatientAsync(team.Owner);
-        await AddMemberAsync(team.CaregiverId, otherPatientId, Role.Family);
-        await ReadAsync(await StartShiftAsync(team.Caregiver, team.PatientId, NewStart()));
-
-        var patients = (await GetAsync(team.Caregiver, "/api/v1/patients")).AsArray();
-
-        Assert.True(patients.Single(item => Id(item!) == team.PatientId)!["hadShift"]!.GetValue<bool>());
-        Assert.False(patients.Single(item => Id(item!) == otherPatientId)!["hadShift"]!.GetValue<bool>());
-        Assert.False(Assert.Single((await GetAsync(team.Family, "/api/v1/patients")).AsArray())!["hadShift"]!
-            .GetValue<bool>());
-    }
-
-    [Fact]
     public async Task Link_sem_consentimento_e_recusado_com_mensagem_propria()
     {
         var (team, _) = await ReportTeamAsync();

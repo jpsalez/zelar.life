@@ -4,6 +4,7 @@ import { addSupply } from '../../../api/supplies.ts'
 import FormError from '../../../components/FormError.tsx'
 import InlineNotice from '../../../components/InlineNotice.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
+import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
 import { useAppContext } from '../useAppContext.ts'
 
 const TITLE_MAX = 80 // o limite do nome na Reposição
@@ -11,6 +12,7 @@ const TITLE_MAX = 80 // o limite do nome na Reposição
 // "Está acabando": põe o remédio na Reposição, sem contar estoque.
 export default function RunningLow({ medication }: { medication: Medication }) {
   const { patient } = useAppContext()
+  const isDesktop = useIsDesktop()
   const [notice, setNotice] = useState('')
   const add = useAction(async () => {
     setNotice('')
@@ -33,7 +35,7 @@ export default function RunningLow({ medication }: { medication: Medication }) {
         disabled={add.pending}
         onClick={add.run}
       >
-        Está acabando
+        {isDesktop ? 'Pedir reposição' : 'Está acabando'}
       </button>
     </>
   )

@@ -15,9 +15,12 @@ namespace Zelar.Api.Modules.Assistant;
 public record Writing(Guid NewId, Patient Patient, Role[] Roles, DateTimeOffset Now);
 
 /// <summary>O que foi gravado. <paramref name="After"/> nunca leva texto de relato.</summary>
+/// <param name="AuditAction">Nulo quando o módulo dono já audita.</param>
 /// <param name="Before">Como estava o que já existia, só para a auditoria.</param>
+/// <param name="LateMinutes">Atraso sem motivo dado, para o modelo perguntar.</param>
 public record Change(
-    string AuditAction, string EntityType, Guid EntityId, JsonNode? After = null, JsonNode? Before = null);
+    string? AuditAction, string EntityType, Guid EntityId, JsonNode? After = null, JsonNode? Before = null,
+    int? LateMinutes = null);
 
 /// <summary>As gravações do assistente: a mudança, a auditoria e a ação na mesma transação, uma vez só.</summary>
 public class AgentWrites(ZelarDbContext database, TimeProvider clock)
@@ -33,17 +36,27 @@ public class AgentWrites(ZelarDbContext database, TimeProvider clock)
             database, call.UserId, call.PatientId, null, cancellationToken);
         var id = IdOf(call, tool);
         var action = await database.AgentActions.FindAsync([id], cancellationToken);
+        int? late = null;
         if (action is null)
         {
             var writing = new Writing(id, patient, roles, clock.GetUtcNow());
-            action = Add(call, tool, writing, await write(writing, cancellationToken));
+            var change = await write(writing, cancellationToken);
+            late = change.LateMinutes;
+            action = Add(call, tool, writing, change);
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         // Já gravado: o prazo do turno não pode esconder o cartão.
         var card = await SavedCards.OfAsync(database, action, patient.TimeZone, CancellationToken.None);
-        var result = new { id = action.EntityId, card.Title, card.Detail };
+        var result = new
+        {
+            id = action.EntityId,
+            card.Title,
+            card.Detail,
+            atrasoMinutos = late,
+            perguntarMotivo = late is null ? (bool?)null : true,
+        };
         return new(JsonSerializer.Serialize(result, ModelRequest.Readable)) { Saved = card };
     }
 
@@ -90,9 +103,13 @@ public class AgentWrites(ZelarDbContext database, TimeProvider clock)
             UndoUntil = writing.Now + UndoWindow,
         };
         database.Add(action);
-        database.AddAudit(
-            call.PatientId, call.UserId, change.AuditAction, change.EntityType, change.EntityId, writing.Now,
-            change.Before, change.After, AuditVia.Assistant);
+        if (change.AuditAction is { } auditAction)
+        {
+            database.AddAudit(
+                call.PatientId, call.UserId, auditAction, change.EntityType, change.EntityId, writing.Now,
+                change.Before, change.After, AuditVia.Assistant);
+        }
+
         return action;
     }
 

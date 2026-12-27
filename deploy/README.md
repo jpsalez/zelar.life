@@ -1,6 +1,6 @@
 # Publicação do Zelar
 
-Um servidor Linux com Docker, três contêineres: a API (que também serve o site), o PostgreSQL 17 e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
+Um servidor Linux com Docker, quatro contêineres: a API (que também serve o site), o PostgreSQL 17, a transcrição de voz (Whisper) e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
 
 Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 
@@ -8,16 +8,16 @@ Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 
 | O quê | Para quê | Sem isso |
 |---|---|---|
-| Servidor no Brasil (VPS com Docker, 2 GB de memória ou mais, disco com folga para as fotos) | rodar tudo | não publica |
+| Servidor no Brasil (VPS com Docker, 4 GB de memória e 4 núcleos ou mais, disco com folga para as fotos) | rodar tudo | não publica |
 | Domínio, com o registro A apontando para o servidor. **Sem AAAA por enquanto** (ver seção 2) | HTTPS automático | não publica |
 | Destino das cópias, fora do servidor (um armazenamento de objetos ou outra máquina), guardando 30 dias | cópia diária | a cópia fica só na máquina, por 7 dias |
 | Chave do Claude | assistente, leitura de receita, texto dos relatórios | respondem indisponível |
-| Fornecedor de e-mail | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; a confirmação de e-mail não chega, e por isso `REQUIRE_CONFIRMED_EMAIL` fica `false` (a conta funciona sem confirmar); quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
-| Fornecedor de SMS | emergência sem resposta em 2 min | **o SMS não sai** |
-| Push (Firebase) | avisos no celular | só a Caixa de entrada dentro do app |
-| Transcrição de voz | ditado | o texto ditado vem com um aviso de simulação: esconder o botão ou trocar o falso |
+| Fornecedor de e-mail com SMTP (`EMAIL_*`) | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; `REQUIRE_CONFIRMED_EMAIL` fica `false`; quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
+| Fornecedor de SMS (**ainda sem código**) | emergência sem resposta em 2 min | **o SMS não sai** |
+| Chaves de notificação (`./gerar-chaves-push.sh`, de graça) | avisos com o app fechado, no navegador e no app instalado pela tela de início | só a Caixa de entrada dentro do app |
+| Modelo de voz (`./baixar-modelo-de-voz.sh`, de graça) | falar em vez de digitar | falar responde "não deu para entender"; o resto funciona |
 
-E-mail, SMS, push e voz ainda **não têm implementação real no código**, só a simulada. Escolhido o fornecedor, falta escrever a classe (`IEmailSender`, `ISmsSender`, `IPushSender`, `ITranscriber`) e registrar no `Program.cs`.
+O SMS ainda **não tem implementação real no código**, só a simulada. Escolhido o fornecedor, falta escrever a classe (`ISmsSender`) e registrar em `Hosting/ExternalServices.cs`.
 
 ## 2. Primeira publicação
 
@@ -26,10 +26,12 @@ No servidor, com Docker e o plugin do compose instalados, as portas 80 e 443 abe
 ```bash
 git clone <repositório> /opt/zelar && cd /opt/zelar/deploy
 cp .env.example .env && chmod 600 .env     # preencher: cada linha diz o que é e como gerar
+./gerar-chaves-push.sh                     # colar as duas linhas no .env
+./baixar-modelo-de-voz.sh                  # 181 MB, em deploy/modelos
 docker compose build app                   # ou traga a imagem pronta: docker save | ssh | docker load
 ./migrar.sh                                # cria as tabelas
 docker compose up --detach
-docker compose ps                          # os três "healthy"/"running"
+docker compose ps                          # os quatro "healthy"/"running"
 curl -i https://SEU-DOMINIO/health         # 200
 docker compose logs app | grep "Serviço simulado"
 ```
@@ -103,7 +105,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 
 ## 7. Antes de publicar
 
-- [ ] `docker compose logs app | grep "Serviço simulado"` **sem linha nenhuma**. Hoje sairiam cinco (e-mail, push, SMS, transcrição, modelo). E-mail e SMS saem como erro.
+- [ ] `docker compose logs app | grep "Serviço simulado"` com, no máximo, a linha do SMS, que ainda não tem fornecedor. Qualquer outra é configuração faltando no `.env`.
 - [ ] Avaliação do assistente com a chave real atingindo as metas: o comando e o custo estão em `docs/backend/09-assistente.md` ("Avaliação").
 - [ ] Advogado: termo de uso e consentimento, com os fornecedores citados, os 30 dias das cópias e o servidor no Brasil.
 - [ ] Ensaio de restauração feito (seção 6).
@@ -112,14 +114,14 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 - [ ] O APK do Android compilado com `VITE_API_URL=https://SEU-DOMINIO`.
 - [ ] Licença do QuestPDF (gera o PDF dos relatórios): a Community só vale abaixo do limite de faturamento anual da licença; confira o limite atual e, acima dele, compre a licença.
 - [ ] Confirmação de e-mail: sem fornecedor ela não chega, e `REQUIRE_CONFIRMED_EMAIL` tem de ficar `false` (com `true` e o e-mail simulado a API não sobe, de propósito: trancaria todas as contas). **Ligado o fornecedor, mude para `true`**: a conta sem e-mail confirmado, nova ou antiga, entra e cai na tela "Confirme seu e-mail" até abrir o link. **Contas antigas ao ligar:** quem já cuida de alguém perde o acesso ao resto do app no pedido seguinte, até confirmar, mas continua podendo chamar, responder e encerrar a emergência (o botão fica na própria tela de confirmação); o que estava na fila do aparelho espera a confirmação e sai depois. Avise as pessoas antes de ligar, e confira que o e-mail de confirmação está chegando.
-- [ ] Verificação em duas etapas: quem perde o celular e os dez códigos de recuperação fica sem a conta. Não há recuperação por e-mail (não há fornecedor) nem por atendimento. Decida o procedimento (ver `docs/backend/11-integracao.md`, "Segundo fator e e-mail confirmado") antes de divulgar o recurso.
+- [ ] Verificação em duas etapas: quem perde o celular e os dez códigos de recuperação fica sem a conta. Não há recuperação por e-mail nem por atendimento. Decida o procedimento (ver `docs/backend/11-integracao.md`, "Segundo fator e e-mail confirmado") antes de divulgar o recurso.
 - [ ] Registro AAAA só depois de conferir o `client_ip` no log do Caddy (seção 2).
 
 ## 8. O que vigiar
 
 - **`https://SEU-DOMINIO/health`** de fora, por um serviço de monitoramento, a cada minuto: 200 é a API e o banco de pé; 503 ou sem resposta, alarme.
 - **Laço de tarefas** (avisos, atrasos, SMS de emergência): `docker compose logs --since 15m app | grep -E "Falha nas tarefas agendadas|Falha no envio dos avisos|Outra instância"`. Linha repetida é problema; "Outra instância" quer dizer duas APIs no mesmo banco. Não há alarme automático para o laço: o `/health` não o enxerga.
-- **Disco**: `df -h` e `docker system df`. Fotos e banco só crescem; a pasta local das cópias guarda 30 dias.
+- **Disco**: `df -h` e `docker system df`. Fotos e banco só crescem; a pasta local das cópias guarda 7 dias.
 - **Cópias**: `systemctl list-timers zelar-backup.timer`, o resultado da última rodada (`journalctl -u zelar-backup.service`) e se o arquivo de hoje está no destino.
 - **Certificado**: o Caddy renova sozinho; `docker compose logs caddy | grep -i error`.
 
@@ -130,22 +132,26 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 - HSTS e `nosniff` em toda resposta, pelo Caddy; CSP, `X-Frame-Options` e `Referrer-Policy` nas páginas, pela API.
 - O endereço de quem pede (`X-Forwarded-For`) só é aceito vindo da rede interna do compose. Cadastro, login e nova senha: 20 pedidos por minuto por endereço (`Auth__RequestsPerMinute`).
 - Os caminhos com chave (`/r/...`, `/convite/...`) não vão para o log do Caddy, e o log não guarda cabeçalhos. O log da API não registra pedidos.
-- Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
+- Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`, `VOICE_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
 - A fonte (Manrope) vem do Google: o navegador de cada pessoa entrega o IP ao Google e a fonte não carrega sem internet. Hospedar a fonte no próprio site é mudança do front, para depois; aí a CSP perde as duas exceções.
+- O áudio de voz é transcrito no próprio servidor (contêiner `voz`, sem porta publicada) e não vai a fornecedor nenhum.
+- As notificações passam pelo provedor do navegador (Google, Apple, Mozilla, Microsoft) **cifradas** e só levam o tipo do aviso e o apelido do paciente, nunca remédio ou texto livre.
 - Segredos só no `.env` (fora do git, `chmod 600`). Um teste do projeto varre o repositório atrás de chaves.
 - Verificação em duas etapas opcional por conta (código de aplicativo autenticador). O segredo de cada conta fica no banco cifrado com as chaves de `/data/keys`: **perder essa pasta deixa todos os segredos ilegíveis**, e cada pessoa só entra com um código de recuperação. A pasta vai nas cópias; restaure-a junto com o banco.
 - As chaves de sessão ficam em `/data/keys`, **sem cifra em disco** (o aviso `No XML encryptor configured` no log é isso). Vão cifradas nas cópias.
 
 ## 10. O que foi e o que não foi testado
 
-Ensaiado numa máquina de desenvolvimento, em 25/12/2026, com o compose de ensaio (domínio `localhost`, portas presas a `127.0.0.1`):
+Ensaiado numa máquina de desenvolvimento, em 27/12/2026, com o compose de ensaio (domínio `localhost`, portas presas a `127.0.0.1`), a partir de uma cópia limpa do projeto:
 
 - a imagem compilou; `migrar.sh` criou o banco e, repetido, só fez a cópia;
-- o site, o `/health`, uma rota da API e o 404 da API responderam por HTTPS; um navegador sem tela entrou com uma conta, andou pelas telas e registrou o service worker sem violação da CSP;
-- `backup.sh` gerou a cópia cifrada com a API parada, entregou ao comando de envio (que copiou para outra pasta) e não deixou nada em claro;
-- `restaurar.sh` recusou sem a palavra `RESTAURAR`; com ela, trouxe banco, arquivo e chaves do `.tar.gpg` e do `.tar` já decifrado, e o login valeu depois;
-- volta atrás pelo `.dump`: uma tabela criada depois da cópia sumiu, e o `migrar.sh` seguinte rodou sem erro;
-- num ensaio anterior, a restauração num segundo projeto vazio, com outra senha de banco, aceitou um token emitido no original (as chaves voltaram).
+- os quatro contêineres subiram; o site e o `/health` responderam por HTTPS; um navegador sem tela entrou com uma conta com paciente e andou pelas telas sem violação da CSP;
+- a voz foi transcrita no contêiner `voz` em cerca de 2 s (frase de 5 s, 4 núcleos), e a chave de `gerar-chaves-push.sh` foi aceita pela API;
+- em uso leve, os quatro contêineres somaram menos de 600 MB de memória;
+- `backup.sh` gerou a cópia cifrada com a API parada e com ela no ar, e entregou ao comando de envio (que copiou para outra pasta);
+- com as contas, os arquivos e as chaves apagados de propósito, `restaurar.sh` recusou sem a palavra `RESTAURAR` e, com ela, trouxe tudo de volta do `.tar.gpg`: o login, a foto e o áudio da passagem, idênticos.
+
+Em 25/12/2026, com a versão anterior: restauração do `.tar` já decifrado, volta atrás pelo `.dump` e restauração num segundo projeto vazio com outra senha de banco.
 
 **Não testado:**
 
@@ -155,5 +161,5 @@ Ensaiado numa máquina de desenvolvimento, em 25/12/2026, com o compose de ensai
 - O timer do systemd e a linha do cron.
 - Restauração numa máquina fisicamente separada, e com volume de dados real (fotos, banco grande).
 - O teto de memória sob carga (1 GB para a API: gerar PDF grande ou muitas fotos de uma vez não foi medido).
-- As telas com dados de paciente sob a CSP: a conta do ensaio não tinha paciente.
-- Qualquer fornecedor real: e-mail, SMS, push, voz e o modelo com chave.
+- O service worker sob o Caddy: o certificado do ensaio é próprio e o navegador recusa o script.
+- Fornecedor real de e-mail, SMS e push num aparelho. O envio de e-mail foi conferido só com um servidor SMTP local; o assistente, com a chave real, fora do contêiner.

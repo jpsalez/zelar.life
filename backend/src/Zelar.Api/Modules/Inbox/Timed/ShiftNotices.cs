@@ -83,7 +83,7 @@ public static class ShiftNotices
             yield return new(
                 new(patient.Id, InboxKind.ShiftVacant, SubjectTypes.ShiftVacancy, id, $"shift_vacant:{id}",
                     "Turno vago", ShiftRules.Label(vacancy, patient.TimeZone), facts.Now),
-                facts.State.MembersWith(Role.Caregiver));
+                facts.State.ProfessionalsOrResponsibles());
         }
     }
 

@@ -41,18 +41,16 @@ public static class RecordRules
         return (itemId, ParseDate(parts[1]), time);
     }
 
-    /// <summary>O motivo como é gravado: só fora de "feito", onde é obrigatório.</summary>
+    /// <summary>O motivo como é gravado: em "feito" é o do atraso, opcional; nos demais, obrigatório.</summary>
     public static string? ReasonFor(RecordStatus status, string? reason)
     {
         CheckLength(reason);
-        if (status == RecordStatus.Done)
+        if (!string.IsNullOrWhiteSpace(reason))
         {
-            return null;
+            return reason.Trim();
         }
 
-        return string.IsNullOrWhiteSpace(reason)
-            ? throw new ApiError(409, "reason_required", "Informe o motivo.")
-            : reason.Trim();
+        return status == RecordStatus.Done ? null : throw new ApiError(409, "reason_required", "Informe o motivo.");
     }
 
     /// <summary>O que vale no lançamento e na correção.</summary>

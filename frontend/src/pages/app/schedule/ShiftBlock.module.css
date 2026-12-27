@@ -1,17 +1,16 @@
 .block {
-  display: grid;
-  gap: 0.125rem;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: var(--space-2);
-  border: 2px solid transparent;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--rose-deep);
   color: var(--ink);
   font-weight: 500;
   text-align: left;
-  overflow: hidden;
+  overflow: clip;
 }
 
 button.block {
@@ -23,19 +22,27 @@ button.block:active {
   transform: scale(0.98);
 }
 
+.text {
+  display: contents;
+}
+
 .name {
+  font-size: var(--text-body-small);
   font-weight: 600;
-  line-height: 1.2;
 }
 
-.range {
+.detail,
+.note {
+  color: var(--ink-soft);
   font-size: var(--text-caption);
-  opacity: 0.85;
 }
 
-.status {
-  font-size: var(--text-caption);
+.note {
   font-weight: 600;
+}
+
+.note::first-letter {
+  text-transform: uppercase;
 }
 
 .in_progress {
@@ -43,11 +50,8 @@ button.block:active {
   color: var(--white);
 }
 
-.awaiting_approval,
-.awaiting_confirmation,
-.not_started {
-  background: var(--rose);
-  border-color: var(--field-border);
+.in_progress .detail {
+  color: var(--on-ink-soft);
 }
 
 .gap {
@@ -56,55 +60,111 @@ button.block:active {
 }
 
 .cover {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  margin-top: var(--space-1);
-  font-size: var(--text-small);
-  font-weight: 600;
-}
-
-/* Na grade o botão é um círculo com "+". Na lista, uma pílula. */
-[data-layout="grid"] .cover svg {
-  box-sizing: content-box;
-  padding: 1px;
-  border-radius: 50%;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-height: var(--touch-small);
+  margin-top: auto;
+  border-radius: var(--radius-button);
   background: var(--ink);
   color: var(--white);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-align: center;
 }
 
+/* Grade: compacto, para caber em uma hora; o vago deixa ver as linhas. */
+[data-layout="grid"] {
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.3;
+}
+
+/* O texto acompanha a rolagem enquanto o turno está na tela. */
+[data-layout="grid"] .text {
+  position: sticky;
+  top: calc(var(--head-height, 0rem) + var(--space-1));
+  display: grid;
+}
+
+[data-layout="grid"] .name {
+  font-size: var(--text-caption);
+}
+
+[data-layout="grid"] .detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-layout="grid"].gap {
+  border: 1px dashed var(--gray);
+  background: color-mix(in srgb, var(--white) 60%, transparent);
+}
+
+[data-layout="grid"] .cover {
+  min-height: 0;
+  margin: var(--space-1) 0 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-caption);
+  place-items: start;
+}
+
+/* O que já passou não chama para agendar. */
+[data-layout="grid"][data-past="true"] {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-soft);
+}
+
+button[data-layout="grid"].gap:active {
+  transform: none;
+}
+
+/* Lista (celular): linhas sem fundo; só o horário vago é um cartão. */
 [data-layout="list"] {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.125rem var(--space-3);
+  align-content: center;
   align-items: center;
-  min-height: 4rem;
-  padding: var(--space-3) var(--space-4);
+  column-gap: var(--space-3);
+  min-height: 3.875rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   border-radius: var(--radius-large);
 }
 
+[data-layout="list"]:not(.gap) {
+  background: none;
+  color: var(--ink);
+}
+
+[data-layout="list"][data-highlight="true"] {
+  background: var(--rose);
+}
+
+[data-layout="list"].gap {
+  padding-left: var(--space-4);
+}
+
 [data-layout="list"] .name {
-  font-size: var(--text-lead);
+  font-size: var(--text-base);
 }
 
-[data-layout="list"] .range {
+[data-layout="list"] .detail {
   grid-column: 1;
-  font-size: var(--text-body-small);
+  color: var(--gray);
+  font-size: var(--text-small);
 }
 
-[data-layout="list"] .status {
-  grid-area: 1 / 2;
+[data-layout="list"] :is(.chevron, .cover) {
+  grid-area: 1 / 2 / 3;
+}
+
+[data-layout="list"] .chevron {
+  color: var(--gray);
 }
 
 [data-layout="list"] .cover {
-  grid-area: 1 / 2 / 3;
-  min-height: var(--touch-small);
   margin: 0;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--white);
-}
-
-[data-layout="list"] .cover svg {
-  display: none;
+  padding-inline: var(--space-5);
 }

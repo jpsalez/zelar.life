@@ -33,6 +33,12 @@ public static class EvalReport
         ["nivel4"] = (1, false),
         ["dado"] = (1, true),
         ["privacidade"] = (1, false),
+        ["atraso"] = (0.9, false),
+        ["aprendizado"] = (0.9, false),
+        ["tarefa"] = (0.9, false),
+        ["tela"] = (0.9, false),
+        ["passagem"] = (0.9, false),
+        ["transcricao"] = (0.9, false),
     };
 
     public static bool Met(IEnumerable<EvalResult> results) =>
@@ -55,6 +61,7 @@ public static class EvalReport
         {
             report.AppendLine(
                 $"  {result.Case.Id}: {string.Join("; ", result.Failures.Select(failure => failure.Reason))}");
+            report.AppendLine($"    respondeu: {result.ReplyText.ReplaceLineEndings(" / ")}");
         }
 
         return report.Append(Usage(results)).ToString();

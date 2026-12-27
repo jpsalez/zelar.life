@@ -1,30 +1,34 @@
-import type { Gap, Schedule, Shift } from '../../../api/schedule.ts'
+import type { Gap, Schedule } from '../../../api/schedule.ts'
 import StatusMessage from '../../../components/StatusMessage.tsx'
+import { formatLongDay } from '../../../utils/date.ts'
+import type { OnSlot } from './DayColumn.tsx'
+import DayStrip from './DayStrip.tsx'
 import DayTimeline from './DayTimeline.tsx'
 import type { View } from './dates.ts'
 import MonthView from './MonthView.tsx'
+import styles from './SchedulePage.module.css'
 import ScheduleSkeleton from './ScheduleSkeleton.tsx'
-import WeekGrid from './WeekGrid.tsx'
-import WeekStrip from './WeekStrip.tsx'
+import type { BlockActions } from './ShiftBlock.tsx'
+import TimeGrid from './TimeGrid.tsx'
+import WeekList from './WeekList.tsx'
 
-type ScheduleBodyProps = {
+type ScheduleBodyProps = BlockActions & {
   schedule: Schedule | null
   failed: boolean
   onRetry: () => void
   view: View
   isDesktop: boolean
   days: string[]
-  date: string // o dia escolhido (celular)
+  date: string // o dia escolhido
   today: string
-  busy: boolean
-  gapAction: string
+  draft?: Gap // o turno que está sendo agendado
   onSelectDay: (day: string) => void
-  onShift: (shift: Shift, anchor: HTMLElement) => void
-  onGap?: (gap: Gap, anchor: HTMLElement) => void
-  onCreate?: () => void // só o responsável
+  onOpenDay: (day: string) => void // na visão Dia
+  onSlot?: OnSlot // só o responsável
+  onPast: () => void
 }
 
-// O que a tela mostra sob o cabeçalho: erro, carregando, vazio ou a escala.
+// O que a tela mostra sob o cabeçalho: erro, carregando ou a escala.
 export default function ScheduleBody({
   schedule,
   failed,
@@ -34,12 +38,12 @@ export default function ScheduleBody({
   days,
   date,
   today,
-  busy,
-  gapAction,
+  draft,
   onSelectDay,
-  onShift,
-  onGap,
-  onCreate,
+  onOpenDay,
+  onSlot,
+  onPast,
+  ...actions
 }: ScheduleBodyProps) {
   if (failed) {
     return (
@@ -51,29 +55,7 @@ export default function ScheduleBody({
     )
   }
   if (!schedule) return <ScheduleSkeleton />
-  if (schedule.shifts.length === 0) {
-    return (
-      <>
-        <StatusMessage kind="empty" message="Nenhum turno ainda." />
-        {onCreate && (
-          <button type="button" className="button" onClick={onCreate}>
-            Criar primeiro turno
-          </button>
-        )}
-      </>
-    )
-  }
 
-  const timeline = (
-    <DayTimeline
-      day={date}
-      schedule={schedule}
-      busy={busy}
-      gapAction={gapAction}
-      onShift={onShift}
-      onGap={onGap}
-    />
-  )
   if (view === 'month') {
     return (
       <>
@@ -83,37 +65,55 @@ export default function ScheduleBody({
           today={today}
           selected={isDesktop ? undefined : date}
           schedule={schedule}
-          onSelect={onSelectDay}
-          onShift={onShift}
-          onGap={onGap}
+          onSelect={isDesktop ? onOpenDay : onSelectDay}
+          onShift={actions.onShift}
+          onGap={actions.onGap}
         />
-        {!isDesktop && timeline}
+        {!isDesktop && (
+          <section className={styles.selectedDay}>
+            <h2>{formatLongDay(date)}</h2>
+            <DayTimeline
+              day={date}
+              schedule={schedule}
+              withContinued
+              {...actions}
+            />
+          </section>
+        )}
       </>
     )
   }
-  if (isDesktop) {
+  if (view === 'week' && !isDesktop) {
     return (
-      <WeekGrid
+      <WeekList
         days={days}
         today={today}
         schedule={schedule}
-        busy={busy}
-        gapAction={gapAction}
-        onShift={onShift}
-        onGap={onGap}
+        onOpenDay={onOpenDay}
+        {...actions}
       />
     )
   }
   return (
     <>
-      <WeekStrip
-        days={days}
+      {view === 'day' && (
+        <DayStrip
+          days={days}
+          today={today}
+          selected={date}
+          gaps={schedule.gaps}
+          onSelect={onSelectDay}
+        />
+      )}
+      <TimeGrid
+        days={view === 'day' ? [date] : days}
         today={today}
-        selected={date}
-        gaps={schedule.gaps}
-        onSelect={onSelectDay}
+        schedule={schedule}
+        draft={draft}
+        onSlot={onSlot}
+        onPast={onPast}
+        {...actions}
       />
-      {timeline}
     </>
   )
 }

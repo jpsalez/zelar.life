@@ -9,6 +9,10 @@ public static class PatientTime
         .ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId))
         .ToString("dd/MM 'às' HH:mm", CultureInfo.InvariantCulture);
 
+    /// <summary>O instante sem os segundos, como a tela grava a hora.</summary>
+    public static DateTimeOffset ToMinute(DateTimeOffset instant) =>
+        instant.AddTicks(-(instant.Ticks % TimeSpan.TicksPerMinute));
+
     /// <summary>A data local de um instante, no fuso do paciente.</summary>
     public static DateOnly ToDate(DateTimeOffset instant, string timeZoneId) => DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);

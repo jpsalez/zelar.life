@@ -1,0 +1,137 @@
+.screen {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--linen);
+  color: var(--ink);
+}
+
+.screen[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.emergency {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-3);
+  right: var(--space-5);
+  color: var(--white);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-3);
+  padding: 7rem var(--space-5) 5rem;
+  border-radius: 0 0 2rem 2rem;
+  background: var(--ink);
+  color: var(--field-border);
+}
+
+.head svg {
+  color: var(--peach);
+}
+
+.head h2 {
+  color: var(--white);
+  font-size: var(--text-display);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: -3rem;
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.receipt {
+  margin: 0;
+  padding-block: var(--space-1);
+}
+
+.receipt > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  padding: var(--space-4) 0;
+  font-size: var(--text-body-small);
+}
+
+.receipt > div + div {
+  border-top: 1px solid var(--rule);
+}
+
+.receipt dt {
+  color: var(--ink-soft);
+}
+
+.receipt dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.observationsTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+@media (min-width: 1000px) {
+  .screen[open] {
+    flex-direction: row;
+  }
+
+  .emergency {
+    top: var(--space-6);
+    right: var(--space-10);
+    color: var(--emergency);
+  }
+
+  .head {
+    align-content: center;
+    width: 40rem;
+    max-width: 45%;
+    padding: var(--space-12);
+    border-radius: 0;
+  }
+
+  .body {
+    justify-content: center;
+    max-width: 50rem;
+    margin: 0;
+    padding: var(--space-12) 7.5rem;
+    overflow-y: auto;
+  }
+
+  .actions {
+    grid-auto-flow: column;
+    justify-content: start;
+    margin-top: var(--space-4);
+  }
+
+  .actions > * {
+    min-width: 11rem;
+  }
+}

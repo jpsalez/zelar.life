@@ -10,31 +10,31 @@ import {
 import InlineNotice from '../../components/InlineNotice.tsx'
 import StatusMessage from '../../components/StatusMessage.tsx'
 import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
+import { useToday } from '../../hooks/useToday.ts'
 import { useSyncChange } from '../../offline/useOffline.ts'
-import { setTimeZone, toISODate } from '../../utils/date.ts'
+import { setTimeZone } from '../../utils/date.ts'
 import AccountMenu from './AccountMenu.tsx'
 import styles from './AppLayout.module.css'
 import EmergencyBanner from './emergency/EmergencyBanner.tsx'
-import EmergencyButton from './emergency/EmergencyButton.tsx'
 import EmergencyConfirm from './emergency/EmergencyConfirm.tsx'
 import EmergencyScreen from './emergency/EmergencyScreen.tsx'
 import { useEmergency } from './emergency/useEmergency.ts'
 import Hotbar from './Hotbar.tsx'
 import NoPatient from './NoPatient.tsx'
-import PatientSwitcher from './PatientSwitcher.tsx'
-import { NAV_BY_ROLE, SCREENS } from './navigation.ts'
+import { NAV_GROUPS, type Screen, SCREENS } from './navigation.ts'
 import ReadHandoffBanner from './ReadHandoffBanner.tsx'
-import ShiftControl from './ShiftControl.tsx'
 import SideNav from './SideNav.tsx'
 import SignOutConfirm from './sync/SignOutConfirm.tsx'
 import SyncStrip from './sync/SyncStrip.tsx'
+import TopBar from './TopBar.tsx'
 import { useOfflineData } from './sync/useOfflineData.ts'
 import { useSignOut } from './sync/useSignOut.ts'
 import type { AppContext, NewPatientContext } from './useAppContext.ts'
 import { useMenuDrag } from './useMenuDrag.ts'
+import { useNotificationTarget } from './useNotificationTarget.ts'
 import { usePendingCount } from './usePendingCount.ts'
+import { useChosenPatient } from './useChosenPatient.ts'
 import { useShifts } from './useShifts.ts'
-import { useTodayTasks } from './useTodayTasks.ts'
 
 export default function AppLayout() {
   const user = useSyncExternalStore(subscribeSession, getCurrentUser)
@@ -42,21 +42,20 @@ export default function AppLayout() {
   return <AppShell key={user?.id} />
 }
 
-// A casca do aplicativo: menu, barra do topo (celular e telas sem painel), a
-// tela e a barra de baixo (celular e tablet). As telas do dia trazem o próprio painel de contexto (ver DayLayout).
+// A casca do aplicativo: menu, barra do topo, a tela e a barra de baixo
+// (celular e tablet).
 function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const user = useSyncExternalStore(subscribeSession, getCurrentUser)
   const list = useSyncExternalStore(subscribePatients, getPatientList)
   const patients = list.patients ?? []
-  const [chosenId, setPatientId] = useState('')
+  const [chosenId, setPatientId] = useChosenPatient(user?.id)
   const patient = patients.find(({ id }) => id === chosenId) ?? patients[0]
   const patientId = patient?.id ?? ''
   // Antes de qualquer tela formatar uma data.
   setTimeZone(patient?.timeZone)
-  const [openedAt] = useState(() => new Date())
-  const today = toISODate(openedAt)
+  const today = useToday(patient?.timeZone)
   const [menuWanted, setMenuOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const menuOpen = menuWanted && !isDesktop
@@ -64,10 +63,8 @@ function AppShell() {
   const drag = useMenuDrag(menuOpen, (open) =>
     open ? setMenuOpen(true) : closeMenu(),
   )
-  const { todayTasks, refresh: refreshSummary } = useTodayTasks(
-    patientId,
-    today,
-  )
+  const [revision, setRevision] = useState(0)
+  const refreshSummary = () => setRevision((current) => current + 1)
   const {
     activeShift,
     shift,
@@ -80,8 +77,8 @@ function AppShell() {
   const emergency = useEmergency(patientId)
   const leaving = useSignOut(() => navigate('/entrar'))
   useSyncChange(refreshSummary)
+  useNotificationTarget(setPatientId)
   useOfflineData(patients)
-
   function closeMenus() {
     document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
     setMenuOpen(false)
@@ -156,28 +153,26 @@ function AppShell() {
 
   const shiftElsewhere =
     patients.find(({ id }) => id === elsewherePatientId)?.name ?? null
-  // A passagem não é do familiar que nunca cuidou; o relatório não é de quem
-  // só cuida.
-  const screens = NAV_BY_ROLE[patient.role].filter(
-    (screen) =>
-      (screen !== SCREENS.handoff ||
-        patient.role !== 'family' ||
-        patient.hadShift ||
-        shift !== null) &&
-      (screen !== SCREENS.report || canReport(patient)),
-  )
+  // O relatório não é de quem só cuida.
+  const hidden = new Set<Screen>()
+  if (!canReport(patient)) hidden.add(SCREENS.report)
+  const groups = NAV_GROUPS.map(({ label, screens }) => ({
+    label,
+    screens: screens.filter((screen) => !hidden.has(screen)),
+  }))
 
   function requestEndShift() {
     if (activeShift) openHandoff(activeShift.patientId)
   }
 
-  const context: AppContext = {
+  // O "openTalk" quem acrescenta é o TalkLayer.
+  const context: Omit<AppContext, 'openTalk'> = {
     user,
     patients,
     patient,
     selectPatient: setPatientId,
     today,
-    todayTasks,
+    revision,
     shift,
     activeShift,
     shiftElsewhere,
@@ -200,7 +195,7 @@ function AppShell() {
   return (
     <div className={styles.app} {...drag.handlers}>
       <SideNav
-        screens={screens}
+        groups={groups}
         pendingCount={pendingCount}
         open={menuOpen}
         bodyRef={drag.body}
@@ -226,30 +221,16 @@ function AppShell() {
       >
         <div className={styles.content} inert={menuOpen}>
           <EmergencyBanner patientName={patient.name} state={emergency} />
-          <header className={styles.bar}>
-            {/* Celular e tablet: só o nome; troca e turno ficam em "Trocar
-                paciente". */}
-            <p className={styles.name}>{patient.name}</p>
-            <PatientSwitcher
-              patients={patients}
-              current={patient}
-              onSelect={setPatientId}
-              variant="bar"
-              className={styles.patient}
-            />
-            {!shift && (
-              <ShiftControl
-                started={false}
-                elsewhere={shiftElsewhere}
-                onClick={startShift}
-                className={styles.startShift}
-              />
-            )}
-            <EmergencyButton
-              className={styles.emergency}
-              onClick={emergency.open}
-            />
-          </header>
+          <TopBar
+            patients={patients}
+            patient={patient}
+            onSelectPatient={setPatientId}
+            inShift={shift !== null}
+            shiftElsewhere={shiftElsewhere}
+            onToggleShift={shift ? requestEndShift : startShift}
+            onEmergency={emergency.open}
+            onBack={() => setMenuOpen(true)}
+          />
 
           <SyncStrip />
           {shift && <ReadHandoffBanner patientId={patient.id} />}
@@ -275,10 +256,6 @@ function AppShell() {
         menuButton={menuButton}
         onToggleMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
         onNavigate={() => setMenuOpen(false)}
-        onEmergency={() => {
-          setMenuOpen(false)
-          emergency.open()
-        }}
       />
 
       <EmergencyConfirm

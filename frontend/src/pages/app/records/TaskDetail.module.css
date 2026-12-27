@@ -23,3 +23,10 @@
   padding-block: var(--space-4)
     calc(var(--space-4) + env(safe-area-inset-bottom));
 }
+
+@media (min-width: 1000px) {
+  .actions {
+    grid-template-columns: 1fr 1fr;
+    padding-block: var(--space-6) var(--space-8);
+  }
+}

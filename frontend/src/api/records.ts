@@ -10,6 +10,7 @@ import {
   keepRecord,
   unsentExtras,
   unsentRecordOf,
+  withUnsentDoses,
 } from './unsentRecords.ts'
 
 export type RecordType =
@@ -98,7 +99,7 @@ export type CareRecord = {
   patientId: string
   taskId?: string
   status: RecordStatus
-  reason?: string // o porquê, quando não foi feito
+  reason?: string // o porquê de não ter sido feito, ou do atraso
   at: string // ISO: hora em que aconteceu
   createdAt: string
   note?: string // observação opcional, em qualquer registro
@@ -131,6 +132,7 @@ export type Task = {
   date: string // o dia da tarefa, no fuso do paciente
   status: TaskStatus
   record?: CareRecord
+  otherRecords?: CareRecord[] // mais alguém registrou a mesma dose
   asNeeded?: AsNeededState
 }
 
@@ -141,7 +143,7 @@ export type AsNeededState = {
   availableFrom?: string // ISO: fim do intervalo mínimo
 }
 
-// Um registro do dia fora da régua: "se necessário" ou "Outro registro".
+// Um registro do dia fora da régua: "se necessário" ou avulso.
 export type ExtraRecord = { record: CareRecord; taskTitle?: string }
 
 export type RecordDraft = Pick<
@@ -174,24 +176,38 @@ export const recordedLate = ({ at, createdAt }: CareRecord) =>
 export const isSkipped = ({ status }: { status: RecordStatus }) =>
   status === 'notDone' || status === 'notObserved'
 
-export function isPastTolerance({
-  date,
-  time,
-  windowEnd,
-  lateToleranceMinutes,
-  record,
-}: Omit<Task, 'status'>) {
-  if (!record || !time) return false
+export function isBeyondTolerance(
+  {
+    date,
+    time,
+    windowEnd,
+    lateToleranceMinutes,
+  }: Pick<Task, 'date' | 'time' | 'windowEnd' | 'lateToleranceMinutes'>,
+  at: string,
+) {
+  if (!time) return false
   // Instantes, e não minutos do dia: a das 23:30 pode ser dada já no outro dia.
   const limit =
     atClock(windowEnd ?? time, date).getTime() + lateToleranceMinutes * 60_000
-  return Date.parse(record.at) >= limit + 60_000
+  return Date.parse(at) >= limit + 60_000
 }
+
+export const isPastTolerance = (task: Omit<Task, 'status'>) =>
+  task.record !== undefined && isBeyondTolerance(task, task.record.at)
 
 function statusOf(task: ServerTask & Pick<Task, 'date'>): TaskStatus {
   if (task.status === 'pending') return task.late ? 'late' : 'pending'
   if (isSkipped({ status: task.status })) return 'skipped'
   return isPastTolerance(task) ? 'doneLate' : 'done'
+}
+
+// Com mais de um registro da dose, um "feito" vale mais que os outros.
+function decidingFirst(task: ServerTask): ServerTask {
+  if (!task.record || !task.otherRecords?.length) return task
+  const records = [task.record, ...task.otherRecords]
+  const record = records.find(({ status }) => status === 'done') ?? task.record
+  const otherRecords = records.filter((other) => other !== record)
+  return { ...task, status: record.status, record, otherRecords }
 }
 
 const base = (patientId: string) => `/patients/${patientId}`
@@ -200,12 +216,14 @@ const base = (patientId: string) => `/patients/${patientId}`
 export async function getTasks(patientId: string, date: string) {
   const tasks = await api<ServerTask[]>(`${base(patientId)}/tasks?date=${date}`)
   await whenLoaded()
-  return tasks.map((task): Task => {
+  return tasks.map(decidingFirst).map((task): Task => {
     const unsent = task.record ? undefined : unsentRecordOf(patientId, task.id)
     const shown = unsent
       ? { ...task, record: unsent, status: unsent.status }
       : task
-    return { ...shown, date, status: statusOf({ ...shown, date }) }
+    const asNeeded =
+      task.asNeeded && withUnsentDoses(patientId, task.id, task.asNeeded)
+    return { ...shown, asNeeded, date, status: statusOf({ ...shown, date }) }
   })
 }
 
@@ -214,7 +232,12 @@ export async function getExtraRecords(patientId: string, date: string) {
     `${base(patientId)}/records?date=${date}&scope=extra`,
   )
   await whenLoaded()
-  return [...extras, ...unsentExtras(patientId, date)]
+  // Já aceito, mas ainda na fila: a resposta do envio se perdeu.
+  const known = new Set(extras.map(({ record }) => record.id))
+  const unsent = unsentExtras(patientId, date).filter(
+    ({ record }) => !known.has(record.id),
+  )
+  return [...extras, ...unsent]
 }
 
 // Sem rede, ou com a fila ainda por sair, o registro entra na fila: nada passa

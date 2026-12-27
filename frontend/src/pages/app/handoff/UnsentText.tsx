@@ -1,4 +1,3 @@
-import patientStyles from '../patient/Patient.module.css'
 import styles from './Handoff.module.css'
 
 type UnsentTextProps = {
@@ -13,12 +12,12 @@ export default function UnsentText({
   onDismiss,
 }: UnsentTextProps) {
   return (
-    <section className={styles.unsent}>
+    <section className={`card ${styles.stack}`}>
       <p role="alert">{message}</p>
       <p className={styles.note}>{text}</p>
       <button
         type="button"
-        className={patientStyles.textButton}
+        className={`text-action ${styles.end}`}
         onClick={onDismiss}
       >
         Descartar

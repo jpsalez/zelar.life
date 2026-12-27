@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { errorMessage, hasCode } from '../../../api/http.ts'
 import {
@@ -18,17 +19,21 @@ import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import UndoToast from '../../../components/UndoToast.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
+import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
+import { useMinuteRefresh } from '../../../hooks/useMinuteRefresh.ts'
 import { useTabReturn } from '../../../hooks/useTabReturn.ts'
 import { useSyncChange } from '../../../offline/useOffline.ts'
 import PageHead from '../patient/PageHead.tsx'
 import patientStyles from '../patient/Patient.module.css'
 import { useLoad } from '../patient/useLoad.ts'
 import PlanActions from '../plan/PlanActions.tsx'
+import workspace from '../Workspace.module.css'
 import { useAppContext } from '../useAppContext.ts'
 import DoneSupplies from './DoneSupplies.tsx'
 import styles from './Supplies.module.css'
 import SupplyDetail from './SupplyDetail.tsx'
 import SupplyForm from './SupplyForm.tsx'
+import SupplyGroup from './SupplyGroup.tsx'
 import SupplyRow from './SupplyRow.tsx'
 
 const ADD_LABEL = 'Adicionar item'
@@ -40,7 +45,7 @@ type Undoable = { supply: Supply; message: string }
 
 // A lista do que falta na casa do paciente (spec 13).
 export default function SuppliesPage() {
-  const { patient, user } = useAppContext()
+  const { patient, user, refreshSummary } = useAppContext()
   const load = useCallback(() => getSupplies(patient.id), [patient.id])
   const { data, failed, reload } = useLoad(load)
   const [form, setForm] = useState<{ supply?: Supply } | null>(null)
@@ -49,8 +54,14 @@ export default function SuppliesPage() {
   const [undoable, setUndoable] = useState<Undoable | null>(null)
   const waiting = data?.filter(({ status }) => status !== 'done') ?? []
   const done = data?.filter(({ status }) => status === 'done') ?? []
-  const open = waiting.find(({ id }) => id === openId)
+  const isDesktop = useIsDesktop()
+  const chosen = waiting.find(({ id }) => id === openId)
+  // No computador sempre há um item aberto ao lado da lista.
+  const open = isDesktop ? (chosen ?? waiting[0]) : chosen
+  const sheetOpen = !isDesktop && open !== undefined
+  const marked = isDesktop ? open?.id : undoable?.supply.id
 
+  useMinuteRefresh(refreshSummary) // sobe a `revision`, e o `useLoad` busca
   useSyncChange(() => void reload())
   useTabReturn(() => void reload())
 
@@ -60,7 +71,7 @@ export default function SuppliesPage() {
       setUndoable(null)
       try {
         await step(supply)
-        setOpenId(null)
+        if (!isDesktop) setOpenId(null)
         if (undoMessage) setUndoable({ supply, message: undoMessage })
       } catch (error) {
         if (!hasCode(error, ...STALE)) throw error
@@ -85,15 +96,51 @@ export default function SuppliesPage() {
     await reload()
   }
 
+  const rows = (items: Supply[]) =>
+    items.map((supply) => (
+      <SupplyRow
+        key={supply.id}
+        supply={supply}
+        userId={user.id}
+        busy={act.pending}
+        selected={supply.id === marked}
+        onOpen={() => {
+          act.reset()
+          setOpenId(supply.id)
+        }}
+        onAct={() =>
+          supply.status === 'claimed' ? complete(supply) : claim(supply)
+        }
+      />
+    ))
+  const missing = waiting.filter(({ status }) => status === 'open')
+  const claimed = waiting.filter(({ status }) => status === 'claimed')
+  const detail = (supply: Supply, error: string) => (
+    <SupplyDetail
+      key={supply.id}
+      supply={supply}
+      busy={act.pending}
+      error={error}
+      onClaim={() => claim(supply)}
+      onComplete={() => complete(supply)}
+      onRelease={() => act.run(releaseSupply, supply)}
+      onRemove={() => act.run(removeSupply, supply)}
+      onEdit={() => {
+        if (!isDesktop) setOpenId(null)
+        setForm({ supply })
+      }}
+    />
+  )
+
   return (
-    <div className={`${patientStyles.page} ${styles.page}`}>
+    <div className={patientStyles.page}>
       <PageHead
         title="Reposição"
         addLabel={ADD_LABEL}
         onAdd={() => setForm({})}
       />
       <InlineNotice message={notice} />
-      {!open && <FormError message={act.error} />}
+      {!sheetOpen && <FormError message={act.error} />}
       {failed && (
         <StatusMessage
           kind="error"
@@ -104,55 +151,54 @@ export default function SuppliesPage() {
       {!failed && !data && (
         <StatusMessage kind="loading" message="Carregando..." />
       )}
-      {!failed && data && waiting.length === 0 && (
-        <StatusMessage kind="empty" message="Nada faltando." />
+      {!failed && data && (
+        <div className={workspace.workspace}>
+          <div className={`${workspace.list} ${styles.lists}`}>
+            {waiting.length === 0 && (
+              <div className={styles.empty} role="status">
+                <Check size={32} aria-hidden />
+                <h2>Nada faltando</h2>
+                <p>Quando algo acabar, anote aqui.</p>
+              </div>
+            )}
+            {missing.length > 0 && (
+              <SupplyGroup
+                title={`${missing.length === 1 ? 'Falta' : 'Faltam'} ${missing.length}`}
+              >
+                {rows(missing)}
+              </SupplyGroup>
+            )}
+            {claimed.length > 0 && (
+              <SupplyGroup title="Já tem quem compre">
+                {rows(claimed)}
+              </SupplyGroup>
+            )}
+            <DoneSupplies supplies={done} />
+          </div>
+          {isDesktop && open && (
+            <section
+              key={open.id}
+              className={workspace.detail}
+              aria-label={open.title}
+            >
+              <h2 className={workspace.title}>{open.title}</h2>
+              {detail(open, '')}
+            </section>
+          )}
+        </div>
       )}
-      {!failed && waiting.length > 0 && (
-        <ul className={styles.list}>
-          {waiting.map((supply) => (
-            <SupplyRow
-              key={supply.id}
-              supply={supply}
-              userId={user.id}
-              busy={act.pending}
-              onOpen={() => {
-                act.reset()
-                setOpenId(supply.id)
-              }}
-              onAct={() =>
-                supply.status === 'claimed' ? complete(supply) : claim(supply)
-              }
-            />
-          ))}
-        </ul>
-      )}
-      {!failed && <DoneSupplies supplies={done} />}
 
       <Sheet
-        open={open !== undefined}
+        open={sheetOpen}
         title={open?.title ?? ''}
         onClose={() => setOpenId(null)}
       >
-        {open && (
-          <SupplyDetail
-            key={open.id}
-            supply={open}
-            busy={act.pending}
-            error={act.error}
-            onComplete={() => complete(open)}
-            onRelease={() => act.run(releaseSupply, open)}
-            onRemove={() => act.run(removeSupply, open)}
-            onEdit={() => {
-              setOpenId(null)
-              setForm({ supply: open })
-            }}
-          />
-        )}
+        {sheetOpen && detail(open, act.error)}
       </Sheet>
       <Sheet
         open={form !== null}
-        size="form"
-        title={form?.supply ? 'Editar item' : 'Novo item'}
+        size="dialog"
+        title={form?.supply ? 'Editar item' : 'O que está faltando?'}
         onClose={() => setForm(null)}
       >
         {form && <SupplyForm supply={form.supply} onSave={save} />}

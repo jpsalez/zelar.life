@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zelar AI · Tarefas e Diário</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --white: #fff; --mist: #f5f5f7; --ink: #1d1d1f; --gray: #aaa; --ink-soft: #6e6e73;
+  --blue: #007aff; --done: #2e7d4f; --done-soft: #e7f4ec; --warning: #b7791f; --warning-soft: #fdf6e7;
+  --rule: #e6e6e9; --font: "Manrope", system-ui, sans-serif; --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nav-w: 15.5rem; --list-w: 25rem; --pad: 2rem;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--white); color: var(--ink); font: 1rem/1.5 var(--font); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; list-style: none; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.icon { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Casca */
+.app { display: grid; grid-template-columns: var(--nav-w) 1fr; height: 100dvh; }
+.nav { display: flex; flex-direction: column; padding: 1.5rem 0.875rem 1rem; background: var(--ink); color: var(--white); overflow-y: auto; }
+.brand { padding: 0 0.75rem 1.75rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.03em; }
+.brand span { color: var(--blue); }
+.menu { display: grid; gap: 2px; }
+.menu a { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 0.625rem; color: #b4b4b9; font-weight: 500; text-decoration: none; transition: background 0.2s, color 0.2s; }
+.menu a:hover { background: rgb(255 255 255 / 0.07); color: var(--white); }
+.menu a[aria-current="page"] { background: rgb(255 255 255 / 0.1); color: var(--white); font-weight: 600; }
+.menu a[aria-current="page"] .icon { color: var(--blue); }
+.menu .count { margin-left: auto; min-width: 1.375rem; padding: 0 0.4rem; border-radius: 999px; background: var(--blue); color: var(--white); font-size: 0.75rem; font-weight: 700; line-height: 1.375rem; text-align: center; }
+.menu .gap { height: 1rem; }
+.patient { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; padding: 1rem 0.75rem 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
+.avatar { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--white); color: var(--ink); font-weight: 700; }
+.patient b { display: block; line-height: 1.25; }
+.patient small { display: block; color: var(--gray); font-size: 0.8125rem; line-height: 1.3; }
+
+.screen { display: none; min-width: 0; min-height: 0; }
+.screen.on { display: grid; }
+.eyebrow { color: var(--ink-soft); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; }
+.title { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; }
+
+/* Tarefas: lista + detalhe */
+#tarefas { grid-template-columns: var(--list-w) 1fr; }
+.list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+.list-head { padding: 2rem 1.25rem 1.25rem 1.5rem; }
+.list-head .title { margin: 0.375rem 0 1.25rem; }
+.progress { display: flex; align-items: center; gap: 0.875rem; color: var(--ink-soft); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+.bar { flex: 1; height: 4px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ink); transition: width 0.5s var(--ease); }
+.list-body { flex: 1; overflow-y: auto; padding: 0 0.75rem 2rem; }
+.group h2 { display: flex; align-items: center; gap: 0.5rem; padding: 1.5rem 0.75rem 0.5rem; color: var(--ink-soft); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; }
+.group h2.late { color: var(--warning); }
+.row { display: flex; align-items: center; width: 100%; border-radius: 0.75rem; transition: background 0.15s; }
+.row:hover, .row.sel { background: var(--mist); }
+.check { display: grid; place-items: center; width: 2.75rem; height: 3.5rem; flex: none; }
+.check i { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border: 1.5px solid var(--gray); border-radius: 50%; transition: all 0.2s var(--ease); }
+.check:hover i { border-color: var(--ink); }
+.check i svg { width: 0.875rem; height: 0.875rem; stroke: var(--white); stroke-width: 3; fill: none; opacity: 0; transform: scale(0.5); transition: all 0.2s var(--ease); }
+.done .check i { background: var(--done); border-color: var(--done); }
+.done .check i svg { opacity: 1; transform: none; }
+.pick { display: flex; align-items: center; flex: 1; min-width: 0; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.75rem 0.5rem 0; border-radius: 0.75rem; }
+.pick b { display: block; font-weight: 600; line-height: 1.3; }
+.pick small { display: block; color: var(--ink-soft); font-size: 0.875rem; line-height: 1.3; }
+.pick .time { width: 3rem; flex: none; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; }
+.row.late .time { color: var(--warning); font-weight: 700; }
+.done .pick b { color: var(--ink-soft); font-weight: 500; }
+
+.detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.detail-in { width: 100%; max-width: 46rem; margin: 0 auto; padding: 2.5rem var(--pad) 3rem; }
+.back { display: none; align-items: center; gap: 0.25rem; min-height: 2.75rem; margin-left: -0.5rem; padding: 0 0.5rem; color: var(--blue); font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.875rem; font-size: 0.875rem; font-weight: 600; color: var(--ink-soft); }
+.status::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--gray); }
+.status.late { color: var(--warning); } .status.late::before { background: var(--warning); }
+.status.ok { color: var(--done); } .status.ok::before { background: var(--done); }
+.detail .title { font-size: 2.75rem; max-width: 16ch; }
+.lead { margin-top: 0.875rem; color: var(--ink-soft); font-size: 1.1875rem; line-height: 1.5; max-width: 38ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 2rem 0 2.5rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.5rem; padding: 0 1.75rem; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--white); font-weight: 600; transition: transform 0.15s var(--ease), background 0.2s, color 0.2s; }
+.btn:hover { background: #3a3a3d; }
+.btn:active { transform: scale(0.97); }
+.btn.ghost { background: transparent; border-color: var(--gray); color: var(--ink); }
+.btn.ghost:hover { border-color: var(--ink); background: var(--mist); }
+.btn[disabled] { background: var(--done-soft); border-color: transparent; color: var(--done); cursor: default; }
+.note { display: none; width: 100%; min-height: 6rem; padding: 0.875rem 1rem; border: 1px solid var(--rule); border-radius: 0.75rem; background: var(--mist); resize: vertical; }
+.note.on { display: block; }
+.section { padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.section + .section { margin-top: 1.75rem; }
+.section h3 { margin-bottom: 0.875rem; color: var(--ink-soft); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; }
+.steps { counter-reset: s; display: grid; gap: 0.875rem; }
+.steps li { display: grid; grid-template-columns: 1.75rem 1fr; counter-increment: s; font-size: 1.0625rem; }
+.steps li::before { content: counter(s); color: var(--blue); font-weight: 700; }
+.history li { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
+.history li:last-child { border-bottom: 0; }
+.history span { color: var(--ink-soft); }
+.empty { display: grid; place-items: center; height: 100%; color: var(--ink-soft); }
+
+/* Diário */
+#diario { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.summary { padding: 3rem clamp(1.5rem, 3.5vw, 3.5rem) 3rem clamp(1.5rem, 3.5vw, 3.5rem); border-right: 1px solid var(--rule); overflow-y: auto; }
+.summary .title { margin: 0.5rem 0 2rem; font-size: 3.25rem; }
+.story { max-width: 26ch; font-size: 1.875rem; font-weight: 500; letter-spacing: -0.03em; line-height: 1.22; text-wrap: pretty; }
+.story em { font-style: normal; color: var(--warning); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.facts b { display: block; font-size: 1.875rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; }
+.facts span { display: block; margin-top: 0.25rem; color: var(--ink-soft); font-size: 0.875rem; line-height: 1.35; }
+.facts .warn b { color: var(--warning); }
+.link-btn { margin-top: 2rem; color: var(--blue); font-weight: 600; }
+.timeline-wrap { padding: 3rem clamp(1.5rem, 3.5vw, 3.5rem); overflow-y: auto; }
+.timeline-wrap > .eyebrow { margin-bottom: 1rem; }
+.timeline { position: relative; max-width: 40rem; }
+.timeline li { display: grid; grid-template-columns: 3.75rem 1.25rem 1fr; column-gap: 0.5rem; padding-bottom: 1.5rem; }
+.timeline .t { padding-top: 0.125rem; color: var(--ink-soft); font-size: 0.9375rem; font-weight: 500; }
+.timeline .dot { position: relative; display: flex; justify-content: center; }
+.timeline .dot::before { content: ""; position: absolute; top: 0.5rem; bottom: -1.5rem; width: 1px; background: var(--rule); }
+.timeline li:last-child .dot::before { display: none; }
+.timeline .dot i { position: relative; z-index: 1; width: 0.5625rem; height: 0.5625rem; margin-top: 0.5rem; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px var(--white); }
+.timeline .dot i.soft { background: var(--gray); }
+.timeline .dot i.new { background: var(--blue); }
+.timeline b { display: block; font-weight: 600; line-height: 1.4; }
+.timeline small { display: block; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.4; }
+.timeline .next b { color: var(--warning); }
+
+.tabbar { display: none; }
+.screen:focus { outline: 0; }
+
+/* Notebook: menu vira trilho de ícones */
+@media (max-width: 1199px) {
+  :root { --nav-w: 4.5rem; --list-w: 21rem; --pad: 1.5rem; }
+  .nav { align-items: center; padding-inline: 0.5rem; }
+  .brand { padding: 0 0 1.5rem; font-size: 0; }
+  .brand::before { content: "Z"; font-size: 1.5rem; }
+  .menu a { width: 3rem; padding: 0; justify-content: center; position: relative; font-size: 0; gap: 0; }
+  .menu a .icon { width: 1.375rem; height: 1.375rem; }
+  .menu .count { position: absolute; top: 0.25rem; right: 0.125rem; margin: 0; min-width: 1.125rem; font-size: 0.6875rem; line-height: 1.125rem; }
+  .patient { justify-content: center; padding-inline: 0; }
+  .patient div:last-child { display: none; }
+  .detail .title { font-size: 2.25rem; }
+  .summary .title { font-size: 2.5rem; }
+  .story { font-size: 1.5rem; }
+  .facts b { font-size: 1.5rem; }
+}
+@media (max-width: 899px) {
+  #diario { grid-template-columns: 1fr; overflow-y: auto; }
+  .summary { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
+  .timeline-wrap { overflow: visible; }
+}
+
+/* Celular: lista ocupa a tela, toque empurra o detalhe */
+@media (max-width: 760px) {
+  :root { --pad: 1.25rem; }
+  .app { display: block; height: auto; min-height: 100dvh; }
+  .nav { display: none; }
+  .screen.on { min-height: 100dvh; padding-bottom: 5.5rem; }
+  #tarefas { display: none; grid-template-columns: 1fr; }
+  #tarefas.on { display: block; }
+  #tarefas .list { border: 0; }
+  #tarefas .detail { display: none; }
+  #tarefas.show-detail .list { display: none; }
+  #tarefas.show-detail .detail { display: flex; min-height: 100dvh; }
+  .list-head { padding: 1.5rem 1.25rem 1rem; }
+  .list-head .title { font-size: 2.25rem; }
+  .list-body { padding: 0 0.5rem; }
+  .row.sel:not(:hover) { background: none; }
+  .detail-in { padding: 0.75rem var(--pad) 8rem; }
+  .back { display: inline-flex; margin-bottom: 0.75rem; }
+  .detail .title { font-size: 2.25rem; }
+  .lead { font-size: 1.0625rem; }
+  .actions { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0; padding: 0.75rem var(--pad) calc(0.75rem + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--rule); }
+  .actions .btn { width: 100%; }
+  .actions .ghost { min-height: 3rem; border-color: transparent; color: var(--ink-soft); }
+  .summary { padding: 1.5rem var(--pad) 2rem; }
+  .summary .title { font-size: 2.25rem; margin-bottom: 1.25rem; }
+  .story { font-size: 1.5rem; }
+  .facts b { font-size: 1.5rem; }
+  .timeline-wrap { padding: 1.5rem var(--pad) 2rem; }
+  .history li { grid-template-columns: 1fr; gap: 0; }
+  .tabbar { position: fixed; inset: auto 0 0; z-index: 4; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); background: rgb(255 255 255 / 0.94); backdrop-filter: blur(12px); border-top: 1px solid var(--rule); }
+  body.in-detail .tabbar { display: none; }
+  .tabbar a { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.125rem; min-height: 4rem; color: var(--ink-soft); font-size: 0.75rem; font-weight: 600; text-decoration: none; }
+  .tabbar a[aria-current="page"] { color: var(--ink); }
+  .tabbar a[aria-current="page"] .icon { color: var(--blue); }
+  .tabbar .count { position: absolute; top: 0.5rem; left: calc(50% + 0.5rem); min-width: 1.125rem; border-radius: 999px; background: var(--blue); color: var(--white); font-size: 0.6875rem; line-height: 1.125rem; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-diary" viewBox="0 0 24 24"><path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M10 8h5M10 12h5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13 6 5h12l2.5 8v6h-17zM3.5 13H9a3 3 0 0 0 6 0h5.5"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 7M18 14a6.500 6.500 0 0 1 3.500 6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 21a7.500 7.500 0 0 1 15 0"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="nav" aria-label="Principal">
+    <div class="brand">Zelar<span>.</span></div>
+    <div class="menu" id="menu"></div>
+    <div class="patient">
+      <div class="avatar">M</div>
+      <div><b>Dona Maria, 84</b><small>Carla em turno desde 14:00</small></div>
+    </div>
+  </nav>
+
+  <main class="screen on" id="tarefas">
+    <section class="list" aria-label="Lista de tarefas">
+      <header class="list-head">
+        <p class="eyebrow">Domingo, 20 de dezembro</p>
+        <h1 class="title">Tarefas</h1>
+        <div class="progress"><div class="bar"><i id="bar"></i></div><span id="count"></span></div>
+      </header>
+      <div class="list-body" id="listBody"></div>
+    </section>
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </main>
+
+  <main class="screen" id="diario">
+    <section class="summary">
+      <p class="eyebrow">Domingo, 20 de dezembro · até 16:20</p>
+      <h1 class="title">Diário</h1>
+      <p class="story" id="story"></p>
+      <div class="facts" id="facts"></div>
+      <button class="link-btn" type="button" data-go="tarefas">Ver tarefas de agora</button>
+    </section>
+    <section class="timeline-wrap">
+      <p class="eyebrow">Linha do tempo</p>
+      <ol class="timeline" id="timeline"></ol>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Principal"></nav>
+</div>
+
+<script>
+const ICON = (name) => `<svg class="icon"><use href="#i-${name}"/></svg>`;
+const MENU = [
+  ["spark", "Assistente"], ["tasks", "Tarefas", "tarefas"], ["diary", "Diário", "diario"], ["cal", "Escala"],
+  ["inbox", "Caixa de entrada", null, 2], ["plan", "Plano de cuidados"], ["report", "Relatório"],
+  ["people", "Pessoas"], ["user", "Paciente"],
+];
+const TABS = [["tasks", "Tarefas", "tarefas"], ["diary", "Diário", "diario"], ["spark", "Assistente"], ["more", "Mais"]];
+
+const steps = {
+  position: ["Peça licença e explique o que vai fazer.", "Vire Dona Maria devagar para o lado oposto ao que estava.", "Apoie as costas e as pernas com travesseiros.", "Olhe a pele do quadril e do calcanhar: anote se houver vermelhidão."],
+  meal: ["Deixe-a sentada, com a cabeça erguida.", "Ofereça aos poucos, sem pressa.", "Anote quanto ela aceitou e a quantidade de líquido."],
+  walk: ["Calce o tênis antes de levantá-la.", "Caminhe ao lado dela, com a mão no braço.", "Pare se ela cansar. Dez minutos já bastam."],
+  med: ["Confira o nome e a dose na caixa.", "Dê com um copo de água.", "Marque no momento em que ela engolir."],
+};
+const hist = (...rows) => rows;
+let tasks = [
+  { id: 1, time: "14:00", title: "Mudança de posição", sub: "Atrasada há 2h20", late: true, steps: steps.position, lead: "De 2 em 2 horas, para proteger a pele.", history: hist(["Hoje, 12:00", "Feita por Joana, lado esquerdo"], ["Hoje, 10:00", "Feita por Joana, lado direito"]) },
+  { id: 2, time: "16:00", title: "Lanche", sub: "Iogurte e fruta", steps: steps.meal, lead: "Iogurte e uma fruta picada. Água ou chá.", history: hist(["Ontem, 16:05", "Aceitou tudo, 150 ml"], ["Sexta, 16:00", "Aceitou metade"]) },
+  { id: 3, time: "18:00", title: "Caminhada", sub: "10 minutos", steps: steps.walk, lead: "Uma volta curta pela casa, com companhia.", history: hist(["Ontem, 18:10", "10 minutos, sem dor"], ["Sexta, 18:00", "Cansou aos 5 minutos"]) },
+  { id: 4, time: "19:30", title: "Jantar", sub: "Sopa de legumes", steps: steps.meal, lead: "Sopa de legumes e uma fruta. Evite sal extra.", history: hist(["Ontem, 19:35", "Aceitou 3/4, 200 ml"], ["Sexta, 19:30", "Aceitou tudo"]) },
+  { id: 5, time: "20:00", title: "Losartana 50 mg", sub: "1 comprimido", med: true, steps: steps.med, lead: "Pressão. 1 comprimido, com água.", history: hist(["Hoje, 07:05", "Dada por Joana"], ["Ontem, 20:02", "Dada por Carla"]) },
+  { id: 6, time: "21:00", title: "Sinvastatina 20 mg", sub: "1 comprimido", med: true, steps: steps.med, lead: "Colesterol. 1 comprimido, com água.", history: hist(["Ontem, 21:00", "Dada por Carla"], ["Sexta, 21:05", "Dada por Carla"]) },
+  { id: 7, time: "", title: "Dipirona 500 mg", sub: "1 de 4 hoje · pode dar a partir de 14:30", prn: true, steps: ["Só se ela sentir dor ou tiver febre.", "Confira a hora da última dose antes de dar.", "No máximo 4 doses por dia."], lead: "Só se necessário. Já foi dada 1 de 4 vezes hoje.", history: hist(["Hoje, 09:40", "Dada por Joana, dor de cabeça"]) },
+];
+const done = [
+  ["07:05", "Losartana 50 mg", "Joana"], ["07:35", "Café da manhã", "Joana · aceitou 3/4, 200 ml"], ["09:10", "Banho de chuveiro", "Joana"],
+  ["10:05", "Sinais vitais", "Joana · pressão 13 por 8, glicemia 110"], ["12:05", "Almoço", "Joana · aceitou tudo"], ["12:10", "Metformina 850 mg", "Joana"],
+].map(([time, title, sub], i) => ({ id: 100 + i, time, title, sub, done: true, steps: [], history: [], lead: "Registrada por Joana." }));
+const all = [...tasks, ...done];
+const fixedEvents = [
+  { time: "06:00", title: "Joana iniciou o turno", soft: true }, { time: "11:20", title: "Visita do Pedro (neto)", soft: true },
+  { time: "14:00", title: "Joana encerrou o turno", sub: "Carla assumiu", soft: true },
+];
+const justDone = [];
+let selected = 1, screen = location.hash === "#diario" ? "diario" : "tarefas";
+
+const $ = (id) => document.getElementById(id);
+const pending = () => all.filter((t) => !t.done);
+const mobile = () => matchMedia("(max-width: 760px)").matches;
+
+function navLink(item, extra = "") {
+  const [icon, label, target, count] = item;
+  const current = target === screen ? ' aria-current="page"' : "";
+  return `<a href="#${target || ""}" data-go="${target || ""}"${current}>${ICON(icon)}<span>${label}</span>${count ? `<span class="count">${count}</span>` : ""}</a>`;
+}
+function renderNav() {
+  $("menu").innerHTML = MENU.map((m, i) => (i === 4 ? '<div class="gap"></div>' : "") + navLink(m)).join("");
+  $("tabbar").innerHTML = TABS.map((m) => navLink(m)).join("");
+}
+
+function rowHtml(t) {
+  const cls = ["row", t.done && "done", t.late && "late", t.id === selected && "sel"].filter(Boolean).join(" ");
+  return `<div class="${cls}">
+    <button class="check" data-done="${t.id}" aria-label="Marcar ${t.title} como feito"><i><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></i></button>
+    <button class="pick" data-pick="${t.id}"><span class="time">${t.time}</span><span><b>${t.title}</b><small>${t.sub || ""}</small></span></button>
+  </div>`;
+}
+function group(label, items, cls = "") {
+  return items.length ? `<div class="group"><h2 class="${cls}">${label}</h2>${items.map(rowHtml).join("")}</div>` : "";
+}
+function renderList() {
+  const open = pending();
+  const total = all.length - 1;
+  const finished = all.filter((t) => t.done).length;
+  $("listBody").innerHTML =
+    group("Atrasadas", open.filter((t) => t.late), "late") +
+    group("Hoje", open.filter((t) => !t.late && !t.prn)) +
+    group("Se necessário", open.filter((t) => t.prn)) +
+    group(`Feitas · ${finished}`, all.filter((t) => t.done).reverse());
+  $("count").textContent = `${finished} de ${total} feitas`;
+  $("bar").style.width = `${(finished / total) * 100}%`;
+}
+
+function renderDetail() {
+  const t = all.find((x) => x.id === selected);
+  if (!t) return ($("detail").innerHTML = '<p class="empty">Nada selecionado.</p>');
+  const state = t.done ? ["ok", `Feita às ${t.time}`] : t.late ? ["late", `Atrasada · era para ${t.time}`] : t.prn ? ["", "Se necessário"] : ["", `Hoje às ${t.time}`];
+  const label = t.prn ? "Registrar que dei" : t.med ? "Registrar que dei" : "Marcar como feito";
+  const actions = t.done
+    ? `<button class="btn" disabled>${ICON("check")} Feita</button>`
+    : `<button class="btn" data-done="${t.id}">${label}</button><button class="btn ghost" id="noteToggle">Adicionar observação</button>`;
+  $("detail").innerHTML = `<div class="detail-in">
+    <button class="back" id="back">${ICON("back")} Tarefas</button>
+    <p class="status ${state[0]}">${state[1]}</p>
+    <h2 class="title">${t.title}</h2>
+    <p class="lead">${t.lead}</p>
+    <div class="actions">${actions}</div>
+    <textarea class="note" id="note" placeholder="O que você notou? (opcional)"></textarea>
+    ${t.steps.length ? `<div class="section"><h3>Como fazer</h3><ol class="steps">${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol></div>` : ""}
+    ${t.history.length ? `<div class="section"><h3>Últimas vezes</h3><ul class="history">${t.history.map(([w, d]) => `<li><span>${w}</span><b style="font-weight:500">${d}</b></li>`).join("")}</ul></div>` : ""}
+  </div>`;
+}
+
+function renderDiary() {
+  const repositioned = all[0].done;
+  const doneCount = all.filter((t) => t.done).length;
+  const late = pending().filter((t) => t.late).length;
+  $("story").innerHTML = `Manhã tranquila. Tomou os remédios no horário e comeu bem no almoço. ` +
+    (repositioned ? "A mudança de posição das 14:00 foi feita." : "<em>A mudança de posição das 14:00 ainda não foi feita.</em>");
+  $("facts").innerHTML = `<div><b>${doneCount}</b><span>tarefas feitas</span></div>
+    <div><b>${pending().filter((t) => !t.prn).length}</b><span>ainda por fazer hoje</span></div>
+    <div class="${late ? "warn" : ""}"><b>${late}</b><span>atrasada${late === 1 ? "" : "s"}</span></div>`;
+  const doneEvents = all.filter((t) => t.done && t.id >= 100).map((t) => ({ time: t.time, title: t.title, sub: t.sub }));
+  const events = [...fixedEvents, ...doneEvents].sort((a, b) => a.time.localeCompare(b.time));
+  const nowItems = justDone.map((t) => ({ time: "16:20", title: t.title, sub: "Carla · agora", fresh: true }));
+  const next = pending().find((t) => !t.prn && !t.late);
+  const rows = [
+    ...nowItems.reverse(),
+    ...(next ? [{ time: next.time, title: next.title, sub: "Próxima tarefa", next: true, soft: true }] : []),
+    ...events.reverse(),
+  ];
+  $("timeline").innerHTML = rows.map((e) => `<li class="${e.next ? "next" : ""}"><span class="t">${e.time}</span><span class="dot"><i class="${e.fresh ? "new" : e.soft ? "soft" : ""}"></i></span><div><b>${e.title}</b>${e.sub ? `<small>${e.sub}</small>` : ""}</div></li>`).join("");
+}
+
+function show(name) {
+  screen = name;
+  $("tarefas").classList.toggle("on", name === "tarefas");
+  $("diario").classList.toggle("on", name === "diario");
+  document.body.classList.remove("in-detail");
+  $("tarefas").classList.remove("show-detail");
+  renderNav();
+  if (name === "diario") renderDiary();
+  scrollTo(0, 0);
+}
+function select(id, open) {
+  selected = id;
+  renderList(); renderDetail();
+  if (open && mobile()) { $("tarefas").classList.add("show-detail"); document.body.classList.add("in-detail"); scrollTo(0, 0); }
+}
+function complete(id) {
+  const t = all.find((x) => x.id === id);
+  if (!t || t.done) return;
+  t.done = true; t.sub = "Carla · agora"; t.time = t.time || "16:20";
+  justDone.push(t);
+  all.splice(all.indexOf(t), 1); all.push(t);
+  const nextTask = pending().find((x) => !x.prn);
+  selected = mobile() ? id : nextTask ? nextTask.id : id;
+  if (mobile()) { $("tarefas").classList.remove("show-detail"); document.body.classList.remove("in-detail"); }
+  renderList(); renderDetail();
+}
+
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go) { e.preventDefault(); return go.dataset.go ? show(go.dataset.go) : null; }
+  const check = e.target.closest("[data-done]");
+  if (check) return complete(+check.dataset.done);
+  const pick = e.target.closest("[data-pick]");
+  if (pick) return select(+pick.dataset.pick, true);
+  if (e.target.closest("#back")) { $("tarefas").classList.remove("show-detail"); document.body.classList.remove("in-detail"); }
+  if (e.target.closest("#noteToggle")) { const n = $("note"); n.classList.toggle("on"); if (n.classList.contains("on")) n.focus(); }
+});
+
+// Ordem: marcar feita move para o fim de "all"; a lista de feitas mostra a mais recente primeiro.
+renderNav(); renderList(); renderDetail(); show(screen);
+</script>
+</body>
+</html>

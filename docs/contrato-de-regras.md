@@ -10,7 +10,7 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 
 ## 1. Pessoas, papéis e consentimento
 
-1. Uma conta por pessoa. Papéis por paciente, acumuláveis: responsável, cuidador, familiar.
+1. Uma conta por pessoa. Papéis por paciente, acumuláveis: responsável, cuidador, familiar. Todo familiar e todo responsável também é cuidador; quem só tem cuidador é profissional. Quem cria o paciente fica com os três.
 2. Só o responsável convida, edita papéis, edita o plano e monta a escala. Pode haver vários; o último não sai sem transferir o papel ou excluir o paciente.
 3. Toda permissão é conferida no servidor, em cada operação e em cada ferramenta da IA.
 4. Convite vale 7 dias, é de uso único e vale para a conta que abrir o link, seja o contato e-mail ou telefone ★.
@@ -35,14 +35,14 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 ## 3. Tarefas e registros
 
 1. Estados: pendente, feito, parcial ★, não feito, não observado ★. Atrasado é calculado.
-2. Parcial, não feito e não observado exigem motivo.
+2. Parcial, não feito e não observado exigem motivo. Em feito o motivo é opcional: é o do atraso.
 3. Tolerância de atraso é a do plano ★ (padrão 60 min para medicação, 30 min para o resto).
-4. ★ Responsável, cuidador e familiar registram cuidado a qualquer hora. Sem turno, o registro é marcado "fora do turno"; o de familiar mostra "registrado por familiar". O familiar registra e pode iniciar turno, mas não altera o plano.
+4. ★ Responsável, cuidador e familiar registram cuidado a qualquer hora. Sem turno, o registro é marcado "fora do turno"; o de familiar mostra "registrado por familiar". Sem ser responsável, ninguém altera o plano, salvo a tarefa de um dia só: qualquer membro adiciona, e muda ou apaga quem criou ou o responsável. Ela não gera mudança de plano nem aviso.
 5. Guardar a hora do fato e a hora do lançamento. Hora futura não vale.
 6. Retroativo: até 24 h ★, contadas da hora do fato até o lançamento no aparelho, não até o envio. Os prazos de correção também usam a hora do lançamento. Mais antigo, só o responsável.
 7. Correção: o autor até 24 h ★; depois só o responsável. Sempre com motivo, valor anterior guardado e marca "corrigido".
 8. Desfazer é exclusão lógica ★, com prazo conferido no servidor.
-9. Foto pode ser anexada a um registro (lesão, pele) ★. Veem responsável e cuidadores; o familiar vê as que ele mesmo enviou. Sem mapa corporal na v1.
+9. Foto pode ser anexada a um registro (lesão, pele) ★. Veem todos que estão no cuidado. Sem mapa corporal na v1.
 10. Uma dose tem um só registro ativo. O reenvio do mesmo registro não duplica. Dois registros diferentes da mesma dose seguem a seção 10 (offline).
 11. ★ Relato de situação desagradável (seção 9): o autor corrige ou apaga em até 24 h; o relato fica enquanto o paciente existir.
 
@@ -54,8 +54,8 @@ Entra depois que o back-end estiver pronto.
 
 ## 5. Turnos, escala e passagem
 
-1. Turno começa ao escolher o paciente: "Vou cuidar agora" inicia; "Só olhar" não. Termina por botão, com confirmação ★. Responsável, familiar e cuidador podem iniciar quando forem cuidar ★. A escala continua só para quem tem papel de cuidador.
-2. Iniciar até 30 min antes. Fora da escala é permitido; o aviso ao responsável só existe quando quem inicia tem papel de cuidador ★.
+1. Turno começa ao escolher o paciente: "Vou cuidar agora" inicia; "Só olhar" não. Termina por botão, com confirmação ★. Responsável, familiar e cuidador podem iniciar quando forem cuidar ★. Todos no cuidado podem ser escalados.
+2. Iniciar até 30 min antes. Fora da escala é permitido; o aviso ao responsável só existe quando quem inicia é profissional ★.
 3. Uma pessoa fica em turno com um paciente por vez ★. Turno esquecido encerra sozinho 2 h após o previsto ★, com passagem montada pelo sistema. Turno sem fim previsto encerra sozinho 12 h após o início ★, do mesmo modo.
 4. O turno noturno pertence ao dia em que começou. Horários no fuso do paciente.
 5. Cuidador vê "Minha agenda" e todo horário vago dos pacientes dele, para se prontificar, sem nomes de outras pessoas. O vago aparece sozinho, sem o responsável precisar oferecer.
@@ -74,14 +74,14 @@ Chegam na Caixa de entrada e como **notificação push**, mesmo com o app fechad
 
 | Situação | Quem recebe | Quando |
 |---|---|---|
-| ★ Lembrete de dose | Quem está em turno; sem turno, os cuidadores; sem cuidador, o responsável | No horário |
+| ★ Lembrete de dose | Quem está em turno; sem turno, os profissionais; sem profissional, o responsável | No horário |
 | Atraso | O mesmo de cima; depois o responsável | Fim da tolerância; 30 min depois |
 | ★ Medicação não dada | Responsável | Na hora |
 | Ocorrência | Responsável e familiar | Na hora |
 | ★ Novo relato (sem o texto no push) | Responsável | Na hora |
 | Turno não iniciado | Cuidador e responsável | 30 min depois |
 | Turno sem confirmação | Cuidador; responsável | 24 h antes; 12 h antes |
-| ★ Turno vago | Cuidadores | No resumo do dia; na hora, se começar em menos de 24 h |
+| ★ Turno vago | Profissionais; sem profissional, o responsável. Nunca com uma pessoa só | No resumo do dia; na hora, se começar em menos de 24 h |
 | ★ Mudança de medicação | Cuidadores | Na hora |
 | ★ Dúvida ou sugestão; resposta | Responsáveis; quem perguntou | Na hora |
 | ★ Item de Reposição | Todos os membros | Urgente: na hora; os demais, no resumo do dia |
@@ -124,7 +124,7 @@ Regras fixas, sem IA: a mesma medicação ou refeição não feita 3 vezes em 7 
 ## 9. Relatório, dados e exclusão
 
 1. ★ Tipos: **para o médico** (medicação, sinais, sintomas, perguntas), **para a família** (humor, comportamento, rotina, ocorrências, assuntos delicados), **do cuidado** (turnos, tarefas, passagens) e **de ocorrências** (quedas, emergências, episódios).
-2. Responsável e familiar geram; o familiar vê só os seus, cria e cancela o link deles, e o relatório do cuidado de quem não cuida sai sem passagens. O link de quem perde o acesso é cancelado. Período de até 90 dias. Saída em PDF ou link revogável de 7 dias, com "Li e conferi" antes de entregar.
+2. Responsável e familiar geram; o familiar vê só os seus, cria e cancela o link deles. O link de quem perde o acesso é cancelado. Período de até 90 dias. Saída em PDF ou link revogável de 7 dias, com "Li e conferi" antes de entregar.
 3. ★ Um agente monta o relatório com uma base de conhecimento por tipo (o que incluir, ordem e tom). Ele só usa registros do paciente, com fonte; números são calculados pelo servidor. Sem diagnóstico, sem julgar ninguém, sem apontar coincidências entre registros e sem fotos.
 3a. ★ **Relatos:** quem quiser registrar um comportamento ou situação desagradável conta ao assistente, que grava (nível 2): mostra o que entendeu (o que houve, quando e, se a pessoa disser, quem estava envolvido), com as palavras de quem contou, e permite desfazer. Não há tela nem formulário próprio. Veem o autor e o responsável. No relatório da família, entra só o que quem gera marcar, com autor e data, sem reescrever o relato; só esses são os assuntos delicados. O responsável citado também vê.
 4. Conversas e relatórios ficam 12 meses ★; a auditoria, enquanto o paciente existir.

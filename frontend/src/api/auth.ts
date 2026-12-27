@@ -1,4 +1,5 @@
 import { wipe } from '../offline/db.ts'
+import { leavePush } from '../offline/push.ts'
 import { loadPatients, type Role } from './care.ts'
 import { api, hasCode } from './http.ts'
 import {
@@ -78,6 +79,16 @@ export async function requestPasswordReset(email: string) {
   await send('/auth/password-reset', jsonInit('POST', { email }))
 }
 
+// Trocar a senha encerra todas as sessões no servidor: a daqui sai junto. A
+// fila do aparelho fica para quem entrar de novo com a mesma conta.
+export async function resetPassword(token: string, password: string) {
+  await send(
+    '/auth/password-reset/confirm',
+    jsonInit('POST', { token, password }),
+  )
+  clearSession()
+}
+
 export async function confirmEmail(token: string) {
   await send('/auth/confirm-email', jsonInit('POST', { token }))
 }
@@ -93,6 +104,7 @@ export const firstName = ({ name }: Pick<User, 'name'>) => name.split(' ')[0]
 // refeita na próxima abertura.
 export async function signOut() {
   await wipe().catch(() => {})
+  await leavePush().catch(() => {})
   await revokeSession()
   await wipe().catch(() => {})
   clearSession()

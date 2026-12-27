@@ -1,0 +1,20 @@
+const S=storage,c=S.c;
+const b=S.board('Computador · Hoje',0,1000,1440,900,c.linen);
+S.box(b,'menu',0,0,232,900,{fill:c.ink});S.txt(b,'Zelar',28,24,120,36,22,700,c.white);
+let y=88;[['Dia a dia',[['Hoje','sun'],['Escala','cal'],['Avisos','bell'],['Passagem de turno','swap']]],['Cuidado',[['Plano de cuidados','clip'],['Reposição','cart'],['Relatório','file']]],['Pessoas',[['Ficha','user'],['Família e cuidadores','users']]]].forEach(([g,it])=>{S.txt(b,g,28,y,180,24,13,500,c.field);y+=30;it.forEach(([l,i])=>{const a=l==='Hoje';if(a)S.box(b,'item ativo',12,y,208,42,{fill:c.white,op:.12,r:12});S.icon(b,i,28,y+11,20,a?c.white:c.field,1.8);S.txt(b,l,60,y,160,42,15,a?600:500,a?c.white:c.field);y+=44;});y+=16;});
+S.txt(b,'Joana Ribeiro',28,836,180,24,15,600,c.white);S.txt(b,'Em turno até 19:00',28,858,180,20,13,500,c.field);
+
+S.txt(b,'Dona Maria',272,20,110,44,17,600,c.ink);S.icon(b,'down',374,33,18,c.ink);
+S.btn(b,'Encerrar turno',722,20,146,44,'second');S.btn(b,'Emergência',878,20,138,44,'red','siren');
+S.txt(b,'Bom dia, Joana.',272,96,500,42,30,600,c.ink);S.txt(b,'Sábado, 26 de dezembro',272,138,400,24,16,500,c.gray);
+S.now(b,272,186,744,150);
+S.icon(b,'alert',272,479,18,c.warnText);S.txt(b,'1 atrasada: Omeprazol, das 07:00',300,466,400,44,16,600,c.warnText);S.btn(b,'Resolver',916,466,100,44,'second');S.line(b,272,520,744);
+[['08:30','Medir pressão'],['09:00','Banho'],['12:00','Almoço'],['14:00','Colírio, 1 gota em cada olho'],['15:30','Lanche da tarde'],['19:00','Jantar']].forEach(([h,t],n)=>S.row(b,272,521+n*49,744,h,t));
+S.txt(b,'2 feitas',272,820,200,48,16,500,c.gray);S.icon(b,'down',988,834,20,c.gray);
+S.box(b,'divisa',1056,0,1,900,{fill:c.rule});
+S.txt(b,'Assistente',1084,20,200,44,17,600,c.ink);S.box(b,'botão recolher',1372,20,44,44);S.icon(b,'right',1396,32,20,c.ink);
+S.said(b,'Pinguei o colírio às 7:45',96,222,44,1436);
+S.saved(b,1080,156,336,'check','Colírio feito, 07:45','Previsto para 06:00','Desfazer');
+S.txt(b,'Por que atrasou?',1080,240,336,28,17,600,c.ink);
+S.btn(b,'Estava dormindo',1080,278,146,44,'chip');S.btn(b,'Não quis na hora',1236,278,152,44,'chip');S.btn(b,'Esqueci',1080,332,92,44,'chip');S.btn(b,'Outro motivo',1182,332,126,44,'chip');
+S.composer(b,1080,824,336);

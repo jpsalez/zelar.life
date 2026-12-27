@@ -11,7 +11,6 @@ type PatientItem = {
   assistantOff: boolean
   consentRevoked: boolean
   deleteAt?: string // ISO; exclusão pedida, ainda dá para desfazer
-  hadShift?: boolean // já fez um turno com o paciente: lê as próprias passagens
   timeZone?: string // IANA, "America/Sao_Paulo"; o "hoje" e as horas são nele
 }
 
@@ -19,15 +18,20 @@ export type Patient = PatientItem & { role: Role }
 
 export const ROLE_LABELS: Record<Role, string> = {
   caregiver: 'Cuidador',
-  responsible: 'Familiar responsável',
+  responsible: 'Responsável',
   family: 'Familiar',
 }
 
-// Com papéis somados, o app usa o que mais pode.
+// Todo familiar também é cuidador; sem `family`, a pessoa é profissional.
+export const describeWho = (roles: Role[]) =>
+  `${roles.includes('family') ? 'Da família' : 'Profissional'}${
+    roles.includes('responsible') ? ', organiza o cuidado' : ''
+  }`
+
+// Com papéis somados: quem organiza, quem é da família ou o profissional.
 const mainRole = (roles: Role[]): Role =>
-  (['responsible', 'caregiver'] as const).find((role) =>
-    roles.includes(role),
-  ) ?? 'family'
+  (['responsible', 'family'] as const).find((role) => roles.includes(role)) ??
+  'caregiver'
 
 // `null` até a primeira resposta. Sempre um objeto novo a cada mudança.
 type PatientList = { patients: Patient[] | null; error: string }

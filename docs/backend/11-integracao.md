@@ -459,7 +459,7 @@ O que o back-end passou a oferecer e o que o front precisa mudar em cada item. D
 7. **Aviso duplicado.** Nada a mudar: a Caixa passa a ter um pedido pendente por turno e pessoa. O aviso da série some quando chega o primeiro "Turno sem confirmação" dela. Ação nova: o "Turno sem confirmação" de um dia de série traz `confirm_following` em `actions` (terceira, depois de `confirm_shift` e `decline_shift`); mostrar como "Confirmar este e os seguintes" e enviar por `POST /inbox/{id}/actions` como as outras.
 8. **Limite de relatórios.** Nada a mudar: a espera com `in_progress` e o reenvio do mesmo id não gastam mais o limite.
 9. **Lista de relatórios.** Cada item traz `reviewedAt` e `linkExpiresAt` (opcionais), que o front já lê.
-10. **Familiar que já cuidou.** O item de `GET /patients` traz `hadShift`: mostrar "Passagem de turno" no menu ao familiar com `hadShift: true`.
+10. **Passagem no menu.** Todo membro vê "Passagem de turno"; o `hadShift` saiu do contrato.
 11. **Mensagem de `consent_required` no link.** Nada a mudar: o texto do servidor já serve para a ação.
 
 ## 7.4, como ficou
@@ -667,7 +667,6 @@ O front passou a usar o que a seção "Faltas da API fechadas depois da 7.2" des
 - **"Sem cuidador fixo":** quarta opção de "Precisa de companhia" na Ficha. Grava `noCoverage: true` com `coverage: []`; as outras opções gravam `noCoverage: false`.
 - **Convite aberto por quem já entrou:** `declined` tem título próprio ("Você recusou este convite"). `alreadyMember` vem da API: a leitura vai com o token e, sem o campo na resposta, renova a sessão e repete. O contorno por nome saiu.
 - **Série:** "Confirmar" num dia de série, na Escala, pergunta "Só este turno" ou "Este e os próximos" (`scope` no corpo). Na Caixa, `confirm_following` aparece como "Confirmar este e os seguintes".
-- **`hadShift`:** o familiar que já cuidou vê "Passagem de turno" no menu; a lista de pacientes é lida de novo quando ele inicia um turno.
 - Lista de relatórios e mensagem de `consent_required`: nada a mudar; conferidos contra a API.
 
 **Ainda falta**

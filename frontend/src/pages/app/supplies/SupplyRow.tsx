@@ -7,6 +7,7 @@ type SupplyRowProps = {
   supply: Supply
   userId: string
   busy: boolean
+  selected: boolean // aberto ao lado, ou o que acabou de mudar
   onOpen: () => void
   onAct: () => void // "Eu compro" ou, no item assumido, "Chegou"
 }
@@ -16,35 +17,38 @@ export default function SupplyRow({
   supply,
   userId,
   busy,
+  selected,
   onOpen,
   onAct,
 }: SupplyRowProps) {
-  const { claimedBy } = supply
+  const { claimedBy, urgent, quantity, unsent } = supply
   const claimed = supply.status === 'claimed'
+  const buyer =
+    claimed &&
+    claimedBy &&
+    `${whoOf(claimedBy, userId)} ${claimedBy.id === userId ? 'compra' : 'vai comprar'}`
+  const line = [
+    urgent && 'Urgente',
+    buyer || quantity,
+    unsent && 'aguardando envio',
+  ]
+    .filter(Boolean)
+    .join(', ')
 
   return (
-    <li className={styles.row}>
+    <li className={styles.row} aria-current={selected || undefined}>
       <button type="button" className={styles.open} onClick={onOpen}>
         <span className={styles.title}>{supply.title}</span>
-        {supply.urgent && (
-          <span className={styles.urgent}>
-            <CircleAlert size={16} aria-hidden />
-            Urgente
+        {line && (
+          <span className={urgent ? styles.urgent : styles.line}>
+            {urgent && <CircleAlert size={16} aria-hidden />}
+            {line}
           </span>
         )}
-        {supply.quantity && (
-          <span className={styles.line}>{supply.quantity}</span>
-        )}
-        {claimed && claimedBy && (
-          <span className={styles.line}>
-            {whoOf(claimedBy, userId)} vai comprar
-          </span>
-        )}
-        {supply.unsent && <span className={styles.line}>aguardando envio</span>}
       </button>
       <button
         type="button"
-        className={`button button-secondary ${styles.action}`}
+        className={`text-action ${styles.action}`}
         disabled={busy}
         onClick={onAct}
       >

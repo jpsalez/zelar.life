@@ -28,31 +28,37 @@ public static class PlanEndpoints
     private static void MapItems<TData>(RouteGroupBuilder items, PlanItemKind kind)
         where TData : PlanData
     {
-        items.Requires(Permission.Edit);
+        // Na rotina, quem pode mais é decidido ao gravar: a de um dia só é de qualquer membro.
+        var write = kind == PlanItemKind.Routine ? Permission.RecordCare : Permission.Edit;
         items.MapPost("", (
             Guid patientId, [SkipValidation] NewPlanItem<TData> request, ClaimsPrincipal principal, ZelarDbContext database,
             TimeProvider clock, CancellationToken cancellationToken) =>
-            CreateAsync(patientId, kind, request, principal.UserId(), database, clock, cancellationToken));
+            CreateAsync(patientId, kind, request, principal.UserId(), database, clock, cancellationToken))
+            .Requires(write);
         items.MapPut("/{itemId:guid}", (
             Guid patientId, Guid itemId, [SkipValidation] PlanItemChange<TData> request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
-            UpdateAsync(patientId, kind, itemId, request, principal.UserId(), database, clock, cancellationToken));
+            UpdateAsync(patientId, kind, itemId, request, principal.UserId(), database, clock, cancellationToken))
+            .Requires(write);
         items.MapPost("/{itemId:guid}/suspend", (
             Guid patientId, Guid itemId, SuspendRequest request, ClaimsPrincipal principal, ZelarDbContext database,
             TimeProvider clock, CancellationToken cancellationToken) =>
             ChangeStatusAsync(
                 patientId, kind, itemId, request.Version, request.EffectiveFrom, request.Reason.Trim(),
-                principal.UserId(), database, clock, cancellationToken));
+                principal.UserId(), database, clock, cancellationToken))
+            .Requires(Permission.Edit);
         items.MapPost("/{itemId:guid}/reactivate", (
             Guid patientId, Guid itemId, ReactivateRequest request, ClaimsPrincipal principal,
             ZelarDbContext database, TimeProvider clock, CancellationToken cancellationToken) =>
             ChangeStatusAsync(
                 patientId, kind, itemId, request.Version, request.EffectiveFrom, null, principal.UserId(), database,
-                clock, cancellationToken));
+                clock, cancellationToken))
+            .Requires(Permission.Edit);
         items.MapDelete("/{itemId:guid}", (
             Guid patientId, Guid itemId, uint version, ClaimsPrincipal principal, ZelarDbContext database,
             TimeProvider clock, CancellationToken cancellationToken) =>
-            DeleteAsync(patientId, kind, itemId, version, principal.UserId(), database, clock, cancellationToken));
+            DeleteAsync(patientId, kind, itemId, version, principal.UserId(), database, clock, cancellationToken))
+            .Requires(write);
     }
 
     private static async Task<CarePlan> GetAsync(
@@ -112,8 +118,14 @@ public static class PlanEndpoints
         PlanItemKind kind, PlanItemVersion version, PlanItemVersion? previous, string by)
     {
         const string Suspended = "Suspenso";
-        var after = PlanText.Describe(PlanQueries.Read(kind, version.Data));
-        var before = previous is null ? null : PlanText.Describe(PlanQueries.Read(kind, previous.Data));
+        var data = PlanQueries.Read(kind, version.Data);
+        var earlier = previous is null ? null : PlanQueries.Read(kind, previous.Data);
+        // Mudou o nome, a dose ou o tipo: os dois lados precisam dizer qual era.
+        var renamed = earlier is not null && PlanText.Identity(earlier) != PlanText.Identity(data);
+        string Side(PlanData side) =>
+            renamed ? $"{PlanText.Identity(side)}: {PlanText.Describe(side)}" : PlanText.Describe(side);
+        var after = Side(data);
+        var before = earlier is null ? null : Side(earlier);
         (string? Before, string? After) entry = version.Action switch
         {
             PlanAction.Created => (null, after),

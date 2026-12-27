@@ -14,7 +14,8 @@ public sealed class ScriptedTranscriber : ITranscriber
     /// <summary>Recebe o prazo da chamada.</summary>
     public Func<CancellationToken, Task<string>> Answer { get; set; } = _ => Task.FromResult(Heard);
 
-    public async Task<string> TranscribeAsync(Stream audio, string mimeType, CancellationToken cancellationToken)
+    public async Task<string> TranscribeAsync(
+        Stream audio, string mimeType, int? seconds, CancellationToken cancellationToken)
     {
         using var copy = new MemoryStream();
         await audio.CopyToAsync(copy, cancellationToken);

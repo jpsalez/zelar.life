@@ -37,7 +37,7 @@ export default function GenerationFailure({
           </button>
           <button
             type="button"
-            className={patientStyles.textButton}
+            className="text-action"
             onClick={() => onRetry(attempt)}
           >
             Tentar de novo

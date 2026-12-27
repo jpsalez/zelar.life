@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Assistant;
@@ -47,6 +48,15 @@ public sealed partial class PatientTests
             UpdatedAt = _clock.Now,
         };
         database.Add(account);
+        database.Add(new PatientFact
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = patientId,
+            AuthorUserId = userId,
+            Text = "Gosta de rádio",
+            Via = AuditVia.Form,
+            CreatedAt = _clock.Now,
+        });
         database.Add(new AgentAction
         {
             Id = Guid.CreateVersion7(),
@@ -65,7 +75,7 @@ public sealed partial class PatientTests
             PatientId = patientId,
             UserId = userId,
             MessageId = Guid.CreateVersion7(),
-            Tool = "propose_memory_change",
+            Tool = "propose_plan_change",
             Command = "{}",
             ExpiresAt = _clock.Now.AddDays(30),
         });
@@ -110,6 +120,28 @@ public sealed partial class PatientTests
             ShiftStart = _clock.Now,
         };
         database.Add(handoff);
+        database.Add(new HandoffAudio
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = shift.PatientId,
+            ShiftId = shift.Id,
+            AuthorUserId = shift.UserId,
+            ContentType = "audio/webm",
+            SizeBytes = 8,
+            Seconds = 1,
+            StorageKey = "a",
+            CreatedAt = _clock.Now,
+            ReceivedAt = _clock.Now,
+        });
+        database.Add(new HandoffNote
+        {
+            Id = Guid.CreateVersion7(),
+            PatientId = shift.PatientId,
+            ShiftId = shift.Id,
+            AuthorUserId = shift.UserId,
+            Text = "Dormiu bem",
+            CreatedAt = _clock.Now,
+        });
         database.Add(new HandoffAck
         {
             HandoffId = handoff.Id,
@@ -153,6 +185,8 @@ public sealed partial class PatientTests
             await database.ShiftSeries.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.ShiftRequests.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             await database.Handoffs.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.HandoffAudios.CountAsync(entity => entity.PatientId == patientId, Cancellation),
+            await database.HandoffNotes.CountAsync(entity => entity.PatientId == patientId, Cancellation),
             // Sem PatientId: contam também as linhas órfãs.
             await database.HandoffAcks.CountAsync(
                 ack => !database.Handoffs.Any(

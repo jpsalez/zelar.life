@@ -5,7 +5,6 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Plan;
-using Zelar.Api.Modules.Shifts;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Patients;
@@ -46,16 +45,7 @@ public static class PatientEndpoints
             from consent in consents.DefaultIfEmpty()
             orderby patient.CreatedAt
             select new { patient, membership, consent }).ToListAsync(cancellationToken);
-        var worked = await database.Shifts
-            .Where(shift => shift.UserId == userId && shift.StartedAt != null)
-            .Select(shift => shift.PatientId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        return
-        [
-            .. rows.Select(row => PatientListItem.From(
-                row.patient, row.membership, row.consent, worked.Contains(row.patient.Id))),
-        ];
+        return [.. rows.Select(row => PatientListItem.From(row.patient, row.membership, row.consent))];
     }
 
     private static async Task<IResult> CreateAsync(
@@ -99,7 +89,7 @@ public static class PatientEndpoints
         {
             UserId = userId,
             PatientId = patient.Id,
-            Roles = [Role.Responsible],
+            Roles = [Role.Responsible, Role.Caregiver, Role.Family],
             Relation = "Família",
             JoinedAt = now,
         };
@@ -124,7 +114,7 @@ public static class PatientEndpoints
         }
 
         return Results.Json(
-            PatientListItem.From(patient, membership, consent, hadShift: false),
+            PatientListItem.From(patient, membership, consent),
             statusCode: StatusCodes.Status201Created);
     }
 
@@ -144,8 +134,7 @@ public static class PatientEndpoints
             cancellationToken);
         return patient.CreatedByUserId == userId && membership is not null
             ? PatientListItem.From(
-                patient, membership, await PatientAccess.FindConsentAsync(database, patientId, cancellationToken),
-                await ShiftRules.HadShiftAsync(database, userId, patientId, cancellationToken))
+                patient, membership, await PatientAccess.FindConsentAsync(database, patientId, cancellationToken))
             : throw ClientIds.InUse();
     }
 

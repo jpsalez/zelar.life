@@ -15,25 +15,24 @@ public static class RecordMarks
         ZelarDbContext database, CareRecord record, Dose? dose, List<CareRecord> others, string? overLimitReason,
         RecordOrigin origin, CancellationToken cancellationToken)
     {
-        MarkDuplicate(record, others);
+        record.IsDuplicate = others.Count > 0;
         MarkPlanChanged(record, dose);
         MarkClock(record, origin);
         await MarkOverLimitAsync(database, record, dose, overLimitReason, origin, cancellationToken);
     }
 
-    private static void MarkDuplicate(CareRecord record, List<CareRecord> others)
+    /// <summary>Põe ou tira a marca de dose dupla; o app baixa de novo o que mudou.</summary>
+    public static void MarkDoubleDose(CareRecord record, bool doubled, DateTimeOffset now)
     {
-        record.IsDuplicate = others.Count > 0;
-        if (record is not { IsDuplicate: true, Type: RecordType.Medication })
+        if (record.Flags.Contains(RecordFlag.PossibleDoubleDose) == doubled)
         {
             return;
         }
 
-        foreach (var marked in others.Append(record))
-        {
-            AddFlag(marked, RecordFlag.PossibleDoubleDose);
-            marked.UpdatedAt = record.ReceivedAt;
-        }
+        record.Flags = doubled
+            ? [.. record.Flags, RecordFlag.PossibleDoubleDose]
+            : [.. record.Flags.Except([RecordFlag.PossibleDoubleDose])];
+        record.UpdatedAt = now;
     }
 
     /// <summary>

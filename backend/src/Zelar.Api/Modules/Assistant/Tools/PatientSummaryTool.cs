@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
@@ -17,8 +16,6 @@ public class PatientSummaryTool(ZelarDbContext database, TimeProvider clock) : Q
     protected override async Task<object> QueryAsync(Query query, CancellationToken cancellationToken)
     {
         var patient = query.Patient;
-        var memory = await Database.PatientMemories.AsNoTracking()
-            .SingleOrDefaultAsync(entity => entity.PatientId == patient.Id, cancellationToken);
         Database.AddAudit(
             patient.Id, query.Call.UserId, "view", nameof(Patient), patient.Id, query.Now,
             via: AuditVia.Assistant);
@@ -29,7 +26,6 @@ public class PatientSummaryTool(ZelarDbContext database, TimeProvider clock) : Q
             patient.Allergies,
             patient.Mobility,
             patient.Personality,
-            memory = memory?.Text,
         };
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { loadPatients } from '../../../api/care.ts'
 import { hasCode } from '../../../api/http.ts'
@@ -35,7 +35,17 @@ function periodError(from: string, to: string, today: string) {
   return ''
 }
 
-export default function ReportPeriod({ type }: { type: ReportType }) {
+type ReportPeriodProps = {
+  type: ReportType
+  onSaved?: () => void
+  children: ReactNode // a escolha do tipo, que some enquanto o relatório é montado
+}
+
+export default function ReportPeriod({
+  type,
+  onSaved,
+  children,
+}: ReportPeriodProps) {
   const { patient } = useAppContext()
   const navigate = useNavigate()
   const today = todayISO()
@@ -44,6 +54,7 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
   const [wantsAi, setWantsAi] = useState(true)
   const [running, setRunning] = useState<Attempt | null>(null)
   const [failure, setFailure] = useState<{
+    type: ReportType
     attempt: Attempt
     error: unknown
   } | null>(null)
@@ -51,7 +62,7 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
   const sentId = useRef('')
   // Cancelado tarde demais: o relatório já estava gravado.
   const [savedAnyway, setSavedAnyway] = useState(false)
-  // Quem saiu da tela não é levado ao relatório; ele fica em "Anteriores".
+  // Quem saiu da tela não é levado ao relatório; ele fica na lista.
   const onScreen = useRef(true)
 
   useEffect(() => {
@@ -83,12 +94,13 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
           sentId.current = id
         },
       )
+      onSaved?.()
       if (onScreen.current) navigate(`/relatorio/${report.id}`)
     } catch (error) {
       if (controller.signal.aborted) return
       // O papel mudou durante a geração.
       if (hasCode(error, 'conflict')) void loadPatients()
-      setFailure({ attempt, error })
+      setFailure({ type, attempt, error })
     } finally {
       if (request.current === controller) setRunning(null)
     }
@@ -99,14 +111,17 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
     setRunning(null)
     // Não achar é o normal: nada foi gravado.
     getReport(sentId.current).then(
-      () => setSavedAnyway(true),
+      () => {
+        setSavedAnyway(true)
+        onSaved?.()
+      },
       () => {},
     )
   }
 
   if (running) {
     return (
-      <>
+      <div className={styles.sheet}>
         <StatusMessage kind="loading" message="Montando o relatório…" />
         {!running.withoutAi && (
           <p className={patientStyles.soft}>
@@ -120,18 +135,20 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
         >
           Cancelar
         </button>
-      </>
+      </div>
     )
   }
 
   return (
-    <>
+    <div className={styles.sheet}>
+      {children}
+      <h3>Período</h3>
       <Segmented<Length>
         label="Período"
         options={[
           { value: '7', label: '7 dias' },
           { value: '30', label: '30 dias' },
-          { value: 'custom', label: 'Escolher' },
+          { value: 'custom', label: 'Escolher datas' },
         ]}
         value={length}
         onChange={(next) => {
@@ -168,7 +185,7 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
           onChange={setWantsAi}
         />
       )}
-      {failure && (
+      {failure?.type === type && (
         <GenerationFailure
           error={failure.error}
           attempt={failure.attempt}
@@ -176,7 +193,7 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
         />
       )}
       {savedAnyway && (
-        <p role="status">O relatório já foi gerado e está em "Anteriores".</p>
+        <p role="status">O relatório já foi gerado e está na lista.</p>
       )}
       <button
         type="button"
@@ -186,6 +203,11 @@ export default function ReportPeriod({ type }: { type: ReportType }) {
       >
         Gerar
       </button>
-    </>
+      {!withoutAi && (
+        <p className={`${patientStyles.soft} ${styles.center}`}>
+          Pode levar até um minuto e meio.
+        </p>
+      )}
+    </div>
   )
 }

@@ -6,8 +6,8 @@ namespace Zelar.Api.Modules.Plan;
 
 public static partial class PlanRules
 {
-    private const int MedicationTolerance = 60;
-    private const int RoutineTolerance = 30;
+    public const int MedicationTolerance = 60;
+    public const int RoutineTolerance = 30;
     private const int MaxTolerance = 24 * 60;
     // Sem teto, a conta de datas das tarefas estoura.
     private const int MaxMinIntervalHours = 7 * 24;
@@ -21,6 +21,17 @@ public static partial class PlanRules
     public static PlanItemVersion InForceOrFirst(IReadOnlyCollection<PlanItemVersion> versions, DateTimeOffset at) =>
         InForce(versions, at)
         ?? versions.Where(version => version.SupersededAt is null).MinBy(version => version.EffectiveFrom)!;
+
+    public static DateOnly? OnceDate(PlanData data) =>
+        data is RoutineItemData { Recurrence: Once once } ? once.Date : null;
+
+    /// <summary>A data da tarefa de um dia só; nula no que se repete. Um item nunca muda de um para o outro.</summary>
+    public static DateOnly? OnceDate(PlanItem item) =>
+        OnceDate(PlanQueries.Read(item.Kind, Latest(item.Versions).Data));
+
+    public static PlanItemVersion Latest(IEnumerable<PlanItemVersion> versions) =>
+        versions.Where(version => version.SupersededAt is null)
+            .MaxBy(version => (version.EffectiveFrom, version.PlanVersion))!;
 
     /// <summary>A próxima mudança agendada.</summary>
     public static PlanItemVersion? Upcoming(IEnumerable<PlanItemVersion> versions, DateTimeOffset now) =>
@@ -128,7 +139,11 @@ public static partial class PlanRules
                         break;
                 }
 
-                CheckDays(routine.Recurrence, "recurrence");
+                if (routine.Recurrence is not Once)
+                {
+                    CheckDays(routine.Recurrence, "recurrence");
+                }
+
                 if (routine.Type == RoutineType.Vitals)
                 {
                     CheckVitals(routine.Vitals);

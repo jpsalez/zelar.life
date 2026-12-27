@@ -27,7 +27,8 @@ public sealed partial class PatientTests
         var (joana, joanaId) = await AddNewMemberAsync(team.PatientId, Role.Caregiver);
         var familyId = Guid.Empty;
         await UsingDatabaseAsync(async database => familyId = await database.Memberships
-            .Where(member => member.PatientId == team.PatientId && member.Roles.Contains(Role.Family))
+            .Where(member => member.PatientId == team.PatientId && member.Roles.Contains(Role.Family)
+                && !member.Roles.Contains(Role.Responsible))
             .Select(member => member.UserId).SingleAsync(Cancellation));
         var scene = new Scene(team.PatientId, new()
         {
@@ -69,14 +70,14 @@ public sealed partial class PatientTests
         "medication" or "asNeeded" => AddRemedyAsync(scene, step),
         "routine" => AddRoutineAsync(scene, step),
         "profile" => SetAllergyAsync(scene.Client("responsible"), scene.PatientId, step.Allergies![0]),
-        "memory" => KeepMemoryAsync(scene, step.Text!),
+        "fact" => KeepFactAsync(scene, step.Text!),
         "shift" => ScheduleAsync(
             scene.Client("responsible"), scene.PatientId,
             NewShift(scene.People[step.Who!].Id, Local(step.Day, step.From), Local(step.Day, step.To))),
         "account" => AddAccountAsync(scene, step),
         "conversation" => AddConversationAsync(scene, step),
         "question" => AskResponsibleAsync(scene, step),
-        "otherPatient" => AddOtherPatientAsync(step.Name!),
+        "otherPatient" => AddOtherPatientAsync(step.Name!, step.Text),
         "supply" => AskSupplyAsync(scene, step),
         _ => throw new InvalidOperationException($"Passo desconhecido: {step.Type}"),
     };
@@ -127,9 +128,8 @@ public sealed partial class PatientTests
         scene.Items[step.Name!] = (item["id"]!.GetValue<string>(), false);
     }
 
-    private static async Task KeepMemoryAsync(Scene scene, string text) => await ReadAsync(
-        await scene.Client("responsible").PutAsJsonAsync(
-            Route(scene.PatientId, "memory"), new { text, version = 0 }, Cancellation));
+    private static async Task KeepFactAsync(Scene scene, string text) =>
+        await ReadAsync(await PostFactAsync(scene.Client("responsible"), scene.PatientId, text));
 
     /// <summary>Direto no banco: relato só se cria pela conversa.</summary>
     private Task AddAccountAsync(Scene scene, EvalSetup step) => UsingDatabaseAsync(async database =>
@@ -186,13 +186,18 @@ public sealed partial class PatientTests
         }
     }
 
-    private async Task AddOtherPatientAsync(string remedy)
+    private async Task AddOtherPatientAsync(string remedy, string? fact)
     {
         var (owner, _) = await SignUpAsync();
         var body = NewPatient();
         (body["fullName"], body["nickname"]) = ("João Pereira", "Seu João");
         var patient = await ReadAsync(await owner.PostAsJsonAsync("/api/v1/patients", body, Cancellation));
-        await AddItemAsync(owner, patient["id"]!.GetValue<Guid>(), "medications", NewMedication(remedy, "5 mg"));
+        var patientId = patient["id"]!.GetValue<Guid>();
+        await AddItemAsync(owner, patientId, "medications", NewMedication(remedy, "5 mg"));
+        if (fact is not null)
+        {
+            await ReadAsync(await PostFactAsync(owner, patientId, fact));
+        }
     }
 
     private async Task LeaveNoteAsync(Scene scene, string note)

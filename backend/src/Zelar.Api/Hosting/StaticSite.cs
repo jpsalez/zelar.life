@@ -3,10 +3,10 @@ namespace Zelar.Api.Hosting;
 /// <summary>O front compilado, em <c>wwwroot</c>, servido na mesma origem da API.</summary>
 public static class StaticSite
 {
-    // Sem script nem estilo embutido; a fonte vem do Google e o `blob:` é de imagem baixada pelo cliente da API.
+    // Sem script nem estilo embutido; a fonte vem do Google e o `blob:` é de imagem e áudio baixados pelo cliente da API.
     private const string ContentSecurityPolicy =
         "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-        + "img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+        + "img-src 'self' blob:; media-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
         + "frame-ancestors 'none'";
 
     private const string Index = "index.html";

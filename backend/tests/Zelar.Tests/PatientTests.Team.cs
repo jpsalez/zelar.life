@@ -266,7 +266,7 @@ public sealed partial class PatientTests
         await AssertErrorAsync(await AcceptAsync(client, invitation), HttpStatusCode.Conflict, "already_member");
 
         var item = Assert.Single((await GetAsync(client, "/api/v1/patients")).AsArray())!;
-        Assert.Equal("""["family"]""", item["roles"]!.ToJsonString());
+        Assert.Equal("""["caregiver","family"]""", item["roles"]!.ToJsonString());
         Assert.Equal("pending", (await GetAsync(client, InviteRoute(invitation)))["status"]!.GetValue<string>());
     }
 
@@ -293,12 +293,12 @@ public sealed partial class PatientTests
         var (client, userId) = await SignUpAsync();
         await AddMemberAsync(userId, patientId, Role.Responsible);
         var old = await InviteResponsibleAsync(owner, patientId);
-        await ReadAsync(await ChangeRolesAsync(owner, patientId, userId, "family"));
+        Assert.True((await ChangeRolesAsync(owner, patientId, userId, "family")).IsSuccessStatusCode);
 
         await AssertErrorAsync(await AcceptAsync(client, old), HttpStatusCode.Conflict, "already_member");
 
         var item = Assert.Single((await GetAsync(client, "/api/v1/patients")).AsArray())!;
-        Assert.Equal("""["family"]""", item["roles"]!.ToJsonString());
+        Assert.Equal("""["caregiver","family"]""", item["roles"]!.ToJsonString());
     }
 
     [Theory]
@@ -384,12 +384,12 @@ public sealed partial class PatientTests
             await owner.DeleteAsync(Route(patientId, $"members/{ownerId}"), Cancellation),
             HttpStatusCode.Conflict, "use_leave");
 
-        await ReadAsync(await ChangeRolesAsync(owner, patientId, userId, "responsible", "family"));
+        Assert.True((await ChangeRolesAsync(owner, patientId, userId, "responsible", "family")).IsSuccessStatusCode);
         var left = await owner.PostAsync(Route(patientId, "leave"), null, Cancellation);
 
         Assert.Equal(HttpStatusCode.NoContent, left.StatusCode);
         var member = Assert.Single((await GetAsync(client, Route(patientId, "members"))).AsArray())!;
-        Assert.Equal("""["responsible","family"]""", member["roles"]!.ToJsonString());
+        Assert.Equal("""["responsible","caregiver","family"]""", member["roles"]!.ToJsonString());
     }
 
     [Theory]
@@ -430,7 +430,7 @@ public sealed partial class PatientTests
         await AddMemberAsync(userId, patientId, Role.Responsible);
         var invitation = await InviteAsync(client, patientId);
 
-        await ReadAsync(await ChangeRolesAsync(owner, patientId, userId, "family"));
+        Assert.True((await ChangeRolesAsync(owner, patientId, userId, "family")).IsSuccessStatusCode);
 
         await AssertErrorAsync(await AcceptAsync(client, invitation), HttpStatusCode.Conflict, "invitation_invalid");
         await UsingDatabaseAsync(async database => Assert.True(await database.AuditEntries.AnyAsync(

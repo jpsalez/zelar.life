@@ -20,7 +20,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 | `PlanItem` | `PatientId`; `Kind` (`medication`, `routine`); `CreatedAt`, `CreatedByUserId`; `DeletedAt?`; `xmin` | índice `PatientId` |
 | `PlanItemVersion` | `PlanItemId`; `PlanVersion` int (o valor do contador do paciente nesta mudança); `EffectiveFrom`; `AnchorDate?` date (só em "a cada X horas", R14); `AuthorUserId`; `CreatedAt`; `Action` (`created`, `changed`, `suspended`, `reactivated`, `deleted`); `Status` (`active`, `suspended`); `SuspendedReason?`; `Data` jsonb; `SupersededAt?` | índice (`PlanItemId`, `EffectiveFrom`) |
 | `Patient.PlanVersion` | contador por paciente, em `Patient` (módulo `Patients`): sobe 1 a cada mudança de medicação ou rotina | |
-| `CareNote` | `PatientId`; `Kind` (`restriction`, `protocol`); `Title`; `Text` | índice `PatientId` |
+| `CareNote` | `PatientId`; `Kind` (`restriction`, `protocol`); `Title` (até 120); `Text` (até 2000); versão (`xmin`) | índice `PatientId` |
 | `Contact` | `PatientId`; `Kind` (`family`, `doctor`, `emergency`, `health_plan`, `pharmacy`); `Name`; `Phone`; `Note?`; `xmin` | índice `PatientId` |
 
 Os valores `health_plan`, `as_needed`, `every_day`, `before_meal` e afins mantêm o `_` dos tipos do front.
@@ -45,6 +45,9 @@ Base `/api/v1/patients/{patientId}`. `membro` = `View`; `resp.` = `Edit`. Além 
 | POST `/plan/{kind}/{id}/suspend` | resp. | `{reason, effectiveFrom, version}` | item | `already_suspended`, `conflict` |
 | POST `/plan/{kind}/{id}/reactivate` | resp. | `{effectiveFrom, version}` | item | `not_suspended`, `conflict` |
 | DELETE `/plan/{kind}/{id}` | resp. | `?version` | 204 | `delete_window_expired`, `conflict` |
+| POST `/plan/care-notes` | resp. | `{id?, kind, title, text}` | 201 `{id, kind, title, text, version}` | `consent_required` |
+| PUT `/plan/care-notes/{id}` | resp. | `{kind, title, text, version}` | o mesmo | `conflict`, `consent_required` |
+| DELETE `/plan/care-notes/{id}` | resp. | `?version` | 204 | `conflict`, `consent_required` |
 | POST `/contacts` | resp. | `{kind, name, phone, note?}` | 201 `Contact` | |
 | PUT `/contacts/{id}` | resp. | os mesmos e `version` | `Contact` | `conflict` |
 | DELETE `/contacts/{id}` | resp. | `?version` | 204 | `conflict` |
@@ -53,7 +56,7 @@ Respostas:
 
 - `CarePlan` = `{planVersion, medications, routines, notes, contacts}`.
 - Item = campos de `Data` mais `id`, `status`, `suspendedReason?`, `createdAt`, `effectiveFrom`, `version`, `upcoming?` (a próxima versão ainda não vigente). A 3.3 acrescenta `unseenChangeId?` nas medicações, para o cuidador.
-- `HistoryEntry` = `{id, at, effectiveFrom, by, what, before?, after?, reason?}`, com textos em pt-BR montados no servidor.
+- `HistoryEntry` = `{id, at, effectiveFrom, by, what, before?, after?, reason?}`, com textos em pt-BR montados no servidor. `before` e `after` trazem também os campos fora do padrão (via, período, tolerância, prescritor, observação, instruções, limites) e, se o nome, a dose ou o tipo mudou, começam por ele.
 
 `allergy_match` é 409 com `allergy` (o nome que bateu). Não grava; o front pergunta e reenvia com `confirmAllergy: true`.
 
@@ -118,7 +121,7 @@ Ajustes na fase 7: enviar `version`; tratar `allergy_match` (o front não tem o 
 - Uma mudança com vigência amanhã não altera a versão vigente hoje e aparece em `upcoming`; com o relógio adiantado, passa a valer.
 - `planVersion` sobe a cada mudança de medicação ou rotina.
 - Editar um item "a cada X horas" sem mexer no horário mantém a `AnchorDate`.
-- Cuidador e familiar leem plano e contatos e recebem 403 nas escritas e no Histórico.
+- Cuidador e familiar leem plano e contatos e recebem 403 nas escritas e no Histórico. Exceção: a rotina de um dia só (`recurrence: {kind: "once", date}`, data de hoje em diante), que qualquer membro cria e quem criou muda ou apaga; ela não vira rotina nem o contrário, não avisa ninguém e sai do `GET plan` depois do dia. No `GET plan`, ela traz `canEdit`, e nunca define limites críticos de sinais.
 
 **Testes obrigatórios**
 - `C2_2_Cuidador_nao_altera`, `C2_2_Familiar_nao_altera`, não membro recebe 404.
@@ -135,7 +138,7 @@ Ajustes na fase 7: enviar `version`; tratar `allergy_match` (o front não tem o 
 - **D2. Mudança "agora" com outra agendada:** contrato e spec silenciam. *Recomendo:* R5 (a mais nova vence), e o Histórico mostra as duas.
 - **D3. Vigência no passado:** o front não permite; nada proíbe. *Recomendo:* recusar mais de 5 min no passado.
 - **D4. O que a tela mostra com mudança agendada:** o mock mostra o valor novo na hora. *Recomendo:* o vigente, com `upcoming` indicado (a spec 15 pede os dois no aparelho).
-- **D5. Cuidados (`notes`):** o front só lê e não há formulário, logo nasceriam sempre vazios, embora o assistente use os protocolos. *Recomendo:* na 2.1 só a leitura; o usuário decide quando ganham escrita (spec 03, pergunta 3). A alergia da ficha não vira `CareNote`.
+- **D5. Cuidados (`notes`):** com escrita desde 27/12/2026 em `/plan/care-notes`, como os contatos, mas com consentimento. Não mudam a `planVersion`. O assistente os lê em `get_plan`. A alergia da ficha não vira `CareNote`.
 - **D6. Rotina "a cada X horas":** spec 03 e planejamento preveem; `plan.ts` não tem. O C2.5 não diz se vale só para remédio. *Recomendo:* não construir na v1.
 - **D7. Faixa normal dos sinais:** a spec 03 tem `normal` e `critical`; o front só `critical`. *Recomendo:* só `critical`.
 - **D8. Excluir item com registros nas primeiras 24 h** (spec 03, pergunta 1): *Recomendo:* permitir, por ser exclusão lógica; os registros ficam.

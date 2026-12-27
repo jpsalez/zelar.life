@@ -5,6 +5,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Records;
 
 namespace Zelar.Api.Modules.Plan;
 
@@ -25,15 +26,23 @@ public static class PlanWriter
         DateTimeOffset? requested, bool confirmAllergy, DateTimeOffset now, CancellationToken cancellationToken,
         Guid? id = null)
     {
-        var effectiveFrom = EffectiveFrom(requested, now);
+        var date = PlanRules.OnceDate(data);
+        // A tarefa de um dia só vale já: o dia dela está na própria regra.
+        var effectiveFrom = date is null ? EffectiveFrom(requested, now) : now;
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
+        var patient = await LockForChangeAsync(
+            database, userId, patientId, date is null ? Permission.Edit : Permission.RecordCare, cancellationToken);
         if (await database.WasCreatedAsync(patientId, userId, nameof(PlanItem), id, cancellationToken))
         {
             return await database.PlanItems.Include(item => item.Versions).SingleOrDefaultAsync(
                 item => item.Id == id && item.PatientId == patientId && item.Kind == kind && item.DeletedAt == null,
                 cancellationToken)
                 ?? throw ClientIds.InUse();
+        }
+
+        if (date is { } day)
+        {
+            CheckNotPast(day, patient, now);
         }
 
         if (!confirmAllergy)
@@ -62,10 +71,23 @@ public static class PlanWriter
         PlanData data, DateTimeOffset? requested, bool confirmAllergy, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var effectiveFrom = EffectiveFrom(requested, now);
+        var date = PlanRules.OnceDate(data);
+        var effectiveFrom = date is null ? EffectiveFrom(requested, now) : now;
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
-        var item = await FindAsync(database, patientId, kind, itemId, version, now, cancellationToken);
+        var (patient, item) = await LockOwnAsync(
+            database, userId, patientId, kind, itemId, version, date is not null, now, cancellationToken);
+        var onceDate = PlanRules.OnceDate(item);
+        if (date is null != onceDate is null)
+        {
+            throw new ApiError(
+                400, "validation", "Uma tarefa de um dia só não vira rotina, nem o contrário. Crie outra.");
+        }
+
+        if (date is { } day && day != onceDate)
+        {
+            CheckNotPast(day, patient, now);
+        }
+
         var previous = PlanRules.InForceOrFirst(item.Versions, effectiveFrom);
         var json = Serialize(data);
         // Salvar sem mudar nada não pode virar linha no Histórico nem aviso de mudança.
@@ -94,7 +116,7 @@ public static class PlanWriter
     {
         var effectiveFrom = EffectiveFrom(requested, now);
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
+        var patient = await LockForChangeAsync(database, userId, patientId, Permission.Edit, cancellationToken);
         var item = await FindAsync(database, patientId, kind, itemId, version, now, cancellationToken);
         var previous = PlanRules.InForceOrFirst(item.Versions, effectiveFrom);
         var (action, status) = reason is null
@@ -121,9 +143,11 @@ public static class PlanWriter
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var patient = await LockForChangeAsync(database, userId, patientId, cancellationToken);
-        var item = await FindAsync(database, patientId, kind, itemId, version, now, cancellationToken);
-        if (now - item.CreatedAt >= DeleteWindow)
+        var (patient, item) = await LockOwnAsync(
+            database, userId, patientId, kind, itemId, version, staysOnce: true, now, cancellationToken);
+        // A de um dia só que ainda não passou não tem histórico a preservar.
+        if (now - item.CreatedAt >= DeleteWindow
+            && !(PlanRules.OnceDate(item) >= PatientTime.ToDate(now, patient.TimeZone)))
         {
             throw new ApiError(409, "delete_window_expired", "Depois de 24 horas só é possível suspender.");
         }
@@ -148,10 +172,40 @@ public static class PlanWriter
         return requested > now ? requested.Value.ToUniversalTime() : now;
     }
 
-    private static async Task<Patient> LockForChangeAsync(
-        ZelarDbContext database, Guid userId, Guid patientId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Para mudar ou excluir: a tarefa de um dia só é de quem a criou; o resto, só do responsável.
+    /// </summary>
+    private static async Task<(Patient Patient, PlanItem Item)> LockOwnAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, PlanItemKind kind, Guid itemId, uint version,
+        bool staysOnce, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var patient = await PatientAccess.LockAsync(database, userId, patientId, Permission.Edit, cancellationToken);
+        var patient = await LockForChangeAsync(
+            database, userId, patientId, Permission.RecordCare, cancellationToken);
+        var own = staysOnce && await database.PlanItems.AsNoTracking().Include(item => item.Versions)
+            .SingleOrDefaultAsync(
+                item => item.Id == itemId && item.PatientId == patientId && item.CreatedByUserId == userId,
+                cancellationToken) is { } created && PlanRules.OnceDate(created) is not null;
+        if (!own)
+        {
+            await PatientAccess.RequireAsync(database, userId, patientId, Permission.Edit, cancellationToken);
+        }
+
+        return (patient, await FindAsync(database, patientId, kind, itemId, version, now, cancellationToken));
+    }
+
+    private static void CheckNotPast(DateOnly date, Patient patient, DateTimeOffset now)
+    {
+        if (date < PatientTime.ToDate(now, patient.TimeZone) || !RecordRules.IsSupported(date.Year))
+        {
+            throw new ApiError(400, "validation", "Escolha hoje ou um dia que ainda vem.");
+        }
+    }
+
+    private static async Task<Patient> LockForChangeAsync(
+        ZelarDbContext database, Guid userId, Guid patientId, Permission permission,
+        CancellationToken cancellationToken)
+    {
+        var patient = await PatientAccess.LockAsync(database, userId, patientId, permission, cancellationToken);
         await PatientAccess.RequireConsentAsync(database, patientId, cancellationToken);
         return patient;
     }
@@ -237,7 +291,11 @@ public static class PlanWriter
             },
             nameof(PlanItem), item.Id, now, before,
             action == PlanAction.Deleted ? null : PlanQueries.Fields(version));
-        await Notifier.PlanChangedAsync(database, item, version, now, cancellationToken);
+        // A tarefa de um dia só não é mudança do plano: ninguém precisa ser avisado.
+        if (PlanRules.OnceDate(PlanQueries.Read(item.Kind, data)) is null)
+        {
+            await Notifier.PlanChangedAsync(database, item, version, now, cancellationToken);
+        }
 
         await database.SaveNewAsync("PK_PlanItems", cancellationToken);
     }

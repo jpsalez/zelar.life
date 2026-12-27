@@ -20,6 +20,15 @@ services:
       Cors__Origins: ${CORS_ORIGINS:-https://localhost}
       Auth__RequireConfirmedEmail: ${REQUIRE_CONFIRMED_EMAIL:-false}
       Ai__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__User: ${EMAIL_USER:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-}
+      Push__PublicKey: ${PUSH_PUBLIC_KEY:-}
+      Push__PrivateKey: ${PUSH_PRIVATE_KEY:-}
+      Push__Subject: https://${ZELAR_DOMAIN:?}
+      Transcription__Url: http://voz:8080/v1/audio/transcriptions
     mem_limit: ${APP_MEMORY:-1g}
     volumes:
       - app-data:/data
@@ -44,6 +53,27 @@ services:
       test: ["CMD-SHELL", "pg_isready -U zelar -d zelar"]
       interval: 5s
       retries: 10
+
+  # Transcreve a voz aqui mesmo: o áudio não sai do servidor. O modelo vem de baixar-modelo-de-voz.sh.
+  voz:
+    image: ghcr.io/ggml-org/whisper.cpp@sha256:0920c0978156bb015d292fda6399c939e3724ae10c60aad34ab7d2ca1123ad78
+    restart: unless-stopped
+    mem_limit: ${VOICE_MEMORY:-1g}
+    entrypoint: ["/app/build/bin/whisper-server"]
+    command:
+      - --model
+      - /modelos/ggml-small-q5_1.bin
+      - --language
+      - pt
+      - --threads
+      - ${VOICE_THREADS:-4}
+      - --host
+      - 0.0.0.0
+      - --convert
+      - --inference-path
+      - /v1/audio/transcriptions
+    volumes:
+      - ./modelos:/modelos:ro
 
   caddy:
     image: caddy:2.11-alpine

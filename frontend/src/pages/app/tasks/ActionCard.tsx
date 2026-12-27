@@ -10,7 +10,7 @@ type ActionCardProps = {
   onAction: () => void
 }
 
-// Cartão cinza abaixo da régua: o que se registra quando é preciso ("Se
+// O que se registra quando é preciso ("Se
 // necessário") ou fora da lista.
 export default function ActionCard({
   title,
@@ -35,9 +35,7 @@ export default function ActionCard({
       <button
         type="button"
         className={
-          warning
-            ? `link ${styles.late}`
-            : `button button-secondary ${styles.action}`
+          warning ? 'text-action' : `button button-secondary ${styles.action}`
         }
         disabled={disabled}
         onClick={onAction}

@@ -6,6 +6,7 @@ import {
   planItemTitle,
   type Routine,
 } from '../../../api/plan.ts'
+import CareNoteForm from './CareNoteForm.tsx'
 import DeleteConfirm from './DeleteConfirm.tsx'
 import ItemDetail from './ItemDetail.tsx'
 import MedicationForm from './MedicationForm.tsx'
@@ -52,7 +53,7 @@ function medicationPanel(
 ): Panel {
   const index = prescription?.index ?? 0
   return {
-    title: medication ? `Editar ${medication.name}` : 'Nova medicação',
+    title: medication ? `Editar ${medication.name}` : 'Novo remédio',
     size: 'form',
     body: (
       <MedicationForm
@@ -121,6 +122,19 @@ export function panelFor(view: View, context: Context): Panel {
       return medicationPanel(view, context)
     case 'routine':
       return routinePanel(view.routine, context)
+    case 'care-note':
+      return {
+        title: view.note ? 'Editar cuidado' : 'Novo cuidado',
+        size: 'form',
+        body: (
+          <CareNoteForm
+            key={`${view.note?.id}-${view.note?.version}`}
+            note={view.note}
+            onSave={(input) => context.onSaveNote(input, view.note)}
+            onDelete={context.onDeleteNote}
+          />
+        ),
+      }
     case 'suspend':
       return suspendPanel(view.item, context)
     case 'delete':

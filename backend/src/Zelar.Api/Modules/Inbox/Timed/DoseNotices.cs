@@ -7,7 +7,8 @@ namespace Zelar.Api.Modules.Inbox;
 /// <summary>Lembrete no horário e atraso no fim da tolerância, em dois passos.</summary>
 public static class DoseNotices
 {
-    private static readonly TimeSpan Escalation = TimeSpan.FromMinutes(30);
+    /// <summary>Do fim da tolerância até o atraso chegar também ao responsável.</summary>
+    public static readonly TimeSpan Escalation = TimeSpan.FromMinutes(30);
 
     /// <summary>
     /// Do horário previsto até o atraso vencer: o prazo do lançamento retroativo (contrato 3.6). Vale também depois

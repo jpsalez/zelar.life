@@ -36,7 +36,8 @@ public sealed partial class PatientTests
     [Theory]
     [InlineData(Role.Responsible)]
     [InlineData(Role.Caregiver)]
-    public async Task C3_9_Cuidador_ve_todas(Role role)
+    [InlineData(Role.Family)]
+    public async Task C3_9_Todo_membro_ve_todas(Role role)
     {
         var (owner, patientId, record) = await PhotoRecordAsync();
         var photo = await UploadAsync(owner, patientId, record);
@@ -51,26 +52,6 @@ public sealed partial class PatientTests
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
         var read = await GetAsync(member, Route(patientId, $"records/{record["id"]}"));
         Assert.Equal(Text(photo, "id"), Assert.Single(read["photoIds"]!.AsArray())!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task C3_9_Familiar_ve_so_as_suas()
-    {
-        var (owner, patientId, record) = await PhotoRecordAsync();
-        var fromOwner = await UploadAsync(owner, patientId, record);
-        var (family, userId) = await SignUpAsync();
-        await AddMemberAsync(userId, patientId, Role.Family);
-        var ownRecord = await ReadAsync(await PostRecordAsync(family, patientId, NewRecord()));
-        var own = await UploadAsync(family, patientId, ownRecord);
-
-        await AssertErrorAsync(
-            await DownloadAsync(family, patientId, fromOwner), HttpStatusCode.Forbidden, "forbidden");
-        Assert.Equal(HttpStatusCode.OK, (await DownloadAsync(family, patientId, own)).StatusCode);
-        var read = await GetAsync(family, Route(patientId, $"records/{record["id"]}"));
-        Assert.Empty(read["photoIds"]!.AsArray());
-        var changes = await GetAsync(family, Changes(patientId));
-        Assert.Equal(Text(own, "id"), Text(Assert.Single(changes["photos"]!.AsArray())!, "id"));
-        Assert.Equal(2, (await GetAsync(owner, Changes(patientId)))["photos"]!.AsArray().Count);
     }
 
     [Fact]

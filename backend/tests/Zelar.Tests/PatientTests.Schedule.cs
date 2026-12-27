@@ -11,12 +11,14 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests
 {
     [Fact]
-    public async Task C5_1_So_cuidador_e_escalado()
+    public async Task C5_1_Qualquer_um_do_cuidado_e_so_ele_e_escalado()
     {
         var (owner, patientId, _, _) = await CareTeamAsync(Role.Caregiver);
         var (_, familyId) = await AddNewMemberAsync(patientId, Role.Family);
+        var (_, strangerId) = await SignUpAsync();
 
-        var response = await PostShiftAsync(owner, patientId, NewShift(familyId, Local(3, 8), Local(3, 16)));
+        await ScheduleAsync(owner, patientId, NewShift(familyId, Local(3, 8), Local(3, 16)));
+        var response = await PostShiftAsync(owner, patientId, NewShift(strangerId, Local(4, 8), Local(4, 16)));
 
         await AssertErrorAsync(response, HttpStatusCode.Conflict, "not_a_caregiver");
     }
@@ -344,7 +346,6 @@ public sealed partial class PatientTests
     [Theory]
     [InlineData("remove")]
     [InlineData("leave")]
-    [InlineData("roles")]
     public async Task C1_7_Quem_deixa_de_cuidar_deixa_vagos(string way)
     {
         var (owner, patientId, caregiver, caregiverId) = await CareTeamAsync(Role.Caregiver);
@@ -352,13 +353,9 @@ public sealed partial class PatientTests
         await SeriesAsync(owner, patientId, caregiverId, firstDay: 4);
         await ReadAsync(await VolunteerAsync(caregiver, patientId, NewRequest(Local(3, 16), Local(3, 20))));
 
-        var response = way switch
-        {
-            "remove" => await owner.DeleteAsync(Route(patientId, $"members/{caregiverId}"), Cancellation),
-            "leave" => await caregiver.PostAsync(Route(patientId, "leave"), null, Cancellation),
-            _ => await owner.PutAsJsonAsync(
-                Route(patientId, $"members/{caregiverId}/roles"), new { roles = new[] { "family" } }, Cancellation),
-        };
+        var response = way == "remove"
+            ? await owner.DeleteAsync(Route(patientId, $"members/{caregiverId}"), Cancellation)
+            : await caregiver.PostAsync(Route(patientId, "leave"), null, Cancellation);
         _clock.Now = _clock.Now.AddDays(1);
         await RunJobsAsync();
 
@@ -391,7 +388,8 @@ public sealed partial class PatientTests
 
     private const string Daily = """{"kind":"daily"}""";
 
-    private static DateTimeOffset Local(int day, int hour) => new(2030, 1, day, hour, 0, 0, TimeSpan.FromHours(-3));
+    private static DateTimeOffset Local(int day, int hour, int minute = 0) =>
+        new(2030, 1, day, hour, minute, 0, TimeSpan.FromHours(-3));
 
     private static JsonNode Reference(Guid id) => new JsonObject { ["id"] = id };
 

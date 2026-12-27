@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -31,6 +32,31 @@ public sealed partial class PatientTests
             ("Nova dúvida: Dona Maria", Id(item), team.PatientId, "/caixa-de-entrada"),
             (message.Title, message.InboxItemId, message.PatientId, message.Link));
         Assert.StartsWith("question:", message.Tag);
+    }
+
+    [Theory]
+    [InlineData("https://fcm.googleapis.com/fcm/send/abc", HttpStatusCode.NoContent)]
+    [InlineData("https://interno.exemplo/abc", HttpStatusCode.BadRequest)]
+    public async Task C6_Navegador_so_se_inscreve_com_provedor_conhecido(string endpoint, HttpStatusCode expected)
+    {
+        var (client, _) = await SignUpAsync();
+        var pushToken = Base64Url.EncodeToString(
+            JsonSerializer.SerializeToUtf8Bytes(new { endpoint, p256dh = "a", auth = "b" }));
+
+        var response = await client.PutAsJsonAsync(
+            "/api/v1/devices", new { pushToken, platform = "web", appVersion = "1" }, Cancellation);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task C6_Sem_chaves_configuradas_o_navegador_nao_e_convidado_a_se_inscrever()
+    {
+        var (client, _) = await SignUpAsync();
+
+        var response = await client.GetFromJsonAsync<JsonElement>("/api/v1/devices/key", Cancellation);
+
+        Assert.Equal(JsonValueKind.Null, response.GetProperty("publicKey").ValueKind);
     }
 
     [Fact]

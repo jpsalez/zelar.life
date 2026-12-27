@@ -1,25 +1,30 @@
-import { Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { Gap, Shift, ShiftStatus } from '../../../api/schedule.ts'
-import { compactRange, isPast, type Segment, segmentRange } from './dates.ts'
+import { isPast } from '../../../utils/date.ts'
+import { hoursLabel, listRange, type Segment } from './dates.ts'
 import styles from './ShiftBlock.module.css'
-import { STATUS_LABELS } from './status.ts'
 
-type ShiftBlockProps = {
-  segment: Segment
-  layout: 'grid' | 'list'
+export type BlockActions = {
   onShift: (shift: Shift, anchor: HTMLElement) => void
   // Falta quando ninguém pode cobrir o horário (familiar, ou horário que já passou).
   onGap?: (gap: Gap, anchor: HTMLElement) => void
-  gapAction: string // "Cobrir" ou "Me prontifico"
+  gapAction: string // "Agendar" ou "Me prontifico"
+  // Até quando dá para cobrir: quem se prontifica, só antes de começar.
   busy: boolean // uma gravação em andamento
+  highlightId?: string // o turno que acabou de ser coberto
 }
 
-const SHOWN_STATUSES: ShiftStatus[] = [
-  'awaiting_confirmation',
-  'not_started',
-  'in_progress',
-  'awaiting_approval',
-]
+type ShiftBlockProps = BlockActions & {
+  segment: Segment
+  layout: 'grid' | 'list'
+}
+
+const NOTES: Partial<Record<ShiftStatus, string>> = {
+  awaiting_confirmation: 'ainda não confirmou',
+  not_started: 'não iniciado',
+  in_progress: 'em turno',
+  awaiting_approval: 'aguardando aprovação',
+}
 
 // O bloco de um turno ou de um horário vago, na grade e na lista do dia.
 export default function ShiftBlock({
@@ -29,30 +34,30 @@ export default function ShiftBlock({
   onGap,
   gapAction,
   busy,
+  highlightId,
 }: ShiftBlockProps) {
   const range =
     layout === 'grid'
-      ? compactRange(segment.from, segment.to)
-      : segmentRange(segment)
+      ? hoursLabel(segment.from, segment.to)
+      : listRange(segment)
 
   if (segment.kind === 'gap') {
     const { gap } = segment
     const coverable = onGap && !isPast(gap.end)
     const content = (
-      <>
+      <span className={styles.text}>
         <span className={styles.name}>Sem ninguém</span>
-        <span className={styles.range}>{range}</span>
-        {coverable && (
-          <span className={styles.cover}>
-            <Plus size={16} aria-hidden />
-            {gapAction}
-          </span>
-        )}
-      </>
+        <span className={styles.detail}>{range}</span>
+        {coverable && <span className={styles.cover}>{gapAction}</span>}
+      </span>
     )
     if (!coverable) {
       return (
-        <div data-layout={layout} className={`${styles.block} ${styles.gap}`}>
+        <div
+          data-layout={layout}
+          data-past={isPast(gap.end)}
+          className={`${styles.block} ${styles.gap}`}
+        >
           {content}
         </div>
       )
@@ -72,20 +77,35 @@ export default function ShiftBlock({
   }
 
   const { shift } = segment
-  const status = SHOWN_STATUSES.includes(shift.status)
-    ? STATUS_LABELS[shift.status]
-    : null
+  const note = NOTES[shift.status]
+  const description = note ? `${range}, ${note}` : range
+  // Na grade, o turno em andamento troca o horário por "Em turno".
+  const current = layout === 'grid' && shift.status === 'in_progress'
   return (
     <button
       type="button"
       data-layout={layout}
+      data-highlight={shift.id === highlightId}
       className={`${styles.block} ${styles[shift.status]}`}
-      aria-label={`${shift.caregiver.name}, ${range}${status ? `, ${status}` : ''}`}
+      aria-label={`${shift.caregiver.name}, ${description}`}
       onClick={(event) => onShift(shift, event.currentTarget)}
     >
-      <span className={styles.name}>{shift.caregiver.name}</span>
-      <span className={styles.range}>{range}</span>
-      {status && <span className={styles.status}>{status}</span>}
+      <span className={styles.text}>
+        <span className={styles.name}>{shift.caregiver.name}</span>
+        {layout === 'list' ? (
+          <>
+            <span className={styles.detail}>{description}</span>
+            <ChevronRight size={20} className={styles.chevron} aria-hidden />
+          </>
+        ) : (
+          <>
+            <span className={styles.detail}>
+              {current ? 'Em turno' : range}
+            </span>
+            {note && !current && <span className={styles.note}>{note}</span>}
+          </>
+        )}
+      </span>
     </button>
   )
 }

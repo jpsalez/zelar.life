@@ -45,6 +45,7 @@ export type InboxAction =
   | 'confirm_following' // só no dia de uma série
   | 'buy' // "Eu compro", no item urgente da Reposição
   | 'arrived'
+  | 'checked' // o registro para conferir está certo
 
 export type InboxItem = {
   id: string
@@ -63,12 +64,10 @@ export type InboxItem = {
   children?: InboxItem[] // 3 ou mais iguais vêm num item só
 }
 
-export type InboxFilter = 'all' | 'pending' | 'alerts'
+export type InboxFilter = 'all' | 'pending'
 
-export const getInbox = (filter: InboxFilter, patientId = '') => {
-  const patient = patientId ? `&patientId=${patientId}` : ''
-  return api<InboxItem[]>(`/inbox?filter=${filter}${patient}`)
-}
+export const getInbox = (filter: InboxFilter) =>
+  api<InboxItem[]>(`/inbox?filter=${filter}`)
 
 export const getPendingCount = async () =>
   (await api<{ count: number }>('/inbox/pending-count')).count
@@ -76,10 +75,8 @@ export const getPendingCount = async () =>
 export const markRead = (itemId: string) =>
   api(`/inbox/${itemId}/read`, { method: 'POST' })
 
-export const markAllRead = (patientId = '') =>
-  api(`/inbox/read-all${patientId ? `?patientId=${patientId}` : ''}`, {
-    method: 'POST',
-  })
+export const markAllRead = (patientId: string) =>
+  api(`/inbox/read-all?patientId=${patientId}`, { method: 'POST' })
 
 // Repetir a mesma ação no mesmo item não a executa de novo.
 export const performAction = (

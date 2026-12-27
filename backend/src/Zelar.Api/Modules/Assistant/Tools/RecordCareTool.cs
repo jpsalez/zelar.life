@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 
@@ -27,7 +28,7 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
             type = "string",
             @enum = new[] { "done", "partial", "notDone", "notObserved" },
         }),
-        ["reason"] = ToolInput.Described("O motivo dito pela pessoa; obrigatório fora de done."),
+        ["reason"] = ToolInput.Described("O motivo dito pela pessoa; obrigatório fora de done. Em done, só o motivo do atraso."),
         ["note"] = ToolInput.Described("Observação, com as palavras da pessoa."),
         ["statedDose"] = ToolInput.Described(
             "A dose como a pessoa disse; vazio se não disse. Se deu menos e confirmou, use partial, deixe vazio e "
@@ -56,7 +57,29 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
         var record = await RecordWriter.AddAsync(
             database, call.UserId, writing.Patient, writing.Roles, draft,
             new(null, FromOutbox: false, AuditVia.Assistant), writing.Now, cancellationToken);
-        return new("create", nameof(CareRecord), record.Id, RecordWriter.Snapshot(record));
+        var late = await LateMinutesAsync(writing.Patient, record, taskId, cancellationToken);
+        return new("create", nameof(CareRecord), record.Id, RecordWriter.Snapshot(record), LateMinutes: late);
+    }
+
+    /// <summary>
+    /// Quanto o feito sem motivo passou do horário previsto (o fim, numa janela), quando além da tolerância.
+    /// </summary>
+    private async Task<int?> LateMinutesAsync(
+        Patient patient, CareRecord record, string? taskId, CancellationToken cancellationToken)
+    {
+        if (record is not { Status: RecordStatus.Done, Reason: null, ScheduledDate: { } date } || taskId is null)
+        {
+            return null;
+        }
+
+        var item = await PlanQueries.ItemAsync(database, patient.Id, record.PlanItemId!.Value, cancellationToken);
+        var start = PatientTime.ToInstant(date, TimeOnly.MinValue, patient.TimeZone);
+        var dose = DayTasks.Doses([item], start, start.AddDays(1), patient.TimeZone)
+            .FirstOrDefault(dose => dose.TaskId == taskId);
+        return dose is null || record.At <= dose.Deadline
+            ? null
+            : (int)(record.At - dose.Deadline).TotalMinutes
+                + PlanQueries.At(item, dose.At).LateToleranceMinutes!.Value;
     }
 
     /// <summary>Remédio só o do plano, ativo na hora e na dose dele.</summary>
@@ -82,7 +105,9 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
             throw RecordRules.Invalid("Essa tarefa é de outro dia. Confira o dia e a hora com a pessoa.");
         }
 
-        if (!DayTasks.IsActiveAt(item, instant))
+        // A de um dia só vale mesmo adicionada depois da hora dela.
+        var added = PlanRules.OnceDate(item) is null ? instant : PlanRules.Latest(item.Versions).EffectiveFrom;
+        if (!DayTasks.IsActiveAt(item, added > instant ? added : instant))
         {
             throw RecordRules.Invalid("Este item não está ativo no plano nesse horário.");
         }

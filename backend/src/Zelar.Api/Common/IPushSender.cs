@@ -19,7 +19,7 @@ public interface IPushSender
     Task<PushResult> SendAsync(PushMessage message, CancellationToken cancellationToken);
 }
 
-/// <summary>Envio simulado até haver conta no Firebase.</summary>
+/// <summary>Envio simulado sem as chaves de <see cref="WebPushOptions"/>.</summary>
 public class FakePushSender(ILogger<FakePushSender> logger) : IPushSender
 {
     public Task<PushResult> SendAsync(PushMessage message, CancellationToken cancellationToken)

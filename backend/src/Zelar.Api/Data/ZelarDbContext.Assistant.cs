@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
@@ -11,10 +12,15 @@ public partial class ZelarDbContext
     public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
 
-    public DbSet<PatientMemory> PatientMemories => Set<PatientMemory>();
+    public DbSet<PatientFact> PatientFacts => Set<PatientFact>();
     public DbSet<AgentAction> AgentActions => Set<AgentAction>();
 
     public DbSet<PendingAction> PendingActions => Set<PendingAction>();
+
+    // O tsvector é enumerável, e o EF o tomaria por uma coleção mapeada por engano.
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.ConfigureWarnings(
+            warnings => warnings.Ignore(CoreEventId.AccidentalScalarCollection));
 
     private static void ConfigureAssistant(ModelBuilder modelBuilder)
     {
@@ -56,14 +62,18 @@ public partial class ZelarDbContext
             pending.HasOne<User>().WithMany().HasForeignKey(entity => entity.UserId);
             pending.HasIndex(entity => entity.MessageId).IsUnique();
         });
-        modelBuilder.Entity<PatientMemory>(memory =>
+        modelBuilder.Entity<PatientFact>(fact =>
         {
-            memory.HasKey(entity => entity.PatientId);
-            memory.Property(entity => entity.PatientId).ValueGeneratedNever();
-            memory.Property(entity => entity.Text).HasMaxLength(2000);
-            memory.Property(entity => entity.Version).IsRowVersion();
-            memory.HasOne<Patient>().WithOne().HasForeignKey<PatientMemory>(entity => entity.PatientId);
-            memory.HasOne<User>().WithMany().HasForeignKey(entity => entity.UpdatedBy);
+            fact.Property(entity => entity.Id).ValueGeneratedNever();
+            fact.Property(entity => entity.Text).HasMaxLength(FactRules.MaxLength);
+            fact.Property(entity => entity.Via).HasConversion<string>();
+            fact.Property(entity => entity.Version).IsRowVersion();
+            fact.HasGeneratedTsVectorColumn(
+                entity => entity.Search, "portuguese", entity => new { entity.Text, entity.Words })
+                .HasIndex(entity => entity.Search).HasMethod("GIN");
+            fact.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
+            fact.HasOne<User>().WithMany().HasForeignKey(entity => entity.AuthorUserId);
+            fact.HasIndex(entity => new { entity.PatientId, entity.CreatedAt });
         });
         modelBuilder.Entity<AssistantTurn>(turn =>
         {

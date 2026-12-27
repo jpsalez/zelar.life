@@ -3,10 +3,14 @@
   gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
-  margin-top: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-large);
-  background: var(--rose);
+  background: var(--white);
+}
+
+.card > button {
+  align-self: center;
 }
 
 .text {
@@ -42,13 +46,8 @@ button.action {
   color: var(--warning);
 }
 
-/* Fora do limite não há botão: só o link "Já foi dada". */
-.late {
-  flex-shrink: 0;
-  min-height: var(--touch-small);
-  padding: 0;
-  border: 0;
-  background: none;
-  text-decoration: underline;
-  cursor: pointer;
+@media (max-width: 999px) {
+  button.action {
+    padding: 0;
+  }
 }

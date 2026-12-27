@@ -72,6 +72,7 @@ public static class RecordWriter
         }
 
         await NotifyAsync(database, record, NoticesOf(record), userId, now, cancellationToken);
+        await RecordDoses.ReviewConflictAsync(database, record, [.. others, record], now, cancellationToken);
         await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         return record;
     }
@@ -115,6 +116,7 @@ public static class RecordWriter
 
         await NotifyCorrectionAsync(
             database, record, previousStatus, previousAt, userId, now, cancellationToken);
+        await RecordDoses.ReviewConflictAsync(database, record, now, cancellationToken);
         await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -125,6 +127,8 @@ public static class RecordWriter
         ZelarDbContext database, CareRecord record, RecordStatus previousStatus, DateTimeOffset previousAt,
         Guid actorId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // Corrigido, o que havia para conferir nele está visto; o que continuar é apontado de novo.
+        await Notifier.RecordCheckedAsync(database, record.Id, now, cancellationToken);
         if (previousStatus == RecordStatus.NotDone && record.Status != RecordStatus.NotDone)
         {
             await Notifier.RetractAsync(
@@ -294,7 +298,7 @@ public static class RecordWriter
             PlanVersion = draft.PlanVersion,
             Via = via,
             OffShift = !await ShiftRules.IsOnShiftAsync(database, userId, patientId, entry.At, cancellationToken),
-            ByFamily = roles is [Role.Family],
+            ByFamily = roles.Contains(Role.Family) && !roles.Contains(Role.Responsible),
         };
 
     private static IEnumerable<CareNotice> NoticesOf(CareRecord record)
@@ -307,11 +311,6 @@ public static class RecordWriter
         if (record.Type == RecordType.Incident)
         {
             yield return CareNotice.Incident;
-        }
-
-        if (record.Flags.Contains(RecordFlag.PossibleDoubleDose))
-        {
-            yield return CareNotice.PossibleDoubleDose;
         }
 
         if (record.Flags.Contains(RecordFlag.OverLimit))

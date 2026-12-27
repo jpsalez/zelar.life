@@ -1,35 +1,42 @@
 .head {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding: var(--space-4) 0 var(--space-3);
-  background: var(--linen);
-}
-
-.line {
   display: none;
 }
 
 @media (min-width: 1000px) {
   .head {
-    padding: var(--space-10) 0 var(--space-4);
-  }
-
-  .line {
     display: flex;
     gap: var(--space-4);
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: var(--space-6);
+    min-height: var(--touch);
+    padding-top: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  .tabs {
+    margin-right: auto;
   }
 
   .title {
+    white-space: nowrap;
     font-size: var(--text-display);
     letter-spacing: var(--tracking-display);
     line-height: 1.05;
   }
+}
 
-  .add {
-    flex-shrink: 0;
+/* Sem largura para tudo numa linha, as abas descem. */
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .title {
+    margin-right: auto;
+  }
+
+  .head .tabs {
+    display: flex;
+    order: 1;
+    flex: 1 0 100%;
   }
 }

@@ -1,21 +1,32 @@
-import { Phone, TriangleAlert } from 'lucide-react'
+import { ChevronRight, Pencil, Phone, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { CHANGED_MEANWHILE, hasCode } from '../../../api/http.ts'
-import { formatAddress, getProfile, saveProfile } from '../../../api/patient.ts'
+import {
+  formatAddress,
+  getConsent,
+  getProfile,
+  saveProfile,
+} from '../../../api/patient.ts'
 import { deleteContact, getPlan, saveContact } from '../../../api/plan.ts'
+import Avatar from '../../../components/Avatar.tsx'
 import InlineNotice from '../../../components/InlineNotice.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
+import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
 import { parseISODate, todayISO } from '../../../utils/date.ts'
-import PlanSection from '../plan/PlanSection.tsx'
+import { initials } from '../../../utils/initials.ts'
+import TalkButton from '../assistant/TalkButton.tsx'
+import PlanActions from '../plan/PlanActions.tsx'
 import { useAppContext } from '../useAppContext.ts'
 import ContactForm from './ContactForm.tsx'
 import EditForm from './EditForm.tsx'
-import MemorySection from './MemorySection.tsx'
+import FactsSection from './FactsSection.tsx'
+import FileCard from './FileCard.tsx'
+import styles from './File.module.css'
+import { formatDay, telHref } from './format.ts'
 import PageHead from './PageHead.tsx'
-import { telHref } from './format.ts'
-import styles from './Patient.module.css'
+import patientStyles from './Patient.module.css'
 import { BLOCKS, type Block, describeCoverage } from './profileFields.ts'
 import { useLoad } from './useLoad.ts'
 
@@ -33,17 +44,34 @@ function ageFrom(birthDate: string) {
   return birthdayAhead ? age - 1 : age
 }
 
+const rows = (items: [label: string, value: string, hint?: string][]) => (
+  <ul className={styles.rows}>
+    {items.map(([label, value, hint]) => (
+      <li key={label}>
+        <span>{label}</span>
+        <p>{value || 'Não informado'}</p>
+        {hint && <span>{hint}</span>}
+      </li>
+    ))}
+  </ul>
+)
+
 export default function FilePage() {
   const { patient } = useAppContext()
   const canEdit = patient.role === 'responsible'
   const load = useCallback(
     () =>
-      Promise.all([getProfile(patient.id), getPlan(patient.id)]).then(
-        ([profile, plan]) => ({ profile, plan }),
-      ),
-    [patient.id],
+      Promise.all([
+        getProfile(patient.id),
+        getPlan(patient.id),
+        canEdit ? getConsent(patient.id) : null,
+      ]).then(([profile, plan, consent]) => ({ profile, plan, consent })),
+    [patient.id, canEdit],
   )
   const { data, failed, reload } = useLoad(load)
+  const isDesktop = useIsDesktop()
+  // No celular, rotina, contatos e privacidade ficam recolhidos.
+  const [expanded, setExpanded] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [saved, setSaved] = useState(false)
   // Sobe quando outra pessoa mudou o que se editava: o formulário recomeça com
@@ -63,8 +91,8 @@ export default function FilePage() {
 
   if (failed || !data) {
     return (
-      <div className={styles.page}>
-        <PageHead title="Ficha" />
+      <div className={patientStyles.page}>
+        <PageHead title="Ficha" talk={false} />
         {failed ? (
           <StatusMessage
             kind="error"
@@ -78,11 +106,17 @@ export default function FilePage() {
     )
   }
 
-  const { profile, plan } = data
-  const { address, healthPlan, routine } = profile
+  const { profile, plan, consent } = data
+  const { address, healthPlan, routine, allergies } = profile
   const medicines = plan.medications
     .filter(({ status }) => status === 'active')
     .map(({ name, strength }) => `${name} ${strength}`.trim())
+  const age = `${ageFrom(profile.birthDate)} anos`
+  const birth = parseISODate(profile.birthDate).toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
   async function done(save: Promise<unknown>) {
     try {
@@ -103,20 +137,11 @@ export default function FilePage() {
       ? plan.contacts.find(({ id }) => id === editing.contactId)
       : undefined
 
-  const rows = (items: [label: string, value: string, hint?: string][]) =>
-    items.map(([label, value, hint]) => (
-      <li key={label} className={styles.value}>
-        <span>{label}</span>
-        <p>{value || 'Não informado'}</p>
-        {hint && <span>{hint}</span>}
-      </li>
-    ))
-
   const editButton = (block: Block) =>
     canEdit && (
       <button
         type="button"
-        className={styles.textButton}
+        className="text-action"
         aria-label={`Editar ${BLOCKS[block].title.toLowerCase()}`}
         onClick={() => edit({ kind: 'block', block })}
       >
@@ -124,119 +149,201 @@ export default function FilePage() {
       </button>
     )
 
-  return (
-    <div className={styles.page}>
-      <PageHead title="Ficha" />
-      <div className={styles.identity}>
-        <p className={styles.fullName}>{profile.fullName}</p>
-        <p className={styles.soft}>{ageFrom(profile.birthDate)} anos</p>
-      </div>
-      <p className={styles.allergy}>
-        {profile.allergies.length ? (
-          <>
-            <TriangleAlert size={20} aria-hidden />
-            Alergia: {profile.allergies.join(', ')}
-          </>
-        ) : (
-          'Nenhuma alergia informada.'
-        )}
-      </p>
-      {saved && (
-        <p role="status" className={styles.soft}>
-          Salvo
-        </p>
-      )}
-      <Link to="/tarefas" className={`button ${styles.today}`}>
-        Ver o plano de hoje
-      </Link>
+  const health = (
+    <FileCard title="Saúde" action={editButton('health')}>
+      {rows([
+        ['Condições', profile.conditions.join(', ')],
+        ['Como se locomove', profile.mobility],
+        ['Remédios em uso', medicines.join(', ')],
+        [
+          'Plano de saúde',
+          healthPlan ? `${healthPlan.name} ${healthPlan.number}` : '',
+        ],
+      ])}
+    </FileCard>
+  )
 
-      <PlanSection title="Saúde" action={editButton('health')}>
-        {rows([
-          ['Condições', profile.conditions.join(', ')],
-          ['Como se locomove', profile.mobility],
-          ['Remédios em uso', medicines.join(', ')],
-          [
-            'Plano de saúde',
-            healthPlan ? `${healthPlan.name} ${healthPlan.number}` : '',
-          ],
-        ])}
-      </PlanSection>
-
-      <PlanSection title="Jeito e rotina" action={editButton('care')}>
-        {rows([
-          ['Gostos e o que acalma', profile.personality],
+  const care = (
+    <FileCard title="Jeito e rotina" action={editButton('care')}>
+      <ul className={styles.times}>
+        {[
           ['Acorda', routine.wakeUp],
-          ['Refeições', routine.meals, 'Vêm do plano de cuidados.'],
           ['Dorme', routine.bedtime],
-          ['Precisa de companhia', describeCoverage(profile)],
-        ])}
-      </PlanSection>
-
-      <MemorySection />
-
-      <PlanSection
-        title="Contatos"
-        action={
-          canEdit && (
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={() => edit({ kind: 'contact' })}
-            >
-              Adicionar
-            </button>
-          )
-        }
-      >
-        {plan.contacts.length === 0 && (
-          <li className={styles.value}>
-            <p>Nenhum contato cadastrado.</p>
+        ].map(([label, time]) => (
+          <li key={label}>
+            <strong>{time || '—'}</strong>
+            <span>{label}</span>
           </li>
-        )}
+        ))}
+      </ul>
+      {rows([
+        ['Refeições', routine.meals, 'Vêm do plano de cuidados.'],
+        ['Precisa de companhia', describeCoverage(profile)],
+        ['Gostos e o que acalma', profile.personality],
+      ])}
+    </FileCard>
+  )
+
+  const contacts = (
+    <FileCard
+      title="Contatos"
+      action={
+        canEdit && (
+          <button
+            type="button"
+            className="text-action"
+            aria-label="Adicionar contato"
+            onClick={() => edit({ kind: 'contact' })}
+          >
+            Adicionar
+          </button>
+        )
+      }
+    >
+      <ul className={styles.rows}>
+        {plan.contacts.length === 0 && <li>Nenhum contato cadastrado.</li>}
         {plan.contacts.map((contact) => (
-          <li key={contact.id} className={styles.person}>
-            <div className={styles.personText}>
+          <li key={contact.id} className={styles.contact}>
+            <div>
               <strong>{contact.name}</strong>
               <span>
-                {[contact.note, contact.phone].filter(Boolean).join(' · ')}
+                {contact.note && `${contact.note}, `}
+                <span className={styles.phone}>{contact.phone}</span>
               </span>
             </div>
             {canEdit && (
               <button
                 type="button"
-                className={styles.textButton}
+                className={isDesktop ? styles.icon : 'text-action'}
                 aria-label={`Editar contato ${contact.name}`}
                 onClick={() => edit({ kind: 'contact', contactId: contact.id })}
               >
-                Editar
+                {isDesktop ? <Pencil size={18} aria-hidden /> : 'Editar'}
               </button>
             )}
             <a
               href={telHref(contact.phone)}
-              className={styles.call}
+              className={`${styles.icon} ${styles.call}`}
               aria-label={`Ligar para ${contact.name}`}
             >
               <Phone size={20} aria-hidden />
             </a>
           </li>
         ))}
-      </PlanSection>
+      </ul>
+    </FileCard>
+  )
 
-      <PlanSection title="Dados pessoais" action={editButton('identity')}>
-        {rows([
-          [
-            'Nascimento',
-            parseISODate(profile.birthDate).toLocaleDateString('pt-BR'),
-          ],
-          ['Endereço para informar ao 192', formatAddress(address)],
-        ])}
-      </PlanSection>
+  const privacy = canEdit && (
+    <FileCard
+      title="Privacidade e dados"
+      action={
+        <Link to="/ficha/dados" className="text-action">
+          Abrir
+        </Link>
+      }
+    >
+      {rows(
+        consent
+          ? [
+              [
+                'Autorização',
+                `${consent.givenByName}, ${formatDay(consent.givenAt)}`,
+              ],
+              ['Uso da IA', consent.aiProcessing ? 'Permitido' : 'Desligado'],
+            ]
+          : [['Autorização', 'Consentimento revogado']],
+      )}
+    </FileCard>
+  )
 
-      {canEdit && (
-        <Link to="/ficha/dados" className={styles.discreet}>
-          Privacidade e dados
+  return (
+    <div className={`${patientStyles.page} ${styles.file}`}>
+      <PageHead title="Ficha" talk={false} />
+      <div className={`${styles.identity} ${isDesktop ? 'card' : ''}`}>
+        <div className={styles.who}>
+          <Avatar label={initials(profile.fullName)} className={styles.face} />
+          <div>
+            <p className={styles.name}>{profile.fullName}</p>
+            <p className={patientStyles.soft}>
+              {age}, {isDesktop ? `nascimento em ${birth}` : address.city}
+            </p>
+            {isDesktop && (
+              <p className={patientStyles.soft}>{formatAddress(address)}</p>
+            )}
+          </div>
+          {isDesktop && editButton('identity')}
+          <TalkButton place="head" />
+        </div>
+        <p className={styles.allergy}>
+          {allergies.length > 0 && <TriangleAlert size={22} aria-hidden />}
+          {!allergies.length && 'Nenhuma alergia informada.'}
+          {allergies.length > 0 &&
+            (isDesktop ? (
+              <span>
+                <small>Alergias</small>
+                {allergies.join(', ')}
+              </span>
+            ) : (
+              `Alergia: ${allergies.join(', ')}`
+            ))}
+        </p>
+      </div>
+      {saved && (
+        <p role="status" className={patientStyles.soft}>
+          Salvo
+        </p>
+      )}
+
+      {isDesktop ? (
+        <div className={styles.columns}>
+          {health}
+          {care}
+          <FactsSection />
+          {contacts}
+          {privacy}
+        </div>
+      ) : (
+        <div className={styles.column}>
+          {health}
+          <FactsSection />
+          {expanded ? (
+            <>
+              {care}
+              {contacts}
+              <FileCard title="Dados pessoais" action={editButton('identity')}>
+                {rows([
+                  ['Nascimento', birth],
+                  ['Endereço para informar ao 192', formatAddress(address)],
+                ])}
+              </FileCard>
+              {privacy}
+            </>
+          ) : (
+            <button
+              type="button"
+              className={`card ${styles.more}`}
+              onClick={() => setExpanded(true)}
+            >
+              {canEdit
+                ? 'Rotina, contatos e privacidade'
+                : 'Rotina, contatos e dados pessoais'}
+              <ChevronRight size={20} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+
+      {!isDesktop && (
+        <Link
+          to="/tarefas"
+          className={`button button-secondary ${styles.today}`}
+        >
+          Ver o plano de hoje
         </Link>
       )}
+
+      <PlanActions />
 
       <Sheet
         open={editing !== null}

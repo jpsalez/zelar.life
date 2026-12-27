@@ -1,4 +1,8 @@
-import type { VitalsData, VitalsRange } from '../../../api/records.ts'
+import type {
+  RecordData,
+  VitalsData,
+  VitalsRange,
+} from '../../../api/records.ts'
 
 export type VitalLevel = 'ok' | 'low' | 'high' | 'critical'
 
@@ -43,4 +47,21 @@ export function criticalText(
   if (critical('temperature')) parts.push(`Temperatura ${data.temperature}`)
   if (critical('saturation')) parts.push(`Saturação ${data.saturation}%`)
   return parts.join('; ')
+}
+
+// Só a medida recente chama alguém: a antiga, anotada depois, não.
+const RECENT_MS = 60 * 60_000
+
+// O motivo da emergência que gravar este registro dispara, ou vazio. `before`:
+// o que se corrige; o que já era crítico não chama de novo.
+export function alarmText(
+  { data, at }: { data: RecordData; at: string },
+  ranges: Record<string, VitalsRange>,
+  before?: RecordData,
+) {
+  if (data.type !== 'vitals' || Date.now() - Date.parse(at) > RECENT_MS) {
+    return ''
+  }
+  if (before?.type === 'vitals' && criticalText(before, ranges)) return ''
+  return criticalText(data, ranges)
 }

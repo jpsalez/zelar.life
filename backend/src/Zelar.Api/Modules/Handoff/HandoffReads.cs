@@ -42,10 +42,7 @@ public static class HandoffReads
                 new HandoffAck { HandoffId = handoffId, UserId = userId, ReadAt = readAt, ReceivedAt = now });
         }
 
-        if (roles.Contains(Role.Caregiver))
-        {
-            await MarkShownChangesAsync(database, userId, handoff, readAt, cancellationToken);
-        }
+        await MarkShownChangesAsync(database, userId, handoff, readAt, cancellationToken);
 
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

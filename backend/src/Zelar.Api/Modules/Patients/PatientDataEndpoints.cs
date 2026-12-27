@@ -119,7 +119,12 @@ public static class PatientDataEndpoints
         var emergencies = await EmergencyQueries.ExportAsync(database, patientId, cancellationToken);
         var conversation = await AssistantQueries.ExportAsync(database, patientId, userId, cancellationToken);
         var proposals = await AssistantQueries.ExportProposalsAsync(database, patientId, userId, cancellationToken);
-        var memory = await MemoryRules.ReadAsync(database, patientId, cancellationToken);
+        var facts = await database.PatientFacts
+            .Where(fact => fact.PatientId == patientId)
+            .OrderBy(fact => fact.CreatedAt).ThenBy(fact => fact.Id)
+            .Select(fact => new ExportedFact(
+                fact.Id, fact.Text, fact.AuthorUserId, fact.CreatedAt, fact.ReplacedById, fact.DeletedAt))
+            .ToArrayAsync(cancellationToken);
         var accounts = await AccountRules.ListAsync(database, patientId, null, null, null, cancellationToken);
         var reports = await ReportQueries.ExportAsync(database, patientId, cancellationToken);
         var supplies = await ShoppingQueries.ExportAsync(database, patientId, cancellationToken);
@@ -133,7 +138,7 @@ public static class PatientDataEndpoints
             [.. invitations.Select(invitation => ExportedInvitation.From(
                 invitation, invitation.AcceptedByUserId is { } acceptedBy && leftUserIds.Contains(acceptedBy)))],
             plan, records, photos, shifts, shiftSeries, shiftRequests, handoffs, planChangesSeen, questions,
-            careSignals, notices, emergencies, conversation, proposals, memory.Text, accounts, reports, supplies,
+            careSignals, notices, emergencies, conversation, proposals, facts, accounts, reports, supplies,
             actions, audit);
         // Dado de saúde não fica em cache.
         response.Headers.CacheControl = "private, no-store";

@@ -1,25 +1,29 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import styles from './PlanRow.module.css'
 
 type PlanRowProps = {
   title: string
   lines: string[]
-  icon?: LucideIcon
+  selected?: boolean // o item aberto ao lado, ou o que acabou de ser salvo
   onOpen: () => void
 }
 
-// Uma linha da lista: nome, até duas linhas de apoio e a seta; a linha toda abre
-// o detalhe.
+// Uma linha da lista: nome, linhas de apoio e a seta; a linha toda abre o
+// detalhe.
 export default function PlanRow({
   title,
   lines,
-  icon: Icon,
+  selected,
   onOpen,
 }: PlanRowProps) {
   return (
     <li>
-      <button type="button" className={styles.row} onClick={onOpen}>
-        {Icon && <Icon size={22} aria-hidden className={styles.icon} />}
+      <button
+        type="button"
+        className={styles.row}
+        aria-current={selected || undefined}
+        onClick={onOpen}
+      >
         <span className={styles.text}>
           <span className={styles.title}>{title}</span>
           {lines.map((line) => (

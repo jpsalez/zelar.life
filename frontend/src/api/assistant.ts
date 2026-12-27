@@ -11,7 +11,7 @@ export type AgentAction = {
 export type PlanChange = { title: string; before: string; after: string }
 
 export type Saved = {
-  kind: 'record' | 'note' | 'supply'
+  kind: 'record' | 'note' | 'supply' | 'fact' | 'handoffNote'
   title: string
   detail: string
   mark?: 'offShift' | 'byFamily'
@@ -51,10 +51,13 @@ export type Message = {
   createdAt: string
   choiceOf?: string
   failure?: string // por que não foi enviada
+  screen?: string // a tela de onde a pessoa falou
 } & Reply
 
 // `nextCursor`: há mensagens mais antigas antes dele.
 export type Conversation = { messages: Message[]; nextCursor?: string | null }
+
+type Sent = Pick<Message, 'id' | 'text' | 'choiceOf' | 'screen'>
 
 const MAX_QUESTION_LENGTH = 2000
 
@@ -69,31 +72,31 @@ export const getConversation = (patientId: string, before?: string) =>
 
 export const sendMessage = (
   patientId: string,
-  { id, text, choiceOf }: Pick<Message, 'id' | 'text' | 'choiceOf'>,
+  { id, text, choiceOf, screen }: Sent,
 ) =>
   api<Message>(`${base(patientId)}/assistant/messages`, {
     method: 'POST',
-    body: { id, text, choiceOf },
+    body: { id, text, choiceOf, screen },
   })
 
 // Sem internet a mensagem fica no aparelho, à espera de a pessoa confirmar.
 export const keepMessage = (
   patientId: string,
-  { id, text, choiceOf, createdAt }: Message,
+  { id, text, choiceOf, screen, createdAt }: Message,
 ) =>
   putItem({
     id,
     patientId,
     kind: 'assistant_message',
     title: text,
-    payload: { id, text, choiceOf },
+    payload: { id, text, choiceOf, screen },
     occurredAt: createdAt,
     createdAt,
     status: 'awaitingConfirmation',
   })
 
 export const keptMessage = ({ payload, createdAt }: OutboxItem): Message => ({
-  ...(payload as Pick<Message, 'id' | 'text' | 'choiceOf'>),
+  ...(payload as Sent),
   from: 'person',
   createdAt,
 })

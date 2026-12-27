@@ -1,9 +1,9 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { Caregiver, Shift, ShiftInput } from '../../../api/schedule.ts'
 import FormError from '../../../components/FormError.tsx'
 import InlineNotice from '../../../components/InlineNotice.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
-import { type Option, radioKeyHandler } from '../../../utils/radio.ts'
+import type { Option } from '../../../utils/radio.ts'
 import FormField from './FormField.tsx'
 import {
   endsNextDay,
@@ -23,7 +23,6 @@ type ShiftFormProps = {
   // "Só este turno" de uma série: a repetição não se aplica.
   hideRepeat: boolean
   onSubmit: (input: ShiftInput) => Promise<void>
-  onCancel: () => void
   notice?: string
 }
 
@@ -35,15 +34,15 @@ const REPEAT_OPTIONS: Option<RepeatKind>[] = [
   { value: 'every_n_days', label: 'A cada N dias' },
 ]
 
-// Segunda a domingo; o número é o `Date.getDay()`.
+// Domingo a sábado; o número é o `Date.getDay()`.
 const WEEKDAY_BUTTONS = [
+  { day: 0, initial: 'D', name: 'domingo' },
   { day: 1, initial: 'S', name: 'segunda' },
   { day: 2, initial: 'T', name: 'terça' },
   { day: 3, initial: 'Q', name: 'quarta' },
   { day: 4, initial: 'Q', name: 'quinta' },
   { day: 5, initial: 'S', name: 'sexta' },
   { day: 6, initial: 'S', name: 'sábado' },
-  { day: 0, initial: 'D', name: 'domingo' },
 ]
 
 export default function ShiftForm({
@@ -53,11 +52,9 @@ export default function ShiftForm({
   editingId,
   hideRepeat,
   onSubmit,
-  onCancel,
   notice = '',
 }: ShiftFormProps) {
   const [values, setValues] = useState(initial)
-  const repeatLabelId = useId()
   // A lista pode chegar depois de o formulário abrir.
   const caregiverId = values.caregiverId || caregivers[0]?.id || ''
   const { run, error, pending } = useAction(() =>
@@ -80,7 +77,6 @@ export default function ShiftForm({
       ? { ...option, label: `Revezamento ${hoursOn}x${hoursOff}` }
       : option,
   )
-  const repeatValues = repeatOptions.map((option) => option.value)
 
   return (
     <form
@@ -91,7 +87,7 @@ export default function ShiftForm({
       }}
     >
       <InlineNotice message={notice} />
-      <FormField label="Pessoa">
+      <FormField label="Quem">
         <select
           value={caregiverId}
           onChange={(event) => change({ caregiverId: event.target.value })}
@@ -103,7 +99,7 @@ export default function ShiftForm({
           ))}
         </select>
       </FormField>
-      <FormField label="Data">
+      <FormField label="Dia">
         <input
           type="date"
           required
@@ -112,7 +108,7 @@ export default function ShiftForm({
         />
       </FormField>
       <div className={styles.pair}>
-        <FormField label="Início">
+        <FormField label="Começa">
           <input
             type="time"
             required
@@ -120,7 +116,7 @@ export default function ShiftForm({
             onChange={(event) => change({ start: event.target.value })}
           />
         </FormField>
-        <FormField label="Fim">
+        <FormField label="Termina">
           <input
             type="time"
             required
@@ -135,33 +131,20 @@ export default function ShiftForm({
 
       {!hideRepeat && (
         <>
-          <div className={styles.group}>
-            <span id={repeatLabelId}>Repetição</span>
-            <div
-              role="radiogroup"
-              aria-labelledby={repeatLabelId}
-              className={styles.chips}
-              onKeyDown={radioKeyHandler(
-                repeatValues,
-                values.repeat,
-                (repeat) => change({ repeat }),
-              )}
+          <FormField label="Repetir">
+            <select
+              value={values.repeat}
+              onChange={(event) =>
+                change({ repeat: event.target.value as RepeatKind })
+              }
             >
-              {repeatOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={option.value === values.repeat}
-                  tabIndex={option.value === values.repeat ? 0 : -1}
-                  className={styles.chip}
-                  onClick={() => change({ repeat: option.value })}
-                >
-                  {option.label}
-                </button>
+              {repeatOptions.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
-            </div>
-          </div>
+            </select>
+          </FormField>
 
           {values.repeat === 'weekdays' && (
             <div
@@ -247,27 +230,18 @@ export default function ShiftForm({
       )}
       {caregivers.length === 0 && (
         <p role="status" className={styles.notice}>
-          Ninguém da equipe faz plantões ainda. Em Família e cuidadores, marque
-          "Cuidar em plantões" ou convide um cuidador.
+          Ninguém da equipe faz plantões ainda. Convide alguém em Família e
+          cuidadores.
         </p>
       )}
       <FormError message={error} />
-      <div className={styles.actions}>
-        <button
-          type="submit"
-          className="button"
-          disabled={pending || !caregiverId || !isComplete(values)}
-        >
-          Salvar turno
-        </button>
-        <button
-          type="button"
-          className={`button ${styles.cancel}`}
-          onClick={onCancel}
-        >
-          Cancelar
-        </button>
-      </div>
+      <button
+        type="submit"
+        className="button"
+        disabled={pending || !caregiverId || !isComplete(values)}
+      >
+        Salvar turno
+      </button>
     </form>
   )
 }

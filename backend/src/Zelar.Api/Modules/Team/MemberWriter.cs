@@ -12,14 +12,12 @@ namespace Zelar.Api.Modules.Team;
 /// <summary>Mudar papéis, remover e sair, das telas e do assistente. Tudo trava o paciente.</summary>
 public static class MemberWriter
 {
-    /// <returns>Os turnos que ficaram sem ninguém.</returns>
-    public static async Task<VacatedShift[]> ChangeRolesAsync(
+    public static async Task ChangeRolesAsync(
         ZelarDbContext database, Guid actorId, Guid patientId, Guid userId, Role[] requested, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.BeginOrJoinAsync(cancellationToken);
-        var patient = await PatientAccess.LockAsync(
-            database, actorId, patientId, Permission.Edit, cancellationToken);
+        await PatientAccess.LockAsync(database, actorId, patientId, Permission.Edit, cancellationToken);
         var membership = await FindAsync(database, patientId, userId, cancellationToken);
         if (membership.RemovedAt is not null)
         {
@@ -28,19 +26,12 @@ public static class MemberWriter
 
         // Lido depois da trava, como em toda mudança aqui: um convite não pode ficar antes de uma saída anterior.
         var now = clock.GetUtcNow();
-        Role[] roles = [.. requested.Distinct().Order()];
-        VacatedShift[] vacated = [];
+        var roles = Membership.Complete(requested);
         if (!membership.Roles.Order().SequenceEqual(roles))
         {
             if (!roles.Contains(Role.Responsible))
             {
                 await LoseResponsibilityAsync(database, membership, actorId, now, cancellationToken);
-            }
-
-            if (membership.Roles.Contains(Role.Caregiver) && !roles.Contains(Role.Caregiver))
-            {
-                vacated = await ShiftRules.RemoveCaregiverAsync(
-                    database, patient, userId, actorId, now, cancellationToken);
             }
 
             await ReportLinks.RevokeLostAsync(
@@ -53,8 +44,6 @@ public static class MemberWriter
             await AnnounceAsync(database, membership, roles, actorId, "mudou de papel", now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
-
-        return vacated;
     }
 
     /// <summary>Remover quem já saiu não muda nada.</summary>

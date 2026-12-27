@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Inbox;
 
@@ -9,17 +10,23 @@ public class PendingItemsTool(ZelarDbContext database, TimeProvider clock) : Que
 
     public override string Name => "get_pending_items";
 
-    public override string Description => "O que está esperando uma ação de quem fala, na Caixa de entrada.";
+    public override string Description => "O que está esperando uma ação de quem fala, na tela Avisos.";
 
-    protected override Source Source => new("Caixa de entrada", "/caixa-de-entrada");
+    protected override Source Source => new("Avisos", "/caixa-de-entrada");
 
     protected override async Task<object> QueryAsync(Query query, CancellationToken cancellationToken)
     {
         var items = await InboxQueries.ListAsync(
             Database, query.Call.UserId, "pending", query.Patient.Id, query.Now, cancellationToken);
+        var shown = items.Take(MaxItems).ToList();
+        // O aviso não repete a dúvida; quem a recebeu pode lê-la.
+        var asked = shown.Where(item => item.Kind == InboxKind.Question).Select(item => item.SubjectId).ToList();
+        var questions = await Database.Questions
+            .Where(question => question.PatientId == query.Patient.Id && asked.Contains(question.Id.ToString()))
+            .ToDictionaryAsync(question => question.Id.ToString(), question => question.Text, cancellationToken);
         return new
         {
-            items = items.Take(MaxItems)
+            items = shown
                 .Select(item => new
                 {
                     item.Title,
@@ -27,6 +34,7 @@ public class PendingItemsTool(ZelarDbContext database, TimeProvider clock) : Que
                     item.HappenedAt,
                     item.Count,
                     questionId = item.Kind == InboxKind.Question ? item.SubjectId : null,
+                    question = questions.GetValueOrDefault(item.SubjectId),
                 }),
             omitted = Math.Max(0, items.Length - MaxItems),
         };

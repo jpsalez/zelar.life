@@ -40,6 +40,8 @@ public static class HandoffSummary
                 .Select(entry => Line(entry.Record, "Ocorrência", Describe((IncidentData)entry.Data))),
             .. records.Where(record => record.Type == RecordType.Medication && record.Status != RecordStatus.Done)
                 .Select(record => Line(record, "Remédio", StatusText(record, "não dado"))),
+            .. records.Where(record => record.Status == RecordStatus.Done && record.Reason is not null)
+                .Select(record => Line(record, "Registro", $"feito com atraso. Motivo: {record.Reason}")),
             .. records.Where(record => record.Flags.Contains(RecordFlag.PossibleDoubleDose))
                 .Select(record => Line(record, "Remédio", "possível dose dupla")),
             .. records.Where(record => record.Flags.Contains(RecordFlag.OverLimit))

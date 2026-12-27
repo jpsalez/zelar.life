@@ -19,4 +19,19 @@ public class Membership
 
     /// <summary>Não é apagada na volta: convites enviados até ela não valem mais para esta conta.</summary>
     public DateTimeOffset? LastRemovedAt { get; set; }
+
+    /// <summary>Todo familiar e todo responsável também cuidam.</summary>
+    public static Role[] Complete(IEnumerable<Role> roles)
+    {
+        var complete = roles.ToHashSet();
+        if (complete.Contains(Role.Family) || complete.Contains(Role.Responsible))
+        {
+            complete.Add(Role.Caregiver);
+        }
+
+        return [.. complete.Order()];
+    }
+
+    /// <summary>Quem não é da família cuida por profissão.</summary>
+    public static bool IsProfessional(IEnumerable<Role> roles) => !roles.Contains(Role.Family);
 }

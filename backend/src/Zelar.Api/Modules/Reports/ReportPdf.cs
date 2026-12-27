@@ -63,7 +63,7 @@ public static class ReportPdf
         column.Item().Text($"Alergias: {List(header.Allergies)}");
         column.Item().Text(
             $"Período: {ReportDocument.Date(document.From)} a {ReportDocument.Date(document.To)}, "
-            + $"nos horários de {document.TimeZone}");
+            + $"no {ZoneName(document.TimeZone)}");
         column.Item().Text(
             $"Gerado por {document.GeneratedBy} em "
             + $"{PatientTime.DayAndTime(document.GeneratedAt, document.TimeZone)}");
@@ -113,6 +113,17 @@ public static class ReportPdf
                     block.Key == FamilySections.SensitiveKey ? "Nada marcado." : "Sem registros neste período.");
             }
         });
+
+    private static string ZoneName(string timeZoneId) => timeZoneId switch
+    {
+        "America/Sao_Paulo" or "America/Bahia" or "America/Fortaleza" or "America/Recife" or "America/Maceio"
+            or "America/Belem" or "America/Araguaina" or "America/Santarem" => "horário de Brasília",
+        "America/Manaus" or "America/Porto_Velho" or "America/Boa_Vista" or "America/Cuiaba"
+            or "America/Campo_Grande" => "horário do Amazonas",
+        "America/Rio_Branco" or "America/Eirunepe" => "horário do Acre",
+        "America/Noronha" => "horário de Fernando de Noronha",
+        _ => $"horário de {timeZoneId}",
+    };
 
     private static void Chart(ColumnDescriptor column, ReportChart chart, string timeZone) =>
         column.Item().PaddingTop(6).ShowEntire().Column(figure =>

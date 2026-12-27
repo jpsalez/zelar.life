@@ -32,7 +32,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 **EmergencyResponse**: EmergencyId, UserId, Action (`seen|coming`), At (fato), ReceivedAt. Único `(EmergencyId, UserId)`; `coming` sobrescreve `seen`, nunca o contrário.
 
-Quem foi avisado = os `InboxItem` de assunto `emergency` com o id (foto do momento do disparo).
+Quem foi avisado = os `InboxItem` de assunto `emergency` com o id (foto do momento do disparo). `InboxItem.SeenAt` guarda quando o app de quem recebeu mostrou a emergência.
 
 ## 3. Endpoints
 
@@ -46,7 +46,7 @@ Base `/api/v1/patients/{patientId}`.
 | POST `/emergencies/{id}/close` | ver 4.2 | `{outcome, at?}` | `Emergency` | `forbidden`, `emergency_closed` |
 | GET `/emergency-sheet` | membro | | `EmergencySheetData` | `not_found` |
 
-`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém), `smsFailed` (algum SMS desta emergência não saiu; o registro é apagado após 30 dias) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede.
+`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém), `smsFailed` (algum SMS desta emergência não saiu; o registro é apagado após 30 dias) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede. `notified: { name, seenAt? }[]` lista quem foi avisado (primeiro nome); quem perdeu o acesso recebe a lista vazia.
 
 ## 4. Regras
 
@@ -82,6 +82,7 @@ Base `/api/v1/patients/{patientId}`.
 6. C6 e spec 05: não se silencia e não sai por "Marcar tudo como lido".
 7. Quem só disparou (não é responsável nem respondeu) não encerra por `mistake` uma emergência que tem disparo de outra pessoa juntado e ainda de pé: recebe a ativa aberta, com `canMarkMistake` falso.
 8. O `at` de respostas e encerramentos nunca fica à frente do servidor: vale o enviado só se for anterior a agora.
+9. **Visto:** GET `/emergencies/active` grava `SeenAt` nos avisos ainda não vistos de quem consulta (só a primeira vez; a falha é registrada no log e não derruba a leitura). Em `notified` vale o aviso do último toque de cada pessoa: `seenAt` é o `SeenAt` dele ou, sem ele, o `at` de uma resposta dada a partir dele.
 
 ### 4.3 Envio
 

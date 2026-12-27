@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSchedule, type Schedule } from '../../../api/schedule.ts'
+import { useAppContext } from '../useAppContext.ts'
 
 // `schedule` nulo é a busca que falhou.
 type Loaded = { key: string; schedule: Schedule | null }
@@ -20,15 +21,6 @@ export function useSchedule(patientId: string, from: string, to: string) {
     [patientId, from, to, key],
   )
 
-  useEffect(() => {
-    currentKey.current = key
-    let ignore = false
-    fetchSchedule().then((result) => !ignore && setLoaded(result))
-    return () => {
-      ignore = true
-    }
-  }, [key, fetchSchedule])
-
   // Uma resposta de outro período, que chegou atrasada, não entra; se a busca
   // falhar, fica o que já estava na tela.
   const reload = useCallback(
@@ -47,6 +39,12 @@ export function useSchedule(patientId: string, from: string, to: string) {
       }),
     [fetchSchedule],
   )
+
+  const { revision } = useAppContext()
+  useEffect(() => {
+    currentKey.current = key
+    void reload()
+  }, [key, reload, revision])
 
   const current = loaded?.key === key ? loaded : null
   return {

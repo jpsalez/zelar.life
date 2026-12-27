@@ -40,7 +40,11 @@ export default function Sheet({
       ref={dialog}
       className={`${styles.sheet} ${styles[size]}`}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // O React propaga o `close`; dentro de outro diálogo, só este fecha.
+      onClose={(event) => {
+        event.stopPropagation()
+        onClose()
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close()
       }}

@@ -3,10 +3,10 @@ import { type ReportBlock, setAccounts } from '../../../api/reports.ts'
 import InlineNotice from '../../../components/InlineNotice.tsx'
 import Sheet from '../../../components/Sheet.tsx'
 import patientStyles from '../patient/Patient.module.css'
-import PlanSection from '../plan/PlanSection.tsx'
 import AccountPicker from './AccountPicker.tsx'
 import { formatWhen } from './labels.ts'
 import styles from './Report.module.css'
+import ReportCard from './ReportCard.tsx'
 import type { EditingProps } from './ReportView.tsx'
 import { useSave } from './useSave.ts'
 
@@ -22,12 +22,12 @@ export default function SensitiveAccounts({
 
   return (
     <>
-      <PlanSection
+      <ReportCard
         title={block.title}
         action={
           <button
             type="button"
-            className={patientStyles.textButton}
+            className="text-action"
             onClick={() => {
               clearConflict()
               setChoosing(true)
@@ -49,7 +49,7 @@ export default function SensitiveAccounts({
             </span>
           </li>
         ))}
-      </PlanSection>
+      </ReportCard>
       <Sheet
         open={choosing}
         title="Assuntos delicados"

@@ -39,15 +39,18 @@ public record TimedFacts(
                 record.PlanItemId!.Value, record.ScheduledDate!.Value, record.ScheduledTime))
             .ToHashSet();
         var active = state.Items.Where(item => DayTasks.IsActiveAt(item, now)).ToList();
+        var createdAt = active.ToDictionary(item => item.Id, item => item.CreatedAt);
         return DayTasks.Doses(active, now - DoseLookBack, now, state.Patient.TimeZone)
-            .Where(dose => !recorded.Contains(dose.TaskId))
+            // A tarefa adicionada já fora do prazo não nasce cobrando atraso.
+            .Where(dose => !recorded.Contains(dose.TaskId)
+                && dose.Deadline >= createdAt[RecordRules.ParseTaskId(dose.TaskId).ItemId])
             .ToDictionary(dose => dose.TaskId);
     }
 
-    /// <summary>Os horários vagos que ainda vão começar; só interessam a quem tem cuidador.</summary>
+    /// <summary>Os horários vagos que ainda vão começar; uma pessoa só não tem a quem pedir.</summary>
     private static TimeRange[] VacanciesOf(PatientState state, DateTimeOffset now)
     {
-        if (!state.IsActive || state.MembersWith(Role.Caregiver).Length == 0)
+        if (!state.IsActive || state.Members.Length < 2)
         {
             return [];
         }

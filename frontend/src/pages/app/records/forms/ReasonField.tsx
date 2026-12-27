@@ -2,6 +2,7 @@ import { Mic, Square } from 'lucide-react'
 import type { Dispatch, SetStateAction } from 'react'
 import InlineNotice from '../../../../components/InlineNotice.tsx'
 import { useDictation } from '../../../../hooks/useDictation.ts'
+import { formatDuration } from '../../../../hooks/useRecorder.ts'
 import { useAppContext } from '../../useAppContext.ts'
 import styles from './ReasonField.module.css'
 
@@ -11,10 +12,8 @@ type ReasonFieldProps = {
   label?: string
   placeholder?: string
   maxLength?: number
+  dictation?: boolean // falso onde a tela já tem outro jeito de falar
 }
-
-const clock = (seconds: number) =>
-  `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
 // Uma caixa de texto curta (o motivo, o recado): escrita sempre disponível, com
 // o botão de ditar.
@@ -24,6 +23,7 @@ export default function ReasonField({
   label = 'Motivo',
   placeholder = 'Escreva o motivo',
   maxLength = 500,
+  dictation = true,
 }: ReasonFieldProps) {
   const { patient } = useAppContext()
   const { state, seconds, error, start, stop } = useDictation(
@@ -47,34 +47,36 @@ export default function ReasonField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        <div className={styles.bar}>
-          <p role="status" className={styles.status}>
-            {recording && (
-              <>
-                <span className={styles.dot} aria-hidden />
-                Gravando {clock(seconds)}
-              </>
-            )}
-            {state === 'transcribing' && 'Transcrevendo...'}
-          </p>
-          {/* A transcrição é feita pela IA: exige o consentimento. */}
-          {!patient.assistantOff && (
-            <button
-              type="button"
-              className={recording ? styles.stop : styles.dictate}
-              aria-pressed={recording}
-              disabled={state === 'transcribing'}
-              onClick={recording ? stop : start}
-            >
-              {recording ? (
-                <Square size={16} aria-hidden />
-              ) : (
-                <Mic size={18} aria-hidden />
+        {dictation && (
+          <div className={styles.bar}>
+            <p role="status" className={styles.status}>
+              {recording && (
+                <>
+                  <span className={styles.dot} aria-hidden />
+                  Gravando {formatDuration(seconds)}
+                </>
               )}
-              {recording ? 'Parar' : 'Ditar'}
-            </button>
-          )}
-        </div>
+              {state === 'transcribing' && 'Transcrevendo...'}
+            </p>
+            {/* A transcrição é feita pela IA: exige o consentimento. */}
+            {!patient.assistantOff && (
+              <button
+                type="button"
+                className={recording ? styles.stop : styles.dictate}
+                aria-pressed={recording}
+                disabled={state === 'transcribing'}
+                onClick={recording ? stop : start}
+              >
+                {recording ? (
+                  <Square size={16} aria-hidden />
+                ) : (
+                  <Mic size={18} aria-hidden />
+                )}
+                {recording ? 'Parar' : 'Ditar'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <InlineNotice message={error} />
     </div>

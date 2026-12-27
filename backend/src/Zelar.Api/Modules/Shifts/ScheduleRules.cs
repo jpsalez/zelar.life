@@ -9,6 +9,8 @@ public static class ScheduleRules
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(24);
     private static readonly TimeSpan RequestLifetime = TimeSpan.FromDays(2);
     private static readonly TimeSpan RequestNotice = TimeSpan.FromHours(6);
+    // Quanto pode ter passado entre a tela mostrar o vago em andamento e o pedido chegar.
+    private static readonly TimeSpan LateOffer = TimeSpan.FromHours(1);
 
     public static void Check(ShiftInput input)
     {
@@ -36,6 +38,10 @@ public static class ScheduleRules
 
     /// <summary>Um turno iniciado ou que já passou não muda.</summary>
     public static bool IsLocked(Shift shift, DateTimeOffset now) => shift.StartedAt is not null || shift.PlannedEnd <= now;
+
+    /// <summary>O pedido para um vago que já começou e ainda não acabou.</summary>
+    public static bool IsOngoing(TimeRange period, DateTimeOffset now) =>
+        period.Start <= now && period.Start >= now - LateOffer && period.End > now;
 
     /// <summary>Em 2 dias ou 6 h antes do início, o que vier primeiro (contrato 5.8).</summary>
     public static DateTimeOffset RequestExpiry(DateTimeOffset createdAt, DateTimeOffset start)

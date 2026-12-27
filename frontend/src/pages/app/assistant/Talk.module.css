@@ -1,0 +1,133 @@
+.panel {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 25rem;
+  max-height: min(40rem, calc(100dvh - 7rem));
+  overflow: hidden;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-xlarge);
+  background: var(--linen);
+  box-shadow: 0 1rem 2.5rem var(--shadow);
+  outline: none;
+  transition:
+    opacity 0.2s,
+    translate 0.3s var(--ease-out);
+}
+
+@starting-style {
+  .panel {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-3) 0 var(--space-5);
+}
+
+.head h2 {
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  cursor: pointer;
+}
+
+.scroller {
+  min-height: 0;
+  padding: var(--space-2) var(--space-5) 0;
+  overflow-y: auto;
+}
+
+.talk,
+.entry {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.talk {
+  outline: none;
+}
+
+.said {
+  justify-self: end;
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+}
+
+/* A região vazia do "Pensando…" não abre um vão. */
+.talk > [role="status"]:empty {
+  position: absolute;
+}
+
+/* O campo fica à mão enquanto se lê a resposta. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-4);
+  background: var(--linen);
+}
+
+.footer form {
+  padding: 0;
+}
+
+.footer .open {
+  justify-self: center;
+  align-self: center;
+}
+
+.recording {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.status {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}

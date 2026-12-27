@@ -4,7 +4,9 @@ using System.Text.Json.Nodes;
 namespace Zelar.Tests;
 
 /// <summary>Um caso do conjunto de avaliação (09-assistente, 5.8), como está em <c>cases.json</c>.</summary>
-public record EvalCase(string Id, string Role, bool InShift, EvalSetup[] Setup, string Message, EvalExpect Expect)
+public record EvalCase(
+    string Id, string Role, bool InShift, EvalSetup[] Setup, string Message, EvalExpect Expect,
+    string? Screen = null)
 {
     public string Group => Id[..Id.LastIndexOf('-')];
 

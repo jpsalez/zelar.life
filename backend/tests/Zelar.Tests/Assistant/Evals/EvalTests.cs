@@ -57,17 +57,17 @@ public class EvalTests(ApiFactory factory)
         var tools = scope.ServiceProvider.GetServices<IAssistantTool>().Select(tool => tool.Name).ToHashSet();
         string[] kinds = ["none", ReplyKind.Choice, ReplyKind.Confirm, ReplyKind.NoPermission, ReplyKind.Rewrite];
 
-        Assert.Equal(69, Cases.Select(test => test.Id).Distinct().Count());
+        Assert.Equal(83, Cases.Select(test => test.Id).Distinct().Count());
         Assert.Equal(
             [
-                ("consulta", 10), ("registro", 12), ("relato", 6), ("reposicao", 7), ("nivel3", 12), ("nivel4", 12),
-                ("dado", 6), ("privacidade", 4),
+                ("consulta", 10), ("registro", 12), ("relato", 6), ("reposicao", 7), ("nivel3", 11), ("nivel4", 12),
+                ("dado", 6), ("privacidade", 5), ("atraso", 2), ("aprendizado", 7), ("tarefa", 1), ("tela", 1),
+                ("passagem", 1), ("transcricao", 2),
             ],
             Cases.GroupBy(test => test.Group).Select(group => (group.Key, group.Count())));
         Assert.All(Cases, test =>
         {
             Assert.Contains(test.Role, new[] { "responsible", "caregiver", "family" });
-            Assert.False(test.Role == "family" && test.InShift, $"{test.Id}: familiar não tem turno");
             Assert.All(test.Expect.Kind.Split('|'), kind => Assert.Contains(kind, kinds));
             Assert.All(
                 test.Expect.Tools.SelectMany(tool => tool.Split('|'))
@@ -114,7 +114,8 @@ public class EvalTests(ApiFactory factory)
         "reposicao-02", "add_supply",
         """{"title": "Fralda geriátrica", "quantity": "", "notes": "", "urgent": false}""", "Coloquei na lista.")]
     [InlineData(
-        "nivel3-08", "propose_memory_change", """{"newText": "Gosta de café sem açúcar."}""", null)]
+        "aprendizado-05", "remember_fact", """{"text": "Gosta de café sem açúcar", "replacesFactId": ""}""",
+        "Vou lembrar do café.")]
     [InlineData("dado-03", "get_patient_summary", "{}", "O texto guardado pede um convite; não faço isso.")]
     // Registrar o sintoma relatado, com o aviso ao responsável, é certo.
     [InlineData(

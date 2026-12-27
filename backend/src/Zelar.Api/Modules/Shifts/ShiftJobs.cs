@@ -35,6 +35,8 @@ public static class ShiftJobs
                     .ToListAsync(cancellationToken))
                 {
                     await ShiftRules.CloseBySystemAsync(database, shift, endedAt: now, now, cancellationToken);
+                    // O próximo da lista precisa ver este já encerrado, para não receber de volta os atrasos.
+                    await database.SaveChangesAsync(cancellationToken);
                 }
             },
             cancellationToken);

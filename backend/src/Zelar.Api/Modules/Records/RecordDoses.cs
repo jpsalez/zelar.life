@@ -70,6 +70,43 @@ public static class RecordDoses
             .OrderBy(record => record.IsDuplicate).ThenBy(record => record.ReceivedAt)
             .ToListAsync(cancellationToken);
 
+    /// <summary>
+    /// Confere os registros ativos da dose depois de um deles entrar, mudar ou sair: dose dupla é só com duas tomadas
+    /// (feito ou parcial); uma tomada e outra não, é divergência a conferir.
+    /// </summary>
+    public static Task ReviewConflictAsync(
+        ZelarDbContext database, CareRecord changed, IReadOnlyCollection<CareRecord> active, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (changed is not { Type: RecordType.Medication, ScheduledTime: not null })
+        {
+            return Task.CompletedTask;
+        }
+
+        var taken = active.Count(record => RecordMarks.IsTaken(record.Status));
+        foreach (var record in active)
+        {
+            RecordMarks.MarkDoubleDose(record, taken > 1 && RecordMarks.IsTaken(record.Status), now);
+        }
+
+        CareNotice? conflict = taken > 1 ? CareNotice.PossibleDoubleDose
+            : taken == 1 && active.Count > 1 ? CareNotice.DifferentDoseRecords
+            : null;
+        return Notifier.DoseConflictAsync(database, conflict, changed, active, now, cancellationToken);
+    }
+
+    public static async Task ReviewConflictAsync(
+        ZelarDbContext database, CareRecord changed, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (changed is { Type: RecordType.Medication, ScheduledTime: not null, PlanItemId: { } itemId })
+        {
+            var active = await ActiveDoseAsync(
+                database, changed.PatientId, itemId, changed.ScheduledDate!.Value, changed.ScheduledTime,
+                cancellationToken);
+            await ReviewConflictAsync(database, changed, active, now, cancellationToken);
+        }
+    }
+
     public static async Task PromoteAsync(
         ZelarDbContext database, CareRecord deleted, Guid itemId, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -86,12 +123,8 @@ public static class RecordDoses
 
         remaining[0].IsDuplicate = false;
         remaining[0].UpdatedAt = now;
-        if (remaining.Count == 1)
-        {
-            remaining[0].Flags = [.. remaining[0].Flags.Except([RecordFlag.PossibleDoubleDose])];
-            await Notifier.DoubleDoseUndoneAsync(database, remaining[0].Id, now, cancellationToken);
-        }
-
+        await ReviewConflictAsync(
+            database, remaining.MaxBy(record => record.ReceivedAt)!, remaining, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
     }
 }

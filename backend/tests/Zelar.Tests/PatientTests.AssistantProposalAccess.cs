@@ -41,24 +41,25 @@ public sealed partial class PatientTests
             team, "propose_access_change",
             AccessInput(operation, team.CaregiverId.ToString(), roles: ["family"]));
 
-        Assert.Contains("turnos futuros", Text(card["change"]!, "after"));
+        // Mudar de papel não tira ninguém da escala: só sair.
+        var removed = operation == "remove";
+        Assert.Equal(removed, Text(card["change"]!, "after").Contains("turnos futuros"));
         var response = await team.Caregiver.GetAsync(Route(team.PatientId, "caregivers"), Cancellation);
-        Assert.Equal(
-            operation == "remove" ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(removed ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
-    public async Task C1_3_So_o_responsavel_propoe_acessos_e_jeito_dela()
+    public async Task C1_3_So_o_responsavel_propoe_acessos_e_plano()
     {
         var team = await TeamAsync();
         var before = await DomainStateAsync();
 
         var access = await ProposeAsync(
             team.Caregiver, team.PatientId, "propose_access_change", AccessInput("invite"));
-        var memory = await ProposeMemoryAsync(team.Family, team.PatientId);
+        var plan = await ProposeRemedyAsync(team.Family, team.PatientId);
 
         Assert.Equal("no-permission", Text(access, "kind"));
-        Assert.Equal("no-permission", Text(memory, "kind"));
+        Assert.Equal("no-permission", Text(plan, "kind"));
         Assert.Equal(before, await DomainStateAsync());
     }
 

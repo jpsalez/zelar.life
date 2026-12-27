@@ -13,7 +13,7 @@ public sealed partial class PatientTests
     [InlineData(Permission.ViewFullSchedule, Role.Responsible, Role.Family)]
     [InlineData(Permission.ExportShifts, Role.Responsible)]
     [InlineData(Permission.RecordCare, Role.Responsible, Role.Caregiver, Role.Family)]
-    [InlineData(Permission.VolunteerForShift, Role.Caregiver)]
+    [InlineData(Permission.VolunteerForShift, Role.Responsible, Role.Caregiver, Role.Family)]
     [InlineData(Permission.UseAssistant, Role.Responsible, Role.Caregiver, Role.Family)]
     [InlineData(Permission.TriggerEmergency, Role.Responsible, Role.Caregiver, Role.Family)]
     [InlineData(Permission.GenerateReport, Role.Responsible, Role.Family)]

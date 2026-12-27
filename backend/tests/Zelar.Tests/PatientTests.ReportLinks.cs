@@ -156,7 +156,7 @@ public sealed partial class PatientTests
 
     private async Task<Guid> FamilyIdAsync(Team team) =>
         (await GetAsync(team.Owner, Route(team.PatientId, "members"))).AsArray()
-            .Where(member => member!["roles"]!.ToJsonString() == """["family"]""")
+            .Where(member => member!["roles"]!.ToJsonString() == """["caregiver","family"]""")
             .Select(member => member!["id"]!.GetValue<Guid>())
             .Single();
 
@@ -168,9 +168,10 @@ public sealed partial class PatientTests
         await LaterAsync(TimeSpan.Zero, [second]);
         var (_, url) = await LinkedAsync(team.Owner, team.PatientId);
 
-        await ReadAsync(await second.PutAsJsonAsync(
+        var demoted = await second.PutAsJsonAsync(
             Route(team.PatientId, $"members/{team.OwnerId}/roles"), new { roles = new[] { "family" } },
-            Cancellation));
+            Cancellation);
+        Assert.True(demoted.IsSuccessStatusCode);
 
         await AssertGoneAsync(url);
     }

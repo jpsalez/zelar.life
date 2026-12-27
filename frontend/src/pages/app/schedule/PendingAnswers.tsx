@@ -12,7 +12,7 @@ type PendingAnswersProps = {
 }
 
 // Os plantões a confirmar e os pedidos a aprovar, de todos os pacientes: os
-// mesmos avisos da Caixa de entrada.
+// mesmos da tela Avisos.
 export default function PendingAnswers({
   schedule,
   onChanged,

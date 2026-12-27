@@ -10,6 +10,7 @@ import {
 import { signIn } from '../../api/auth.ts'
 import { useHomePath } from '../../hooks/useHomePath.ts'
 import FormError from '../../components/FormError.tsx'
+import InlineNotice from '../../components/InlineNotice.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
 import TextField from '../../components/TextField.tsx'
 import { useFormSubmit } from '../../hooks/useFormSubmit.ts'
@@ -19,7 +20,8 @@ import SignInCode from './SignInCode.tsx'
 export default function SignIn() {
   const navigate = useNavigate()
   const home = useHomePath()
-  const from: Location | undefined = useLocation().state?.from
+  const { state } = useLocation()
+  const from: Location | undefined = state?.from
   // Quem chegou por um link direto volta para ele.
   const [searchParams] = useSearchParams()
   const inviteCode = searchParams.get('convite')
@@ -66,6 +68,11 @@ export default function SignIn() {
           Veja como está o dia e registre o que aconteceu.
         </p>
       </div>
+      <InlineNotice
+        message={
+          state?.passwordChanged ? 'Sua senha mudou. Entre com a nova.' : ''
+        }
+      />
       <form className={styles.form} onSubmit={handleSubmit}>
         <TextField
           label="E-mail"

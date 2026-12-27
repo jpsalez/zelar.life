@@ -28,7 +28,7 @@ export function toISODate(instant: Date, zone?: string) {
   return `${year}-${month}-${day}`
 }
 
-export const todayISO = () => toISODate(new Date())
+export const todayISO = (zone?: string) => toISODate(new Date(), zone)
 
 // "08:05"
 export function formatClock(instant: Date, zone?: string) {
@@ -78,6 +78,20 @@ export function atClock(clock: string, day = todayISO()) {
   // A segunda volta acerta os dias em que o horário de verão começa ou acaba.
   const guess = wanted - offset(wanted)
   return new Date(wanted - offset(guess))
+}
+
+// "20 de dezembro"
+export const formatDayMonth = (iso: string) =>
+  new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(
+    parseISODate(iso),
+  )
+
+// "Hoje", "Ontem" ou "20 de dezembro"
+export function dayName(iso: string, zone?: string) {
+  const today = todayISO(zone)
+  if (iso === today) return 'Hoje'
+  if (iso === addDays(today, -1)) return 'Ontem'
+  return formatDayMonth(iso)
 }
 
 // "Domingo, 20 de dezembro"

@@ -138,7 +138,10 @@ public static class DayTasks
         let data = PlanQueries.Read(item.Kind, version.Data)
         from time in Times(version, data, date)
         let at = PatientTime.ToInstant(date, time, timeZone)
-        where IsActive(version) && PlanRules.InForce(item.Versions, at) == version
+        // A de um dia só vale pela última versão, mesmo adicionada depois da hora.
+        where IsActive(version) && version == (PlanRules.OnceDate(data) is null
+            ? PlanRules.InForce(item.Versions, at)
+            : PlanRules.Latest(item.Versions))
         select new Slot(item, version, data, time, at);
 
     /// <summary>
@@ -219,6 +222,7 @@ public static class DayTasks
     private static bool Falls(Days days, DateOnly date) => days switch
     {
         Weekdays weekdays => weekdays.Days.Contains((int)date.DayOfWeek),
+        Once once => date == once.Date,
         EveryNDays everyNDays => date >= everyNDays.From
             && (date.DayNumber - everyNDays.From.DayNumber) % everyNDays.Every == 0,
         _ => true,

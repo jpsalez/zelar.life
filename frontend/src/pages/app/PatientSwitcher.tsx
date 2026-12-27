@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, UserPlus } from 'lucide-react'
+import { Check, ChevronDown, UserPlus } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { Link } from 'react-router'
 import { canAddPatient, type Patient, ROLE_LABELS } from '../../api/care.ts'
@@ -10,8 +10,6 @@ type PatientSwitcherProps = {
   patients: Patient[]
   current: Patient
   onSelect: (id: string) => void
-  // "bar": na barra do topo. "heading": o nome grande do painel.
-  variant: 'bar' | 'heading'
   className?: string
 }
 
@@ -23,7 +21,6 @@ export default function PatientSwitcher({
   patients,
   current,
   onSelect,
-  variant,
   className = '',
 }: PatientSwitcherProps) {
   const list = useRef<HTMLDivElement>(null)
@@ -34,22 +31,14 @@ export default function PatientSwitcher({
       <button
         type="button"
         popoverTarget={listId}
-        className={`${styles.switcher} ${styles[variant]} ${className}`}
+        className={`${styles.switcher} ${className}`}
         aria-label={`Paciente: ${current.name}. Trocar de paciente`}
       >
-        <span className={styles.text}>
-          <strong>{current.name}</strong>
-          <span>{yourRole(current)}</span>
-        </span>
-        <ChevronsUpDown size={16} aria-hidden className={styles.chevron} />
+        <strong>{current.name}</strong>
+        <ChevronDown size={18} aria-hidden />
       </button>
 
-      <div
-        id={listId}
-        popover="auto"
-        ref={list}
-        className={`${styles.menu} ${styles[`${variant}Menu`]}`}
-      >
+      <div id={listId} popover="auto" ref={list} className={styles.menu}>
         <p className={styles.menuTitle}>Trocar de paciente</p>
         {patients.map((patient) => (
           <button

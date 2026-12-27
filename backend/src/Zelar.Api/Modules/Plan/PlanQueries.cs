@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
+using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Plan;
 
@@ -51,11 +52,15 @@ public static class PlanQueries
     {
         var all = await ItemsAsync(database, patient.Id, cancellationToken);
         var unseen = await PlanChanges.UnseenAsync(database, viewerId, patient.Id, all, now, cancellationToken);
-        var items = all.Where(item => item.DeletedAt is null).ToLookup(item => item.Kind);
+        var today = PatientTime.ToDate(now, patient.TimeZone);
+        var items = all.Where(item => item.DeletedAt is null && !(PlanRules.OnceDate(item) < today))
+            .ToLookup(item => item.Kind);
+        var organizes = (await PatientAccess.RolesAsync(database, viewerId, patient.Id, cancellationToken))
+            .Contains(Role.Responsible);
         return new(
             patient.PlanVersion,
             [.. items[PlanItemKind.Medication].Select(item => MedicationView(item, unseen, now))],
-            [.. items[PlanItemKind.Routine].Select(item => View(item, now))],
+            [.. items[PlanItemKind.Routine].Select(item => RoutineView(item, viewerId, organizes, now))],
             await NotesAsync(database, patient.Id, cancellationToken),
             await ContactsAsync(database, patient.Id, cancellationToken));
     }
@@ -67,6 +72,18 @@ public static class PlanQueries
         if (unseen.TryGetValue(item.Id, out var versionId))
         {
             view["unseenChangeId"] = versionId;
+        }
+
+        return view;
+    }
+
+    /// <summary>A de um dia só diz se quem lê pode mudar ou apagar.</summary>
+    private static JsonObject RoutineView(PlanItem item, Guid viewerId, bool organizes, DateTimeOffset now)
+    {
+        var view = View(item, now);
+        if (PlanRules.OnceDate(item) is not null)
+        {
+            view["canEdit"] = organizes || item.CreatedByUserId == viewerId;
         }
 
         return view;
@@ -112,7 +129,8 @@ public static class PlanQueries
     {
         var items = await ItemsAsync(database, patientId, cancellationToken);
         var times = items
-            .Where(item => item.Kind == PlanItemKind.Routine && item.DeletedAt is null)
+            .Where(item => item.Kind == PlanItemKind.Routine && item.DeletedAt is null
+                && PlanRules.OnceDate(item) is null)
             .Select(item => PlanRules.InForce(item.Versions, now))
             .Where(version => version is { Status: PlanItemStatus.Active })
             .Select(version => (RoutineItemData)Read(PlanItemKind.Routine, version!.Data))

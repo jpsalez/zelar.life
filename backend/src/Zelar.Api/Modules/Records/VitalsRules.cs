@@ -16,7 +16,8 @@ public static class VitalsRules
     public static Dictionary<string, VitalsRange> Ranges(IEnumerable<PlanItem> items, DateTimeOffset now)
     {
         var routines = items
-            .Where(item => item.Kind == PlanItemKind.Routine && item.DeletedAt is null)
+            .Where(item => item.Kind == PlanItemKind.Routine && item.DeletedAt is null
+                && PlanRules.OnceDate(item) is null)
             .Select(item => PlanRules.InForce(item.Versions, now))
             .OfType<PlanItemVersion>()
             .Where(version => version.Status == PlanItemStatus.Active)

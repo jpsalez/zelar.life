@@ -18,7 +18,20 @@
   line-height: 1.35;
 }
 
-.item a {
+.list {
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.call {
+  display: grid;
   flex-shrink: 0;
-  min-height: var(--touch-small);
+  place-items: center;
+  width: var(--touch-small);
+  height: var(--touch-small);
+  color: var(--ink);
 }

@@ -20,7 +20,7 @@ public class VoiceTranscription(
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(60);
 
     public async Task<Transcript> TranscribeAsync(
-        Guid patientId, Guid userId, IFormFileCollection files, CancellationToken cancellationToken)
+        Guid patientId, Guid userId, IFormFileCollection files, int? seconds, CancellationToken cancellationToken)
     {
         if (files is not [{ Name: "audio", Length: > 0 } file])
         {
@@ -36,17 +36,18 @@ public class VoiceTranscription(
         var mimeType = await MimeTypeOfAsync(audio, cancellationToken);
         await PatientAccess.RequireAiConsentAsync(database, patientId, cancellationToken);
         limiter.Take(userId);
-        return new(await AskAsync(patientId, audio, mimeType, cancellationToken));
+        return new(await AskAsync(patientId, audio, mimeType, seconds, cancellationToken));
     }
 
     private async Task<string> AskAsync(
-        Guid patientId, Stream audio, string mimeType, CancellationToken cancellationToken)
+        Guid patientId, Stream audio, string mimeType, int? seconds, CancellationToken cancellationToken)
     {
         using var deadline = new CancellationTokenSource(Deadline, clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         try
         {
-            var heard = await transcriber.TranscribeAsync(audio, mimeType, linked.Token).WaitAsync(linked.Token);
+            var heard = await transcriber.TranscribeAsync(audio, mimeType, seconds, linked.Token)
+                .WaitAsync(linked.Token);
             // O chat e os registros recusam o caractere nulo, e a pessoa não conseguiria enviar o que ditou.
             var text = heard.Replace("\0", "").Trim();
             if (text.Length > 0)
@@ -66,20 +67,12 @@ public class VoiceTranscription(
         throw AssistantErrors.TranscriptionFailed();
     }
 
-    /// <summary>O tipo vem da assinatura do conteúdo, não do que o aparelho declarou.</summary>
     private static async Task<string> MimeTypeOfAsync(Stream audio, CancellationToken cancellationToken)
     {
         var header = new byte[8];
         var read = await audio.ReadAtLeastAsync(header, header.Length, false, cancellationToken);
         audio.Position = 0;
-        return header.AsSpan(0, read) switch
-        {
-            // EBML, o começo do WebM.
-            [0x1A, 0x45, 0xDF, 0xA3, ..] => "audio/webm",
-            [(byte)'O', (byte)'g', (byte)'g', (byte)'S', ..] => "audio/ogg",
-            [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p'] => "audio/mp4",
-            _ => throw Invalid("Envie um áudio WebM, Ogg ou MP4."),
-        };
+        return AudioSignature.MimeTypeOf(header.AsSpan(0, read)) ?? throw Invalid(AudioSignature.UnknownMessage);
     }
 
     private static ApiError Invalid(string message) => new(400, "validation", message);

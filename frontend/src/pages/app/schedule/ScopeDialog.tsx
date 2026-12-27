@@ -47,7 +47,7 @@ export default function ScopeDialog({
               <>
                 <button
                   type="button"
-                  className={`button ${styles.secondary}`}
+                  className="button button-secondary"
                   onClick={() => onChoose('this')}
                 >
                   Só este turno
@@ -64,7 +64,7 @@ export default function ScopeDialog({
               <>
                 <button
                   type="button"
-                  className={`button ${styles.secondary}`}
+                  className="button button-secondary"
                   onClick={onClose}
                 >
                   Voltar

@@ -18,6 +18,7 @@ public static class HandoffEndpoints
         handoffs.MapGet("/draft", GetDraftAsync);
         handoffs.MapGet("/{handoffId:guid}", GetAsync);
         handoffs.MapPost("/{handoffId:guid}/read", ReadAsync);
+        api.MapHandoffAttachments();
     }
 
     private static Task<HandoffPage> GetPageAsync(

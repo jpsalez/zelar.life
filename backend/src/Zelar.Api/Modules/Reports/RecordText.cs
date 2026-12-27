@@ -38,7 +38,8 @@ public static class RecordText
     public static string StatusAndReason(CareRecord record)
     {
         var name = record.Title.Length > 0 ? record.Title : TypeName(record.Type);
-        var reason = record.Reason is null ? "" : $". Motivo: {record.Reason}";
+        var label = record.Status == RecordStatus.Done ? "Motivo do atraso" : "Motivo";
+        var reason = record.Reason is null ? "" : $". {label}: {record.Reason}";
         return $"{name}: {Status(record.Status)}{reason}{CorrectedMark(record)}";
     }
 

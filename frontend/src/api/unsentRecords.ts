@@ -12,6 +12,7 @@ import { toISODate } from '../utils/date.ts'
 import { hasCode } from './errors.ts'
 import { inTurn } from './lock.ts'
 import {
+  type AsNeededState,
   type CareRecord,
   type ExtraRecord,
   getRecord,
@@ -29,7 +30,8 @@ const bodyOf = ({ payload }: OutboxItem) => payload as Body
 // O registro como a tela o mostra enquanto espera o envio. "Fora do turno" e
 // as outras marcas só o servidor sabe.
 function toRecord(item: OutboxItem): CareRecord {
-  const { id, taskId, status, reason, at, createdAt, note, data } = bodyOf(item)
+  const body = bodyOf(item)
+  const { id, taskId, status, reason, at, createdAt, note, data } = body
   return {
     id,
     patientId: item.patientId,
@@ -39,7 +41,7 @@ function toRecord(item: OutboxItem): CareRecord {
     at,
     createdAt,
     note,
-    overLimitReason: bodyOf(item).overLimitReason,
+    overLimitReason: body.overLimitReason,
     data,
     by: { name: getCurrentUser()?.name ?? '', via: 'form' },
     offShift: false,
@@ -67,6 +69,37 @@ export function unsentRecordOf(patientId: string, taskId: string) {
     isScheduled(taskId) &&
     unsentItems(patientId).find((queued) => bodyOf(queued).taskId === taskId)
   return item ? toRecord(item) : undefined
+}
+
+const DAY_MS = 86_400_000
+
+// "Se necessário": o que espera envio também conta para o máximo e o intervalo.
+export function withUnsentDoses(
+  patientId: string,
+  taskId: string, // "item|dia"
+  state: AsNeededState,
+): AsNeededState {
+  const item = taskId.split('|')[0]
+  const taken = unsentItems(patientId)
+    .map(bodyOf)
+    .filter(
+      (body) =>
+        !isScheduled(body.taskId) &&
+        body.taskId?.startsWith(`${item}|`) &&
+        (body.status === 'done' || body.status === 'partial') &&
+        Date.parse(body.at) > Date.now() - DAY_MS,
+    )
+  if (taken.length === 0) return state
+  const interval = state.minIntervalHours * 3_600_000
+  const next = Math.max(
+    Date.parse(state.availableFrom ?? '') || 0,
+    ...taken.map(({ at }) => Date.parse(at) + interval),
+  )
+  return {
+    ...state,
+    takenLast24h: state.takenLast24h + taken.length,
+    availableFrom: new Date(next).toISOString(),
+  }
 }
 
 // Os que ficam fora da régua: avulsos e "se necessário".
