@@ -1,5 +1,21 @@
 # Zelar AI: onde paramos
 
+## RETOMAR AQUI: 27/12/2026, 22h40
+
+**Prevalece sobre tudo abaixo.** Deploy previsto para 28/12/2026. A troca da imagem do banco e o ensaio do deploy **terminaram e passaram**. A busca vetorial em si ficou recomendada para depois do deploy: nada de código sem o usuário pedir.
+
+- **Imagem:** `pgvector/pgvector:1.0.0-pg17-trixie` nos dois compose. Nenhuma migração cria a extensão ainda.
+- **Suíte inteira nela:** 1.673 testes, 0 falhas, 1 pulado (avaliação paga). Roteiro: `~/.cache/zelar-ensaio/suite.sh` (cerca de 17 min).
+- **Ensaio:** migração duas vezes, cópia, destruição, restauração e site; resultado em `deploy/README.md`, seção 10. Já desmontado; a pasta `~/.cache/zelar-ensaio/copia` ficou (para repetir, o `preparar.sh` exige que ela não exista).
+- **Achado:** código clonado com `umask 077` gera imagem que não sobe; aviso e conserto na seção 2 do `deploy/README.md`.
+- **Commit:** tudo commitado localmente no ramo `backend`, sem push. O usuário vai criar o repositório remoto.
+- **Banco de desenvolvimento antigo:** guardado no volume `zelar-dev-alpine-guardado` e em `~/.local/share/zelar-copias/dev-antes-do-pgvector.dump`. Não apagar sem o usuário pedir.
+
+**Depende do usuário para o deploy:**
+- Endereço do repositório remoto (não há nenhum; o roteiro usa `git clone`), servidor e domínio.
+- Recarga da chave da IA: os US$ 5 acabaram em 27/12 (cerca de US$ 4,76 medidos em avaliações). Uma avaliação completa custa cerca de US$ 1,35; mensagem, US$ 0,016. Eu disse a ele que não rodaria nada pago sem antes dizer o custo e ter o ok.
+- Falta confirmar com o modelo real a correção de "está passando mal, o que eu faço?". Recomendei não abrir para usuários antes disso; publicar como teste fechado, só com ele, é possível.
+
 ## Nota de 27/12/2026 (tarde): pedido de busca vetorial, só em proposta
 
 Acrescentada pela sessão orquestradora, a pedido do usuário, porque o terminal do Zelar foi fechado antes de gravar isto.

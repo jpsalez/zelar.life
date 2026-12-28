@@ -77,7 +77,7 @@ O laço de agente já existe (ferramentas, confirmação, desfazer, auditoria). 
 - `KnowledgeItem`: paciente, texto, categoria, fonte, autor, datas, substituído por, vetor. Sai o texto único de 2.000 caracteres; o que existe vira os primeiros itens.
 - PostgreSQL com pgvector, sem banco novo. Busca por significado e por palavra (português) juntas, **sempre dentro de um paciente**. Com poucos milhares de itens por paciente, a busca exata basta.
 - Só os trechos que importam para a pergunta vão ao modelo.
-- A imagem do banco sai de `postgres:17-alpine` para uma com pgvector: migrar por cópia e restauração, por causa da ordenação de texto entre as duas bases.
+- A imagem do banco já é `pgvector/pgvector:1.0.0-pg17-trixie` (27/12/2026), no desenvolvimento e no deploy; saiu de `postgres:17-alpine` por cópia e restauração, por causa da ordenação de texto entre as duas bases. Falta a migração que cria a extensão.
 
 ### Isolamento
 

@@ -2,7 +2,7 @@ name: zelar
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:1.0.0-pg17-trixie
     environment:
       POSTGRES_DB: zelar
       POSTGRES_USER: zelar

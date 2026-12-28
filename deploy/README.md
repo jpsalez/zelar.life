@@ -36,6 +36,8 @@ curl -i https://SEU-DOMINIO/health         # 200
 docker compose logs app | grep "Serviço simulado"
 ```
 
+Clone com a `umask` comum (022): com 077 os arquivos entram na imagem fechados e a API não sobe (`Access to the path '/app/appsettings.json' is denied`). Conserto: `chmod -R go+rX /opt/zelar && chmod 600 /opt/zelar/deploy/.env` e compilar de novo.
+
 Compilar a imagem pede uns 2 GB livres. Num servidor pequeno, compile em outra máquina e traga com `docker save zelar:VERSAO | ssh servidor docker load`.
 
 A API **não sobe** fora de desenvolvimento sem: banco com senha própria, `App:WebUrl` em https, chave dos links e as pastas das chaves e dos arquivos. O erro no log diz o que falta. O `docker-compose.yml` já monta tudo isso a partir do `.env`.
@@ -150,6 +152,8 @@ Ensaiado numa máquina de desenvolvimento, em 27/12/2026, com o compose de ensai
 - em uso leve, os quatro contêineres somaram menos de 600 MB de memória;
 - `backup.sh` gerou a cópia cifrada com a API parada e com ela no ar, e entregou ao comando de envio (que copiou para outra pasta);
 - com as contas, os arquivos e as chaves apagados de propósito, `restaurar.sh` recusou sem a palavra `RESTAURAR` e, com ela, trouxe tudo de volta do `.tar.gpg`: o login, a foto e o áudio da passagem, idênticos.
+
+Repetido na noite de 27/12/2026 com a imagem do banco trocada para `pgvector/pgvector:1.0.0-pg17-trixie` (PostgreSQL 17.12): migração duas vezes, cópia, destruição e restauração, com as 44 tabelas nas mesmas contagens e os arquivos idênticos; login, foto, voz e 13 telas do site conferidos depois. `CREATE EXTENSION vector` funciona nesse banco, mas nenhuma migração a cria ainda.
 
 Em 25/12/2026, com a versão anterior: restauração do `.tar` já decifrado, volta atrás pelo `.dump` e restauração num segundo projeto vazio com outra senha de banco.
 
