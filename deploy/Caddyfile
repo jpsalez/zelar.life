@@ -21,3 +21,8 @@
 
 	reverse_proxy app:8080
 }
+
+# Quem digita www cai no endereço principal. Sem log: o caminho pode levar a chave de um link.
+www.{$ZELAR_DOMAIN} {
+	redir https://{$ZELAR_DOMAIN}{uri} permanent
+}
