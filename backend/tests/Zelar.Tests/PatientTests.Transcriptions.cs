@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zelar.Api.Common;
+using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Team;
 
 namespace Zelar.Tests;
@@ -134,6 +135,7 @@ public sealed partial class PatientTests
     [InlineData("failure")]
     [InlineData("canceled")]
     [InlineData("blank")]
+    [InlineData("noise")]
     public async Task Falha_do_transcritor_vira_503_sem_detalhe(string failure)
     {
         var (owner, _) = await SignUpAsync();
@@ -141,6 +143,10 @@ public sealed partial class PatientTests
         if (failure == "blank")
         {
             _transcriber.Say("   ");
+        }
+        else if (failure == "noise")
+        {
+            _transcriber.Say(" [Som de chuva] [inaudível]\n");
         }
         else
         {
@@ -197,19 +203,33 @@ public sealed partial class PatientTests
     }
 
     [Fact]
+    public async Task Ditado_conserta_o_nome_do_remedio_do_plano()
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        await AddItemAsync(owner, patientId, "medications", NewMedication());
+        _transcriber.Say("Deilôs Artana às 8 da manhã, [inaudível]. [Som de chuva]");
+
+        var text = Text(await ReadAsync(await TranscribeAsync(owner, patientId, Webm)), "text");
+
+        Assert.Equal("Dei Losartana às 8 da manhã, [inaudível].", text);
+    }
+
+    [Fact]
     public async Task C8_P15_Ditado_tem_limite_diario_proprio()
     {
         var (owner, _) = await SignUpAsync();
         var patientId = await CreatePatientAsync(owner);
-        // Nos testes o limite é de 5 por dia.
-        for (var call = 0; call < 5; call++)
+        // Nos testes o limite é de 5 ditados por dia.
+        const int calls = 5 * TranscriptionLimiter.PartsPerDictation;
+        for (var call = 0; call < calls; call++)
         {
             await ReadAsync(await TranscribeAsync(owner, patientId, Webm));
         }
 
         await AssertErrorAsync(
             await TranscribeAsync(owner, patientId, Webm), HttpStatusCode.TooManyRequests, "rate_limited");
-        Assert.Equal(5, _transcriber.Received.Count);
+        Assert.Equal(calls, _transcriber.Received.Count);
         await ReadAsync(await SendAsync(owner, patientId, "como foi ontem?"));
         _clock.Now = _clock.Now.AddDays(1);
         await SignInAsync(owner, _accounts.Single(account => account.Client == owner).Email);

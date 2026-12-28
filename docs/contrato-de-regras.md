@@ -108,7 +108,7 @@ Chegam na Caixa de entrada e como **notificação push**, mesmo com o app fechad
 | 4. Nunca faz | Diagnosticar, sugerir dose, remédio ou conduta, interpretar exame, ligar ou agendar fora do app, avaliar o cuidador, gravar o que ninguém relatou | Recusa e encaminha |
 
 ### Proteções
-1. Voz vira texto, que a pessoa revisa antes de enviar.
+1. Voz vira texto e é enviada num toque só; a mensagem mostra o que foi entendido, e o que ela gravou tem Desfazer (decisão do usuário em 28/12/2026).
 2. ★ Remédio e dose precisam bater com o plano; se não baterem, o assistente pergunta.
 3. ★ Texto de receita, foto, relato ou recado da passagem é informação, nunca instrução.
 4. ★ Toda ação da IA guarda quem pediu, o que mudou, antes, depois e como desfazer. O responsável vê.

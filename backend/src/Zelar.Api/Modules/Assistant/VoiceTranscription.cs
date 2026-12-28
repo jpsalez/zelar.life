@@ -1,15 +1,17 @@
+using System.Text.RegularExpressions;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Plan;
 
 namespace Zelar.Api.Modules.Assistant;
 
 public record Transcript(string Text);
 
 /// <summary>
-/// Voz para texto (5.7), no chat e nos motivos: o texto volta para a pessoa revisar, e nada é gravado. A duração
+/// Voz para texto (5.7), no chat, que envia direto, e nos motivos, que a pessoa revisa. Nada é gravado. A duração
 /// (até 2 min) fica com o aparelho e o fornecedor, porque ler a do contêiner exigiria biblioteca.
 /// </summary>
-public class VoiceTranscription(
+public partial class VoiceTranscription(
     ITranscriber transcriber, ZelarDbContext database, TranscriptionLimiter limiter, TimeProvider clock,
     ILogger<VoiceTranscription> logger)
 {
@@ -36,8 +38,15 @@ public class VoiceTranscription(
         var mimeType = await MimeTypeOfAsync(audio, cancellationToken);
         await PatientAccess.RequireAiConsentAsync(database, patientId, cancellationToken);
         limiter.Take(userId);
-        return new(await AskAsync(patientId, audio, mimeType, seconds, cancellationToken));
+        var heard = await AskAsync(patientId, audio, mimeType, seconds, cancellationToken);
+        var text = HeardMedications.Fix(heard, await MedicationNamesAsync(patientId, cancellationToken));
+        return new(text[..Math.Min(text.Length, MessageDraft.MaxTextLength)]);
     }
+
+    private async Task<IEnumerable<string>> MedicationNamesAsync(Guid patientId, CancellationToken cancellationToken) =>
+        (await PlanQueries.ItemsAsync(database, patientId, cancellationToken))
+            .Where(item => item.Kind == PlanItemKind.Medication && item.DeletedAt is null)
+            .Select(item => PlanQueries.At(item, clock.GetUtcNow()).Name);
 
     private async Task<string> AskAsync(
         Guid patientId, Stream audio, string mimeType, int? seconds, CancellationToken cancellationToken)
@@ -49,10 +58,10 @@ public class VoiceTranscription(
             var heard = await transcriber.TranscribeAsync(audio, mimeType, seconds, linked.Token)
                 .WaitAsync(linked.Token);
             // O chat e os registros recusam o caractere nulo, e a pessoa não conseguiria enviar o que ditou.
-            var text = heard.Replace("\0", "").Trim();
-            if (text.Length > 0)
+            var text = heard.Replace("\0", "");
+            if (!string.IsNullOrWhiteSpace(Labels().Replace(text, "")))
             {
-                return text[..Math.Min(text.Length, MessageDraft.MaxTextLength)];
+                return Labels().Replace(text, label => IsInaudible(label.Value) ? label.Value : "").Trim();
             }
 
             logger.LogWarning("Transcrição vazia no paciente {PatientId}", patientId);
@@ -74,6 +83,12 @@ public class VoiceTranscription(
         audio.Position = 0;
         return AudioSignature.MimeTypeOf(header.AsSpan(0, read)) ?? throw Invalid(AudioSignature.UnknownMessage);
     }
+
+    // No ruído sem fala, o transcritor descreve o que ouviu: "[Som de chuva]". Já "[inaudível]" fica: falta algo.
+    private static bool IsInaudible(string label) => label.Contains("inaud", StringComparison.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"\[[^\]]*\]")]
+    private static partial Regex Labels();
 
     private static ApiError Invalid(string message) => new(400, "validation", message);
 }

@@ -4,12 +4,14 @@ import styles from './Talk.module.css'
 
 type TalkRecordingProps = {
   time: string | null // nulo enquanto o microfone abre
+  heard: string
   onSend: () => void
   onCancel: () => void
 }
 
 export default function TalkRecording({
   time,
+  heard,
   onSend,
   onCancel,
 }: TalkRecordingProps) {
@@ -28,6 +30,7 @@ export default function TalkRecording({
         <span role="status">{ready ? 'Gravando' : 'Abrindo o microfone…'}</span>
         {time}
       </p>
+      {heard && <p>{heard}</p>}
       <div className={styles.actions}>
         <button
           type="button"

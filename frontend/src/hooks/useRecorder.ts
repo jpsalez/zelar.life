@@ -30,10 +30,17 @@ export const formatDuration = (seconds: number) =>
 export const MAX_DURATION = formatDuration(MAX_SECONDS)
 
 // Grava com o microfone, por até 2 minutos, e entrega o áudio. Ao sair da tela
-// a gravação é descartada, ou entregue assim mesmo com `keepOnUnmount`.
+// a gravação é descartada, ou entregue assim mesmo com `keepOnUnmount`. Quem
+// acompanha a fala com `onStream` devolve como parar de acompanhar.
 export function useRecorder(
   onRecorded: (audio: Blob, seconds: number) => unknown,
-  { keepOnUnmount = false } = {},
+  {
+    keepOnUnmount = false,
+    onStream,
+  }: {
+    keepOnUnmount?: boolean
+    onStream?: (stream: MediaStream) => () => void
+  } = {},
 ) {
   const [recording, setRecording] = useState(false)
   const [seconds, setSeconds] = useState(0)
@@ -83,8 +90,10 @@ export function useRecorder(
     const chunks: Blob[] = []
     const session = new MediaRecorder(stream)
     const startedAt = Date.now()
+    const unfollow = onStream?.(stream)
     session.ondataavailable = (event) => chunks.push(event.data)
     session.onstop = async () => {
+      unfollow?.()
       release()
       setRecording(false)
       const audio = new Blob(chunks, { type: session.mimeType })

@@ -183,7 +183,7 @@ Topo: nome do paciente (com seletor), papel atual e botão "Iniciar/Encerrar tur
 
 **Decisões do usuário (17/12/2026):**
 1. Microfone: **tocar para começar e tocar para parar**.
-2. Texto falado: **aparece no campo para revisar** antes de enviar.
+2. Texto falado: **aparece no campo para revisar** antes de enviar. Substituída em 28/12/2026 no assistente: a seta envia direto.
 3. Ações dos agentes: **linha discreta sempre visível**, com detalhes ao tocar.
 4. Histórico: **uma conversa contínua por paciente**, com divisórias por dia.
 

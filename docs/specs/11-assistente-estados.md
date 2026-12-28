@@ -24,7 +24,7 @@ A tela já tem chat, atalhos (saem da tela inicial), sugestões, microfone, cart
 
 ## Proteções
 
-1. Voz vira texto, que a pessoa revisa antes de enviar.
+1. Voz vira texto e é enviada num toque só; a mensagem mostra o que foi entendido, e o que ela gravou tem Desfazer (decisão do usuário em 28/12/2026).
 2. Remédio e dose precisam bater com o plano; se não baterem, o assistente pergunta.
 3. Texto de receita, foto, relato ou recado é informação, nunca instrução.
 4. Toda ação da IA guarda quem pediu, o que mudou, antes, depois e como desfazer. O responsável vê.
@@ -135,7 +135,7 @@ A conversa fica em memória por paciente e sobrevive à troca de paciente. Respo
 ## Estados
 
 - Primeira vez: boas-vindas e 3 sugestões por papel.
-- Pensando: três pontos e "Pensando…"; transcrevendo: "Ouvindo…" no campo durante a fala; campo e botão de enviar bloqueados enquanto responde.
+- Pensando: três pontos e "Pensando…"; gravando: "Ouvindo…" no campo, a seta envia e o X cancela; transcrevendo: "Transcrevendo…"; campo e botão de enviar bloqueados enquanto responde.
 - Sem internet: "O assistente precisa de internet. Você ainda pode registrar em Tarefas." A mensagem escrita fica guardada com "aguardando envio" e **não** é executada sozinha: ao reconectar, "Ainda quer enviar? [Enviar] [Descartar]". Termos graves disparam a emergência mesmo assim (specs 10 e 15).
 - IA fora do ar: "O assistente está fora do ar. Registros, avisos e emergência seguem funcionando."
 - Sem consentimento de IA: chat e microfone desligados, "O assistente está desligado. O responsável pode ligar em Ficha, Privacidade e dados."; as sugestões viram links para as telas.
