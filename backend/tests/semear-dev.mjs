@@ -1,9 +1,11 @@
 // Semeia dados de exemplo no ambiente de desenvolvimento, só pela API pública.
 // Uso: node backend/tests/semear-dev.mjs   (outra API local: ZELAR_API=http://localhost:5081)
+// Num servidor de teste, só com senha própria: ZELAR_API=https://... ZELAR_SEED_PASSWORD=...
 import { randomUUID } from 'node:crypto'
 
 const API = (process.env.ZELAR_API ?? 'http://127.0.0.1:5080').replace(/\/$/, '')
-const PASSWORD = 'zelar-dev-123'
+const DEV_PASSWORD = 'zelar-dev-123'
+const PASSWORD = process.env.ZELAR_SEED_PASSWORD || DEV_PASSWORD
 const CARLA_EMAIL = 'carla@exemplo.com'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -46,9 +48,12 @@ async function attempt(label, run) {
   }
 }
 
-function requireLocal() {
-  if (['127.0.0.1', 'localhost', '[::1]'].includes(new URL(API).hostname)) return
-  console.error(`Recusado: ${API} não é um endereço local.`)
+// A senha padrão está no código: fora da máquina local, ela abriria as contas para qualquer um.
+function requireLocalOrOwnPassword() {
+  const { protocol, hostname } = new URL(API)
+  if (['127.0.0.1', 'localhost', '[::1]'].includes(hostname)) return
+  if (protocol === 'https:' && PASSWORD !== DEV_PASSWORD) return
+  console.error(`Recusado: ${API} não é local. Fora daqui, só com https e ZELAR_SEED_PASSWORD.`)
   process.exit(1)
 }
 
@@ -387,7 +392,7 @@ async function seed() {
   return records ?? 0
 }
 
-requireLocal()
+requireLocalOrOwnPassword()
 if (await alreadySeeded()) {
   console.log(`Já semeado: ${CARLA_EMAIL} entra em ${API}. Nada foi criado.`)
   process.exit(0)
@@ -395,6 +400,7 @@ if (await alreadySeeded()) {
 
 const records = await seed()
 console.log(`Semeado em ${API}: ${MEDICATIONS.length} remédios, ${ROUTINES.length} rotinas, ${records} registros.`)
-console.log(`Contas (senha ${PASSWORD}): ${CARLA_EMAIL}, rafael@exemplo.com, joana@exemplo.com, sueli@exemplo.com`)
+const shownPassword = PASSWORD === DEV_PASSWORD ? PASSWORD : 'a de ZELAR_SEED_PASSWORD'
+console.log(`Contas (senha ${shownPassword}): ${CARLA_EMAIL}, rafael@exemplo.com, joana@exemplo.com, sueli@exemplo.com`)
 console.log('Os cuidados (restrições e protocolos) do plano não têm rota de criação: ficaram de fora.')
 for (const item of skipped) console.log(`Pulado: ${item}`)
