@@ -133,6 +133,7 @@ public sealed partial class PatientTests
         await ReadAsync(await PostReportAsync(team.Owner, team.PatientId, AiRequest()));
 
         var request = Assert.Single(_model.Requests);
+        Assert.Equal("claude-sonnet-5-6", Text(request, "model"));
         var content = request["messages"]![0]!["content"]!.GetValue<string>();
         var system = request["system"]![0]!["text"]!.GetValue<string>();
         var sent = $"{system}\n{content}\n{request.ToJsonString()}";

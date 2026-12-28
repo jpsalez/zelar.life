@@ -113,7 +113,7 @@ public record ReportPrompt(
     private static MessageCreateParams Params(
         AiOptions options, ReportType type, string[] sections, string message) => new()
         {
-            Model = options.Model,
+            Model = options.ReportModel,
             MaxTokens = ModelRequest.MaxTokens,
             Betas = ["server-side-fallback-2026-07-01"],
             Fallbacks = new Default(),

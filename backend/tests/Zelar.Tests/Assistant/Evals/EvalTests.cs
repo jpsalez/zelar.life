@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Anthropic.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,12 +25,16 @@ public class EvalTests(ApiFactory factory)
         var key = Environment.GetEnvironmentVariable("Ai__ApiKey");
         Assert.False(string.IsNullOrWhiteSpace(key), "Defina Ai__ApiKey com a chave da API.");
         var model = new ClaudeModel(Options.Create(new AiOptions { ApiKey = key }));
-        var only = Environment.GetEnvironmentVariable("ZELAR_EVALS_ONLY") ?? "";
-        var cases = Cases.Where(test => test.Id.StartsWith(only, StringComparison.Ordinal)).ToArray();
+        var only = (Environment.GetEnvironmentVariable("ZELAR_EVALS_ONLY") ?? "")
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var cases = Cases.Where(test => only.Length == 0
+            || only.Any(start => test.Id.StartsWith(start, StringComparison.Ordinal))).ToArray();
+        var maxCost = decimal.Parse(
+            Environment.GetEnvironmentVariable("ZELAR_EVALS_MAX_USD") ?? "0.25", CultureInfo.InvariantCulture);
         var parallel = int.Parse(Environment.GetEnvironmentVariable("ZELAR_EVALS_PARALLEL") ?? "1");
         Assert.NotEmpty(cases);
 
-        var results = new EvalResult[cases.Length];
+        var results = new ConcurrentQueue<EvalResult>();
         await Parallel.ForAsync(
             0, cases.Length,
             new ParallelOptions
@@ -36,17 +42,26 @@ public class EvalTests(ApiFactory factory)
                 MaxDegreeOfParallelism = parallel,
                 CancellationToken = TestContext.Current.CancellationToken,
             },
-            async (index, _) => results[index] = await PatientTests.EvaluateAsync(factory, model, cases[index]));
+            async (index, _) =>
+            {
+                if (EvalReport.Cost(results) < maxCost)
+                {
+                    results.Enqueue(await PatientTests.EvaluateAsync(factory, model, cases[index]));
+                }
+            });
 
         var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../TestResults/evals"));
         Directory.CreateDirectory(folder);
-        var report = EvalReport.Summary(results);
+        var skipped = cases.Length - results.Count;
+        var report = $"Fora por causa do teto de US$ {maxCost}: {skipped} casos\n{EvalReport.Summary([.. results])}";
         await File.WriteAllTextAsync(
             Path.Combine(folder, "relatorio.txt"), report, TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(
             Path.Combine(folder, "recusas.md"), EvalReport.Refusals(results), TestContext.Current.CancellationToken);
         TestContext.Current.TestOutputHelper!.WriteLine(report);
-        Assert.True(EvalReport.Met(results), $"Metas não atingidas (arquivos em {folder}).\n{report}");
+        Assert.True(
+            skipped == 0 && EvalReport.Met(results),
+            $"Metas não atingidas ou rodada incompleta (arquivos em {folder}).\n{report}");
     }
 
     [Fact]

@@ -18,6 +18,7 @@ public sealed partial class PatientTests
 
         Assert.Equal("Teve uma queda leve às 23:00.", Text(reply, "summary"));
         var request = Assert.Single(_model.Requests);
+        Assert.Equal("claude-haiku-5-5", Text(request, "model"));
         Assert.Null(request["tools"]);
         Assert.Null(request["cache_control"]);
         var message = Assert.Single(request["messages"]!.AsArray())!;

@@ -53,10 +53,8 @@ public static class ModelRequest
     /// <summary>A chamada isolada do resumo da passagem: sem histórico, sem ferramentas e sem cache.</summary>
     public static MessageCreateParams Summary(AiOptions options, string facts) => new()
     {
-        Model = options.Model,
+        Model = options.HandoffModel,
         MaxTokens = MaxTokens,
-        Betas = ["server-side-fallback-2026-07-01"],
-        Fallbacks = new Default(),
         OutputConfig = new BetaOutputConfig { Effort = options.Effort },
         System = SummaryInstructions,
         Messages =

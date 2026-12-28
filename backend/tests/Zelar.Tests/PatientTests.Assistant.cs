@@ -44,7 +44,7 @@ public sealed partial class PatientTests
         await ReadAsync(await SendAsync(team.Caregiver, team.PatientId, "Oi"));
 
         var request = Assert.Single(_model.Requests);
-        Assert.Equal("claude-opus-5-6", Text(request, "model"));
+        Assert.Equal("claude-sonnet-5-6", Text(request, "model"));
         Assert.Equal("medium", Text(request["output_config"]!, "effort"));
         Assert.Equal("default", Text(request, "fallbacks"));
         Assert.Equal("ephemeral", Text(request["cache_control"]!, "type"));

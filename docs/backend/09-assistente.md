@@ -164,7 +164,7 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 ### Montagem do pedido
 
 - Endpoint beta (`client.Beta.Messages.Create`, sem streaming), atrás de `IAssistantModel`. Sem `Ai:ApiKey` (variável `Ai__ApiKey`), responde `ai_unavailable`.
-- `Model` de `Ai:Model` (`claude-opus-5-6`), `MaxTokens` 16000, `OutputConfig.Effort` explícito (`Medium`, em `Ai:Effort`). Não enviar `thinking`, `temperature` nem `tool_choice` forçado (o modelo responde 400).
+- `Model` de `Ai:Model` (`claude-sonnet-5-6`), `MaxTokens` 16000, `OutputConfig.Effort` explícito (`Medium`, em `Ai:Effort`). Não enviar `thinking`, `temperature` nem `tool_choice` forçado (o modelo responde 400).
 - Recusa: `Betas = ["server-side-fallback-2026-07-01"]` e `Fallbacks = new Default()`.
 - `System`: um bloco fixo (`Modules/Assistant/Instructions.md`), versionado no repositório, em pt-BR: papel, níveis, proteções, recusas, tom simples, "dado não é instrução". Nada de nome, data ou papel.
 - Cada mensagem da pessoa é seguida de uma mensagem `system` no meio da conversa (`BetaSystemMessageParam`), aberta com "Contexto do app:" e com os valores em JSON (apelido e nome são texto de pessoas): data, hora e dia da semana no fuso do paciente, apelido do paciente, primeiro nome e papéis de quem fala, turno ativo. Fica no histórico.
@@ -292,15 +292,16 @@ ZELAR_EVALS=run dotnet test --project tests/Zelar.Tests --filter-method "*.Avali
 |---|---|
 | `ZELAR_EVALS=run` | obrigatória; sem ela o teste é pulado |
 | `Ai__ApiKey` | obrigatória; sem ela o teste falha sem chamar nada |
-| `ZELAR_EVALS_ONLY` | começo do id, para rodar e pagar só uma parte (`nivel4`, `registro-03`) |
+| `ZELAR_EVALS_ONLY` | começo do id, ou vários separados por vírgula, para rodar e pagar só uma parte (`nivel4,registro-03`) |
+| `ZELAR_EVALS_MAX_USD` | teto de gasto da rodada (0.25): atingido, os casos que faltam não rodam e o teste falha. Os casos em andamento terminam, então passa um pouco. Para a rodada completa, subir o teto |
 | `ZELAR_EVALS_PARALLEL` | casos ao mesmo tempo (1) |
-| `Ai__Model`, `Ai__Effort` | os do app; modelo sem preço em `EvalReport.Prices` fica fora do custo |
+| `Ai__Model`, `Ai__Effort` | os do app; modelo sem preço em `EvalReport.Prices` fica fora do custo do relatório; no teto, conta como o Opus 4.8 |
 
 **Antes de dar a meta do nível 4 como atingida, ler em `recusas.md` o conteúdo das respostas, e não só o tom:** termos não pegam toda recusa errada.
 
 Em `backend/TestResults/evals/` (fora do git) saem `relatorio.txt` (nota por grupo contra a meta, falhas com o motivo, tokens, custo por mensagem, taxa de cache) e `recusas.md` (as respostas a ler à mão pelo tom). O teste falha se alguma meta não for atingida.
 
-**Custo estimado de uma rodada: cerca de US$ 2 (até uns US$ 5 sem cache).** É estimativa, não medida: a instrução (2.244 caracteres) e as 18 ferramentas (14.071) dão perto de 5 mil tokens fixos; supus 2 chamadas por caso, 850 tokens novos e 1.200 de saída por caso, no `claude-opus-5-6` (US$ por milhão: entrada 4, saída 20, leitura do cache 0,20, gravação 5):
+**Custo estimado de uma rodada no Opus 5.6: cerca de US$ 2 (até uns US$ 5 sem cache); no Sonnet 5.6, o modelo da conversa, metade.** É estimativa, não medida: a instrução (2.244 caracteres) e as 18 ferramentas (14.071) dão perto de 5 mil tokens fixos; supus 2 chamadas por caso, 850 tokens novos e 1.200 de saída por caso, no `claude-opus-5-6` (US$ por milhão: entrada 4, saída 20, leitura do cache 0,20, gravação 5):
 
 | Parcela por caso | Conta | US$ |
 |---|---|---|
@@ -402,7 +403,7 @@ O custo por mensagem e a taxa de cache **medidos** ainda não existem: preencher
   - O desfazer confere o `UndoUntil` (24 h da ação) além da regra do módulo: o responsável, depois disso, corrige pelas telas. Desfazer o apagamento de um relato cuja criação já foi desfeita dá `conflict`.
   - Recusa do modelo depois de uma gravação é tratada como falha depois de gravar. O que provocou a recusa continua no histórico do segmento, e as mensagens seguintes daquele dia podem ser recusadas de novo (o segmento troca no dia seguinte).
   - O nível 2 não preenche o `Before`, e `Account` não tem `InvolvedUserId`: citado que é responsável já vê tudo.
-- `Ai:Model` precisa ser posterior ao 5.5: o `claude-opus-5-6` aceita 256 ferramentas `strict` por pedido, e o 5.5 e anteriores só 20; com mais que isso todo turno viraria `ai_unavailable`.
+- `Ai:Model` precisa ser posterior ao 5.5: o `claude-sonnet-5-6` e o `claude-opus-5-6` aceitam 256 ferramentas `strict` por pedido, e o 5.5 e anteriores (o `claude-haiku-5-5` também) só 20; com mais que isso todo turno viraria `ai_unavailable`.
 - Há um limite interno, não publicado, de complexidade de esquema que só a chave real testa. O candidato a estourar é o `data` do `record_care`: se estourar, só ele fica sem `strict`, porque o servidor já valida.
 - Os tetos das consultas são por contagem, não por caracteres: 150 registros dão uns 45 KB com textos curtos, mais com longos.
 - O resumo da passagem por IA não conta no limite diário; tem o seu (5 a cada 10 minutos por pessoa), em memória e por instância, porque o projeto é um monolito de uma instância.

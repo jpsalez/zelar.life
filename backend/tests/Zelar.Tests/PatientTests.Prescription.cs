@@ -59,6 +59,7 @@ public sealed partial class PatientTests
         await ReadAsync(await ReadPrescriptionAsync(owner, patientId));
 
         var request = Assert.Single(_model.Requests);
+        Assert.Equal("claude-opus-5-6", Text(request, "model"));
         Assert.Null(request["tools"]);
         Assert.Null(request["cache_control"]);
         Assert.Equal("json_schema", Text(request["output_config"]!["format"]!, "type"));

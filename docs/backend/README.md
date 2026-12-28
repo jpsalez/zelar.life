@@ -107,8 +107,8 @@ Estimativa por paciente com 20 mensagens por dia, supondo duas chamadas por mens
 
 | Modelo | Por mês |
 |---|---|
-| `claude-opus-5-6` (padrão proposto) | cerca de US$ 23 |
-| `claude-sonnet-5-6` | cerca de US$ 12 |
+| `claude-opus-5-6` | cerca de US$ 23 |
+| `claude-sonnet-5-6` (padrão da conversa) | cerca de US$ 12 |
 
 O nome do modelo fica na configuração. O Opus 5.6 exige retenção de dados de 30 dias na Anthropic, o que entra na conversa com o advogado (contrato 13).
 

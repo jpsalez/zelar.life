@@ -45,7 +45,7 @@ public static class PrescriptionRequest
 
     public static MessageCreateParams Build(AiOptions options, string contentType, byte[] image) => new()
     {
-        Model = options.Model,
+        Model = options.PrescriptionModel,
         MaxTokens = ModelRequest.MaxTokens,
         Betas = ["server-side-fallback-2026-07-01"],
         Fallbacks = new Default(),

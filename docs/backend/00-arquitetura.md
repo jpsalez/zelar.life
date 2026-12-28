@@ -136,7 +136,7 @@ Duas decisões que valem para todos:
 ## 6. IA
 
 - SDK oficial `Anthropic` (NuGet). **Antes de escrever qualquer chamada, carregar a skill `claude-api`**; nomes de tipos e parâmetros não saem da memória.
-- Modelo na configuração (`Ai:Model`, padrão `claude-opus-5-6`), `effort` definido explicitamente. Testar `stop_reason` antes de ler o conteúdo (recusa, limite de tokens, falha de esquema) e ligar a alternativa de recusa do servidor.
+- Um modelo por tarefa na configuração: `Ai:Model` (conversa, `claude-sonnet-5-6`), `Ai:PrescriptionModel` (receita, `claude-opus-5-6`), `Ai:ReportModel` (relatório, `claude-sonnet-5-6`) e `Ai:HandoffModel` (resumo da passagem, `claude-haiku-5-5`); `effort` definido explicitamente. Testar `stop_reason` antes de ler o conteúdo (recusa, limite de tokens, falha de esquema) e ligar a alternativa de recusa do servidor.
 - Laço de ferramentas no nosso servidor, com esquemas estritos. Cada ferramenta chama a mesma classe de regras que o endpoint e confere permissão como o usuário que pediu.
 - Níveis (contrato 8): nível 2 grava e cria `AgentAction` com o desfazer; nível 3 cria `PendingAction` e só grava quando a pessoa confirma.
 - Instruções de sistema e lista de ferramentas fixas, para o cache; o que muda (data, paciente, turno) vai na mensagem. Histórico só cresce, sem reescrever.

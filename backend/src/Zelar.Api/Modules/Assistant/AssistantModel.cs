@@ -8,7 +8,11 @@ namespace Zelar.Api.Modules.Assistant;
 
 public class AiOptions
 {
-    public string Model { get; set; } = "claude-opus-5-6";
+    /// <summary>O da conversa. Precisa aceitar mais de 20 ferramentas <c>strict</c>: posterior ao 5.5.</summary>
+    public string Model { get; set; } = "claude-sonnet-5-6";
+    public string PrescriptionModel { get; set; } = "claude-opus-5-6";
+    public string ReportModel { get; set; } = "claude-sonnet-5-6";
+    public string HandoffModel { get; set; } = "claude-haiku-5-5";
     public string? ApiKey { get; set; }
     public Effort Effort { get; set; } = Effort.Medium;
     public int DailyLimit { get; set; } = 100;

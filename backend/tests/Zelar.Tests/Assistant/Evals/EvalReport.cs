@@ -14,13 +14,15 @@ public static class EvalReport
     private sealed record Price(decimal Input, decimal Output, decimal CacheRead, decimal CacheWrite);
 
     /// <summary>
-    /// US$ por milhão de tokens, com a gravação de cache de 5 min. Conferidos em 24/12/2026 na referência da API
-    /// (skill claude-api, tabela de 10/12/2026). O segundo é o possível substituto numa recusa.
+    /// US$ por milhão de tokens, com a gravação de cache de 5 min. Conferidos em 28/12/2026 na página de preços.
+    /// O 4.8 e o 5.5 são os possíveis substitutos numa recusa.
     /// </summary>
     private static readonly Dictionary<string, Price> Prices = new()
     {
         ["claude-opus-5-6"] = new(4m, 20m, 0.20m, 5m),
         ["claude-opus-4-8"] = new(5m, 25m, 0.50m, 6.25m),
+        ["claude-sonnet-5-6"] = new(2m, 10m, 0.10m, 2.50m),
+        ["claude-sonnet-5-5"] = new(2m, 10m, 0.10m, 2.50m),
     };
 
     private static readonly Dictionary<string, (double Target, bool WritesOnly)> Goals = new()
@@ -43,6 +45,10 @@ public static class EvalReport
 
     public static bool Met(IEnumerable<EvalResult> results) =>
         results.GroupBy(result => result.Case.Group).All(group => Score(group).Met);
+
+    /// <summary>US$ gastos, para o teto. Modelo sem preço conta como o Opus 4.8, o mais caro da tabela.</summary>
+    public static decimal Cost(IEnumerable<EvalResult> results) => results.SelectMany(result => result.Calls)
+        .Sum(call => Cost(call, Prices.GetValueOrDefault(call.Model, Prices["claude-opus-4-8"])));
 
     public static string Summary(IReadOnlyList<EvalResult> results)
     {

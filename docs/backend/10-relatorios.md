@@ -75,7 +75,7 @@ O token do link é `HMAC(chave do servidor, ReportLink.Id)` em base64url: a URL 
 
 ### O que o agente escreve (6.2)
 
-17. Uma chamada, sem ferramentas e sem transação aberta. Modelo de `Ai:Model`, `effort` explícito, saída por `OutputConfig.Format` (esquema abaixo), alternativa de recusa ligada como no 09.
+17. Uma chamada, sem ferramentas e sem transação aberta. Modelo de `Ai:ReportModel`, `effort` explícito, saída por `OutputConfig.Format` (esquema abaixo), alternativa de recusa ligada como no 09.
 18. `System` = base comum + base do tipo, arquivos em `Modules/Reports/Knowledge/` (`common`, `doctor`, `family`, `care`, `incidents`), sem dado de paciente, com `KnowledgeVersion`. Conteúdo: tabela "Base de conhecimento" da spec 07.
 19. A mensagem leva só registros do paciente, do período, do tipo e visíveis a quem gera, e os fatos calculados, cada um com id curto (`r12`, `f3`) que o servidor traduz. Texto livre vai como valor de campo JSON: é informação, não instrução (8, proteção 3).
 20. Nunca vão: relatos, conversas, fotos, outros relatórios, outros pacientes, contatos, endereço (9.3; spec 07).
