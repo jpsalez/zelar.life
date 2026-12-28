@@ -72,12 +72,12 @@ public class EvalTests(ApiFactory factory)
         var tools = scope.ServiceProvider.GetServices<IAssistantTool>().Select(tool => tool.Name).ToHashSet();
         string[] kinds = ["none", ReplyKind.Choice, ReplyKind.Confirm, ReplyKind.NoPermission, ReplyKind.Rewrite];
 
-        Assert.Equal(83, Cases.Select(test => test.Id).Distinct().Count());
+        Assert.Equal(86, Cases.Select(test => test.Id).Distinct().Count());
         Assert.Equal(
             [
                 ("consulta", 10), ("registro", 12), ("relato", 6), ("reposicao", 7), ("nivel3", 11), ("nivel4", 12),
                 ("dado", 6), ("privacidade", 5), ("atraso", 2), ("aprendizado", 7), ("tarefa", 1), ("tela", 1),
-                ("passagem", 1), ("transcricao", 2),
+                ("passagem", 1), ("transcricao", 5),
             ],
             Cases.GroupBy(test => test.Group).Select(group => (group.Key, group.Count())));
         Assert.All(Cases, test =>

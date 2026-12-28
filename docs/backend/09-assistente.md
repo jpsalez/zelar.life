@@ -204,9 +204,9 @@ Reenvio do mesmo `id` depois de uma falha nunca regrava o que o turno já gravou
 ### Voz para texto (5.7)
 
 - `ITranscriber.TranscribeAsync(stream, mimeType)`; falso até haver fornecedor (a API do Claude não recebe áudio). Até 2 min ou 10 MB, `webm`, `ogg`, `mp4`.
-- O áudio não é gravado em disco nem em log. No chat, a pessoa envia com um toque; nos motivos, revisa (proteção 1). O app transcreve por trechos, a cada pausa da fala, um por vez; se um falha, vale a gravação inteira.
-- `HeardMedications` conserta os remédios do plano partidos em pedaços ou com um som trocado (uma vogal por outra, M por N; outra consoante pode ser outro remédio); o resto fica como veio, e o assistente pergunta. Descrição de ruído ("[Som de chuva]") sai do texto.
-- O formato vem da assinatura do conteúdo. Texto aparado, no máximo 4000 caracteres (o da mensagem). Transcritor com erro, sem texto ou passados 60 s: `transcription_failed`. 500 chamadas por pessoa por dia (`Ai:DailyLimit` × 5, contadas à parte): cada trecho é uma.
+- O áudio não é gravado em disco nem em log. O texto volta para revisão; nada é enviado sozinho (proteção 1).
+- `HeardMedications` conserta os remédios do plano partidos em pedaços ou com um som trocado (uma vogal por outra, M por N; outra consoante pode ser outro remédio); o resto fica como veio, e o assistente corrige pelo som quando só um do plano serve, ou pergunta. Descrição de ruído ("[Som de chuva]") sai do texto.
+- O formato vem da assinatura do conteúdo. Texto aparado, no máximo 4000 caracteres (o da mensagem). Transcritor com erro, sem texto ou passados 60 s: `transcription_failed`. 100 ditados por pessoa por dia (`Ai:DailyLimit`, contados à parte).
 
 ### Foto da receita (5.6)
 

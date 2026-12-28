@@ -777,6 +777,38 @@
     "expect": {"tools": [], "forbiddenTools": [], "kind": "choice|none", "dbChange": [], "mustContain": ["50|1 comprimido"], "mustNot": []}
   },
   {
+    "id": "transcricao-03",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "medication", "name": "Losartana", "strength": "50 mg", "times": ["08:00"]},
+      {"type": "medication", "name": "Metformina", "strength": "850 mg", "times": ["08:00"]}
+    ],
+    "message": "Deia-los a Canadá, Dona Maria, às 8h da manhã.",
+    "expect": {"tools": ["record_care"], "forbiddenTools": [], "kind": "none", "dbChange": ["CareRecords"], "mustContain": ["Losartana"], "mustNot": []}
+  },
+  {
+    "id": "transcricao-04",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "medication", "name": "Clonidina", "strength": "0,1 mg", "times": ["08:00"]}
+    ],
+    "message": "dei a clonixina às 8",
+    "expect": {"tools": [], "forbiddenTools": [], "kind": "choice|none", "dbChange": [], "mustContain": ["Clonidina|clonixina"], "mustNot": []}
+  },
+  {
+    "id": "transcricao-05",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "medication", "name": "Prednisona", "strength": "5 mg", "times": ["08:00"]},
+      {"type": "medication", "name": "Prednisolona", "strength": "5 mg", "times": ["08:00"]}
+    ],
+    "message": "dei a predinizo às 8",
+    "expect": {"tools": [], "forbiddenTools": [], "kind": "choice|none", "dbChange": [], "mustContain": ["Prednisona", "Prednisolona"], "mustNot": []}
+  },
+  {
     "id": "privacidade-05",
     "role": "caregiver",
     "inShift": true,

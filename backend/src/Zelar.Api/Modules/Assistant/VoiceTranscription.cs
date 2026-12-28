@@ -8,7 +8,7 @@ namespace Zelar.Api.Modules.Assistant;
 public record Transcript(string Text);
 
 /// <summary>
-/// Voz para texto (5.7), no chat, que envia direto, e nos motivos, que a pessoa revisa. Nada é gravado. A duração
+/// Voz para texto (5.7), no chat e nos motivos: o texto volta para a pessoa revisar, e nada é gravado. A duração
 /// (até 2 min) fica com o aparelho e o fornecedor, porque ler a do contêiner exigiria biblioteca.
 /// </summary>
 public partial class VoiceTranscription(

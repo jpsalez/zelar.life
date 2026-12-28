@@ -49,9 +49,12 @@ export default function TalkConversation({
   const [since] = useState(() => new Date().toISOString())
   const [starting, setStarting] = useState(!message)
   const [unheard, setUnheard] = useState(false)
+  const closed = useRef(false)
   const end = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const dictation = useDictation(patient.id, (heard) => {
+    // Fechado enquanto transcrevia: nada é enviado.
+    if (closed.current) return
     if (heard.trim()) void send(heard.trim())
     else setUnheard(true)
   })
@@ -66,6 +69,7 @@ export default function TalkConversation({
 
   const began = useRef(false)
   const begin = useEffectEvent(() => {
+    closed.current = false
     if (began.current) return
     began.current = true
     if (message) void send(message)
@@ -73,6 +77,9 @@ export default function TalkConversation({
   })
   useEffect(() => {
     begin()
+    return () => {
+      closed.current = true
+    }
   }, [])
 
   const said = messages.filter(({ id }) => !before.has(id))
@@ -149,7 +156,6 @@ export default function TalkConversation({
         {starting || recording ? (
           <TalkRecording
             time={recording ? formatDuration(dictation.seconds) : null}
-            heard={recording ? dictation.heard : ''}
             onSend={sendRecording}
             onCancel={cancel}
           />
@@ -157,7 +163,7 @@ export default function TalkConversation({
           <>
             {transcribing && (
               <p className={styles.hint} role="status">
-                {dictation.heard} Transcrevendo…
+                Transcrevendo…
               </p>
             )}
             <Composer

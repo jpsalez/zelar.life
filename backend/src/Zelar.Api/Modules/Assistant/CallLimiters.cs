@@ -34,12 +34,8 @@ public class SummaryLimiter(TimeProvider clock) : CallLimiter(
     clock, 5, TimeSpan.FromMinutes(10), "Muitos resumos seguidos. Tente de novo em alguns minutos.");
 
 /// <summary>
-/// O limite diário do assistente, mas contado à parte: ditar um motivo não gasta mensagem. Cada pausa da fala é uma
-/// chamada, então vale por alguns trechos em cada ditado.
+/// O mesmo número do limite diário do assistente, mas contado à parte: ditar um motivo não gasta mensagem.
 /// </summary>
 public class TranscriptionLimiter(TimeProvider clock, IOptions<AiOptions> options) : CallLimiter(
-    clock, options.Value.DailyLimit * PartsPerDictation, TimeSpan.FromDays(1),
-    "Você chegou ao limite de ditados de hoje. Escreva o texto.")
-{
-    public const int PartsPerDictation = 5;
-}
+    clock, options.Value.DailyLimit, TimeSpan.FromDays(1),
+    "Você chegou ao limite de ditados de hoje. Escreva o texto.");

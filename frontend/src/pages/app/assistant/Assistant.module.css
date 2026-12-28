@@ -399,12 +399,12 @@
   transform: scale(0.94);
 }
 
-/* Pulsa enquanto ouve. */
+/* O microfone pulsa enquanto ouve. */
 .mic {
   background: var(--ink);
 }
 
-.mic[data-recording] {
+.mic[aria-pressed="true"] {
   animation: pulse 1.4s var(--ease-out) infinite;
 }
 

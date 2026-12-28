@@ -6,7 +6,7 @@ namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>
 /// Conserta no texto ditado os remédios do plano que o transcritor partiu ("Deilôs Artana") ou errou por um som
-/// parecido ("depirona"). O que for mais diferente fica como está, e o assistente pergunta.
+/// parecido ("depirona"). O que for mais diferente fica como está, e o assistente corrige pelo som ou pergunta.
 /// </summary>
 public static class HeardMedications
 {
