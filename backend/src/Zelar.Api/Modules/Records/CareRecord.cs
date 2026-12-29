@@ -57,7 +57,7 @@ public class CareRecord
     public required RecordType Type { get; init; }
 
     /// <summary>Cópia do título do plano na versão usada.</summary>
-    public required string Title { get; init; }
+    public required string Title { get; set; }
     public required RecordStatus Status { get; set; }
     public string? Reason { get; set; }
     public string? Note { get; set; }

@@ -1,6 +1,6 @@
 # Publicação do Zelar
 
-Um servidor Linux com Docker, quatro contêineres: a API (que também serve o site), o PostgreSQL 17, a transcrição de voz (Whisper) e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
+Um servidor Linux com Docker, cinco contêineres: a API (que também serve o site), o PostgreSQL 17, a transcrição de voz (Whisper), os vetores da busca (llama.cpp) e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
 
 Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 
@@ -16,6 +16,7 @@ Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 | Fornecedor de SMS (**ainda sem código**) | emergência sem resposta em 2 min | **o SMS não sai** |
 | Chaves de notificação (`./gerar-chaves-push.sh`, de graça) | avisos com o app fechado, no navegador e no app instalado pela tela de início | só a Caixa de entrada dentro do app |
 | Modelo de voz (`./baixar-modelo-de-voz.sh`, de graça) | falar em vez de digitar | falar responde "não deu para entender"; o resto funciona |
+| Modelo de vetores (`./baixar-modelo-de-vetores.sh`, de graça) | busca do assistente pelo sentido | a busca fica só por palavras; o resto funciona |
 
 O SMS ainda **não tem implementação real no código**, só a simulada. Escolhido o fornecedor, falta escrever a classe (`ISmsSender`) e registrar em `Hosting/ExternalServices.cs`.
 
@@ -28,10 +29,11 @@ git clone <repositório> /opt/zelar && cd /opt/zelar/deploy
 cp .env.example .env && chmod 600 .env     # preencher: cada linha diz o que é e como gerar
 ./gerar-chaves-push.sh                     # colar as duas linhas no .env
 ./baixar-modelo-de-voz.sh                  # 181 MB, em deploy/modelos
+./baixar-modelo-de-vetores.sh              # 334 MB, em deploy/modelos
 docker compose build app                   # ou traga a imagem pronta: docker save | ssh | docker load
 ./migrar.sh                                # cria as tabelas
 docker compose up --detach
-docker compose ps                          # os quatro "healthy"/"running"
+docker compose ps                          # os cinco "healthy"/"running"
 curl -i https://SEU-DOMINIO/health         # 200
 docker compose logs app | grep "Serviço simulado"
 ```
@@ -54,6 +56,7 @@ Depois: agendar a cópia (seção 5) e fazer um ensaio de restauração (seção
 cd /opt/zelar && git pull
 cd deploy
 # no .env: ZELAR_VERSION=<novo commit>      (anote o anterior)
+./baixar-modelo-de-vetores.sh   # só uma vez; sem o arquivo, a busca pelo sentido não sobe
 docker compose build app
 ./migrar.sh                 # guarda copias/antes-da-migracao-*.dump e aplica as migrações
 docker compose up --detach  # troca a versão; uns segundos fora do ar
@@ -134,7 +137,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 - HSTS e `nosniff` em toda resposta, pelo Caddy; CSP, `X-Frame-Options` e `Referrer-Policy` nas páginas, pela API.
 - O endereço de quem pede (`X-Forwarded-For`) só é aceito vindo da rede interna do compose. Cadastro, login e nova senha: 20 pedidos por minuto por endereço (`Auth__RequestsPerMinute`).
 - Os caminhos com chave (`/r/...`, `/convite/...`) não vão para o log do Caddy, e o log não guarda cabeçalhos. O log da API não registra pedidos.
-- Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`, `VOICE_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
+- Cada contêiner tem teto de memória (`APP_MEMORY`, `POSTGRES_MEMORY`, `VOICE_MEMORY`, `EMBEDDINGS_MEMORY`) e as imagens base têm a versão fixada (`Dockerfile` e `docker-compose.yml`): atualizar é trocar o número e ensaiar.
 - A fonte (Manrope) vem do Google: o navegador de cada pessoa entrega o IP ao Google e a fonte não carrega sem internet. Hospedar a fonte no próprio site é mudança do front, para depois; aí a CSP perde as duas exceções.
 - O áudio de voz é transcrito no próprio servidor (contêiner `voz`, sem porta publicada) e não vai a fornecedor nenhum.
 - As notificações passam pelo provedor do navegador (Google, Apple, Mozilla, Microsoft) **cifradas** e só levam o tipo do aviso e o apelido do paciente, nunca remédio ou texto livre.
@@ -153,7 +156,7 @@ Ensaiado numa máquina de desenvolvimento, em 27/12/2026, com o compose de ensai
 - `backup.sh` gerou a cópia cifrada com a API parada e com ela no ar, e entregou ao comando de envio (que copiou para outra pasta);
 - com as contas, os arquivos e as chaves apagados de propósito, `restaurar.sh` recusou sem a palavra `RESTAURAR` e, com ela, trouxe tudo de volta do `.tar.gpg`: o login, a foto e o áudio da passagem, idênticos.
 
-Repetido na noite de 27/12/2026 com a imagem do banco trocada para `pgvector/pgvector:1.0.0-pg17-trixie` (PostgreSQL 17.12): migração duas vezes, cópia, destruição e restauração, com as 44 tabelas nas mesmas contagens e os arquivos idênticos; login, foto, voz e 13 telas do site conferidos depois. `CREATE EXTENSION vector` funciona nesse banco, mas nenhuma migração a cria ainda.
+Repetido na noite de 27/12/2026 com a imagem do banco trocada para `pgvector/pgvector:1.0.0-pg17-trixie` (PostgreSQL 17.12): migração duas vezes, cópia, destruição e restauração, com as 44 tabelas nas mesmas contagens e os arquivos idênticos; login, foto, voz e 13 telas do site conferidos depois. A migração `KnowledgeVectors` (28/12/2026) cria a extensão `vector`.
 
 Em 25/12/2026, com a versão anterior: restauração do `.tar` já decifrado, volta atrás pelo `.dump` e restauração num segundo projeto vazio com outra senha de banco.
 

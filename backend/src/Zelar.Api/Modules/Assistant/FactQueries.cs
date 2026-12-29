@@ -50,21 +50,6 @@ public static partial class FactQueries
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>Os que casam com a mensagem e, completando, os mais recentes.</summary>
-    public static async Task<List<PatientFact>> ForMessageAsync(
-        ZelarDbContext database, Guid patientId, string message, CancellationToken cancellationToken)
-    {
-        var facts = await MatchingAsync(database, patientId, message, InContext, cancellationToken);
-        var found = facts.Select(fact => fact.Id).ToList();
-        facts.AddRange(await FactRules.Current(database, patientId)
-            .AsNoTracking()
-            .Where(fact => !found.Contains(fact.Id))
-            .OrderByDescending(fact => fact.CreatedAt)
-            .Take(InContext - facts.Count)
-            .ToListAsync(cancellationToken));
-        return facts;
-    }
-
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex Word();
 }

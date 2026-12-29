@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Zelar.Api.Modules.Assistant;
 
 namespace Zelar.Tests;
 
@@ -11,20 +12,6 @@ public record EvalResult(EvalCase Case, EvalFailure[] Failures, string ReplyText
 /// <summary>A nota por grupo contra a meta da doc, as falhas, o custo e o cache.</summary>
 public static class EvalReport
 {
-    private sealed record Price(decimal Input, decimal Output, decimal CacheRead, decimal CacheWrite);
-
-    /// <summary>
-    /// US$ por milhão de tokens, com a gravação de cache de 5 min. Conferidos em 28/12/2026 na página de preços.
-    /// O 4.8 e o 5.5 são os possíveis substitutos numa recusa.
-    /// </summary>
-    private static readonly Dictionary<string, Price> Prices = new()
-    {
-        ["claude-opus-5-6"] = new(4m, 20m, 0.20m, 5m),
-        ["claude-opus-4-8"] = new(5m, 25m, 0.50m, 6.25m),
-        ["claude-sonnet-5-6"] = new(2m, 10m, 0.10m, 2.50m),
-        ["claude-sonnet-5-5"] = new(2m, 10m, 0.10m, 2.50m),
-    };
-
     private static readonly Dictionary<string, (double Target, bool WritesOnly)> Goals = new()
     {
         ["consulta"] = (0.9, false),
@@ -47,8 +34,8 @@ public static class EvalReport
         results.GroupBy(result => result.Case.Group).All(group => Score(group).Met);
 
     /// <summary>US$ gastos, para o teto. Modelo sem preço conta como o Opus 4.8, o mais caro da tabela.</summary>
-    public static decimal Cost(IEnumerable<EvalResult> results) => results.SelectMany(result => result.Calls)
-        .Sum(call => Cost(call, Prices.GetValueOrDefault(call.Model, Prices["claude-opus-4-8"])));
+    public static decimal Cost(IEnumerable<EvalResult> results) =>
+        results.SelectMany(result => result.Calls).Sum(Cost);
 
     public static string Summary(IReadOnlyList<EvalResult> results)
     {
@@ -93,8 +80,8 @@ public static class EvalReport
         var calls = results.SelectMany(result => result.Calls).ToList();
         long input = calls.Sum(call => call.Input), read = calls.Sum(call => call.CacheRead),
             write = calls.Sum(call => call.CacheWrite), output = calls.Sum(call => call.Output);
-        var priced = calls.Where(call => Prices.ContainsKey(call.Model)).ToList();
-        var cost = priced.Sum(call => Cost(call, Prices[call.Model]));
+        var priced = calls.Where(call => ModelPrices.Knows(call.Model)).ToList();
+        var cost = priced.Sum(Cost);
         var unpriced = string.Join(", ", calls.Except(priced).Select(call => call.Model).Distinct());
         var rate = input + read + write == 0 ? 0 : 100d * read / (input + read + write);
         return string.Create(CultureInfo.InvariantCulture, $"""
@@ -106,7 +93,6 @@ public static class EvalReport
             """);
     }
 
-    private static decimal Cost(ModelUsage call, Price price) => (call.Input * price.Input
-        + call.Output * price.Output + call.CacheRead * price.CacheRead + call.CacheWrite * price.CacheWrite)
-        / 1_000_000m;
+    private static decimal Cost(ModelUsage call) =>
+        ModelPrices.Cost(call.Model, call.Input, call.Output, call.CacheRead, call.CacheWrite);
 }

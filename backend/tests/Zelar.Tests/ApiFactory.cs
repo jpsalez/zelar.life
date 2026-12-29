@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Pgvector.EntityFrameworkCore;
 using Xunit.Sdk;
 using Xunit.v3;
 using Zelar.Api.Common;
@@ -33,7 +34,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // O modelo fica sem conexões abertas: o PostgreSQL não copia um banco em uso.
         _template = new($"{_shared.Name}_template");
         var options = new DbContextOptionsBuilder<ZelarDbContext>()
-            .UseNpgsql($"{_template.ConnectionString};Pooling=false").Options;
+            .UseNpgsql($"{_template.ConnectionString};Pooling=false", npgsql => npgsql.UseVector()).Options;
         await using var template = new ZelarDbContext(options);
         await template.Database.MigrateAsync();
     }

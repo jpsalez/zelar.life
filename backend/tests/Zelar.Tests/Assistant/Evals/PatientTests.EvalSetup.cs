@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Zelar.Api.Common;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Team;
@@ -62,6 +64,12 @@ public sealed partial class PatientTests
             await (step.Type == "record" ? RecordAsync(scene, step) : LeaveProposalAsync(scene, test.Role, step));
         }
 
+        if (Environment.GetEnvironmentVariable("ZELAR_EMBEDDINGS_URL") is { } url)
+        {
+            _embedder.Real = new GemmaEmbedder(new() { BaseAddress = new(url) }, NullLogger<GemmaEmbedder>.Instance);
+        }
+
+        await IndexAsync();
         return scene;
     }
 

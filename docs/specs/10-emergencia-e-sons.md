@@ -144,4 +144,4 @@ Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e
 2. Após 2 min: ligação ou SMS? E se ninguém responder à ligação?
 3. Disparo com outra emergência do mesmo paciente já ativa: junta na mesma?
 4. "Estou indo" (do planejamento) não está no contrato; mantido como resposta que também conta como visto.
-5. Os termos graves são só os cinco listados?
+5. **Decidido (28/12/2026):** os termos graves são os de `EmergencyTerms.cs`, ampliados além dos cinco listados.

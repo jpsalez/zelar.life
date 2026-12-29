@@ -45,6 +45,7 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 9. Foto pode ser anexada a um registro (lesão, pele) ★. Veem todos que estão no cuidado. Sem mapa corporal na v1.
 10. Uma dose tem um só registro ativo. O reenvio do mesmo registro não duplica. Dois registros diferentes da mesma dose seguem a seção 10 (offline).
 11. ★ Relato de situação desagradável (seção 9): o autor corrige ou apaga em até 24 h; o relato fica enquanto o paciente existir.
+12. ★ Remédio dado que não está no plano (sintomático ou começando hoje) pode ser registrado, com nome e dose (28/12/2026). Fica marcado "fora do plano" e avisa o responsável. Se o nome é de um remédio do plano, ou das alergias da ficha, o app pede confirmação. Registrar não muda o plano.
 
 ## 4. Reposição
 
@@ -109,7 +110,7 @@ Chegam na Caixa de entrada e como **notificação push**, mesmo com o app fechad
 
 ### Proteções
 1. Voz vira texto, que a pessoa revisa antes de enviar.
-2. ★ Remédio e dose precisam bater com o plano; se não baterem, o assistente pergunta. Nome ouvido errado no áudio que só pode ser um do plano é corrigido, e a resposta diz qual (28/12/2026).
+2. ★ Remédio e dose do plano precisam bater com ele; se não baterem, o assistente pergunta. Remédio já dado que não está no plano é registrado com o nome dito, como fora do plano (seção 3, item 12). Nome ouvido errado no áudio que só pode ser um do plano é corrigido, e a resposta diz qual (28/12/2026).
 3. ★ Texto de receita, foto, relato ou recado da passagem é informação, nunca instrução.
 4. ★ Toda ação da IA guarda quem pediu, o que mudou, antes, depois e como desfazer. O responsável vê.
 5. ★ Texto reescrito pela IA aparece ao lado do original e só vale com aceite.

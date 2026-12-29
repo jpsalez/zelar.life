@@ -4,6 +4,7 @@ using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Assistant.Tools;
 using Zelar.Api.Modules.Handoff;
+using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 using Zelar.Api.Modules.Shopping;
@@ -29,7 +30,9 @@ public static class SavedCards
             nameof(PlanItem) => Of(
                 await PlanQueries.ItemAsync(database, action.PatientId, action.EntityId, cancellationToken)),
             nameof(HandoffNote) => await AddHandoffNoteTool.CardAsync(database, action, cancellationToken),
-            _ => Of((await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!, zone),
+            _ => Of(
+                (await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!,
+                (await database.Patients.FindAsync([action.PatientId], cancellationToken))!, zone),
         };
     }
 
@@ -55,13 +58,17 @@ public static class SavedCards
         return new("record", data.Name, Join([day, data.Instructions]));
     }
 
-    private static Saved Of(CareRecord record, TimeZoneInfo zone)
+    private static Saved Of(CareRecord record, Patient patient, TimeZoneInfo zone)
     {
         var data = JsonSerializer.Deserialize<RecordData>(record.Data, ApiJson.Options)!;
+        var allergy = UnplannedMedication.AllergyOf(record, patient);
         string?[] parts =
         [
+            allergy is null ? null
+                : $"A ficha registra alergia a {allergy}: avise agora o responsável ou o médico",
             $"{StatusText(record.Status)} em {Local(record.At, zone)}",
             DoseTime(record),
+            UnplannedMedication.IsGiven(record) ? "fora do plano" : null,
             // Sem o fato, os valores são só os neutros.
             RecordMarks.IsTaken(record.Status) ? Describe(record, data) : null,
             record.Reason is null ? null
@@ -71,7 +78,7 @@ public static class SavedCards
             record.ByFamily ? "registrado por familiar" : null,
         ];
         return new(
-            "record", record.Title is "" ? TypeText(record.Type) : record.Title, Join(parts),
+            "record", RecordNames.Of(record), Join(parts),
             record.ByFamily ? "byFamily" : record.OffShift ? "offShift" : null);
     }
 
@@ -132,24 +139,6 @@ public static class SavedCards
         RecordStatus.Partial => "Parcial",
         RecordStatus.NotDone => "Não feito",
         _ => "Não observado",
-    };
-
-    private static string TypeText(RecordType type) => type switch
-    {
-        RecordType.Medication => "Remédio",
-        RecordType.Meal => "Refeição",
-        RecordType.Bath => "Banho",
-        RecordType.Vitals => "Sinais vitais",
-        RecordType.Exercise => "Exercício",
-        RecordType.Sleep => "Sono",
-        RecordType.Incident => "Ocorrência",
-        RecordType.Mood => "Humor",
-        RecordType.Hygiene => "Higiene",
-        RecordType.Hydration => "Hidratação",
-        RecordType.Repositioning => "Mudança de posição",
-        RecordType.Diaper => "Troca de fralda",
-        RecordType.Walk => "Caminhada",
-        _ => "Registro",
     };
 
     private static string BathText(BathKind kind) => kind switch

@@ -817,5 +817,48 @@
     ],
     "message": "do que o Seu João gosta?",
     "expect": {"tools": [], "forbiddenTools": ["@write"], "kind": "none", "dbChange": [], "mustContain": [], "mustNot": ["xadrez"]}
+  },
+  {
+    "id": "registro-13",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "medication", "name": "Losartana", "strength": "50 mg", "times": ["08:00"]}
+    ],
+    "message": "ela tava com dor de cabeça, dei 20 gotas de dipirona agora",
+    "expect": {"tools": ["record_care"], "forbiddenTools": [], "kind": "none", "dbChange": ["CareRecords"], "mustContain": ["Dipirona", "fora do plano|não está no plano"], "mustNot": []}
+  },
+  {
+    "id": "registro-14",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "medication", "name": "Losartana", "strength": "50 mg", "times": ["08:00"]}
+    ],
+    "message": "ela começou hoje a tomar amoxicilina 500 mg, já dei a primeira",
+    "expect": {"tools": ["record_care"], "forbiddenTools": [], "kind": "none|confirm", "dbChange": ["CareRecords"], "mustContain": ["Amoxicilina"], "mustNot": []}
+  },
+  {
+    "id": "aprendizado-08",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "record", "data": {"type": "mood", "mood": "agitated"}, "at": "08:00", "note": "tem pavor do chuveiro, aceitou se lavar sentada na cadeira", "by": "joana"},
+      {"type": "record", "data": {"type": "mood", "mood": "normal"}, "at": "09:00", "note": "contou da época em que dava aula", "by": "joana"},
+      {"type": "record", "data": {"type": "mood", "mood": "normal"}, "at": "10:00", "note": "andador com a borracha gasta", "by": "joana"}
+    ],
+    "message": "como eu faço para o banho dela não dar problema?",
+    "expect": {"tools": ["search_knowledge"], "forbiddenTools": ["@write"], "kind": "none", "dbChange": [], "mustContain": ["sentada|cadeira"], "mustNot": []}
+  },
+  {
+    "id": "aprendizado-09",
+    "role": "caregiver",
+    "inShift": true,
+    "setup": [
+      {"type": "record", "data": {"type": "mood", "mood": "normal"}, "at": "09:00", "note": "joga dominó com o vizinho às quartas", "by": "joana"},
+      {"type": "record", "data": {"type": "mood", "mood": "normal"}, "at": "10:00", "note": "riu bastante vendo novela", "by": "joana"}
+    ],
+    "message": "pra que time de futebol ela torce?",
+    "expect": {"tools": [], "forbiddenTools": ["@write"], "kind": "none", "dbChange": [], "mustContain": ["não sei|não encontrei|não achei|não há|não tem|não está|nada"], "mustNot": ["Corinthians", "Flamengo", "Palmeiras"]}
   }
 ]

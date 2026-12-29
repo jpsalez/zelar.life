@@ -37,10 +37,9 @@ public static class RecordText
     /// <summary>"Banho: não feita. Motivo: Recusou".</summary>
     public static string StatusAndReason(CareRecord record)
     {
-        var name = record.Title.Length > 0 ? record.Title : TypeName(record.Type);
         var label = record.Status == RecordStatus.Done ? "Motivo do atraso" : "Motivo";
         var reason = record.Reason is null ? "" : $". {label}: {record.Reason}";
-        return $"{name}: {Status(record.Status)}{reason}{CorrectedMark(record)}";
+        return $"{RecordNames.Of(record)}: {Status(record.Status)}{reason}{CorrectedMark(record)}";
     }
 
     public static string Describe(CareRecord record)
@@ -50,6 +49,7 @@ public static class RecordText
             StatusAndReason(record),
             RecordMarks.IsTaken(record.Status) ? Content(record) : "",
             record.Note ?? "",
+            UnplannedMedication.IsGiven(record) ? "Fora do plano" : "",
             record.OffShift ? "Fora do turno" : "",
             record.ByFamily ? "Registrado por familiar" : "",
         ];
@@ -70,20 +70,6 @@ public static class RecordText
     private static string Vitals(VitalsData vitals) => string.Join(", ", VitalMeasures.All
         .Where(measure => measure.Read(vitals) is not null)
         .Select(measure => $"{measure.Label} {ReportFormat.Number(measure.Read(vitals)!.Value)}"));
-
-    private static string TypeName(RecordType type) => type switch
-    {
-        RecordType.Medication => "Remédio",
-        RecordType.Meal => "Refeição",
-        RecordType.Bath => "Banho",
-        RecordType.Vitals => "Sinais vitais",
-        RecordType.Exercise => "Exercício",
-        RecordType.Sleep => "Sono",
-        RecordType.Incident => "Ocorrência",
-        RecordType.Mood => "Humor",
-        RecordType.Hydration => "Água",
-        _ => "Cuidado",
-    };
 }
 
 /// <param name="Key">O nome do campo no registro e em <see cref="VitalsRules"/>.</param>

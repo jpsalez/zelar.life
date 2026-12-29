@@ -89,6 +89,11 @@ public class ToolLoop(
                 turn.MessageId, exception.GetType().Name, (exception as AnthropicApiException)?.RequestID);
             return null;
         }
+        // No teto de gasto, o que o turno já gravou ainda precisa ser contado.
+        catch (ApiError error) when (error.Code == "ai_unavailable" && turn.Saved.Count > 0)
+        {
+            return null;
+        }
     }
 
     /// <summary>Guarda os blocos como vieram, inclusive os de raciocínio.</summary>

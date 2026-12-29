@@ -89,7 +89,7 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 | `get_records` | `from`, `to` (até 31 dias), `types[]` | registros com autor, hora, motivo, marcas | R C F |
 | `get_plan` | | medicações, rotinas, restrições, protocolos | R C F |
 | `get_patient_summary` | | condições, alergias, mobilidade, "Jeito dela" | R C F |
-| `search_knowledge` | `query` | até 10 trechos: fatos vigentes, observações e motivos de registros, recados e observações de passagens visíveis a quem pergunta; com data, origem e quem anotou. Nunca relatos nem conversas | R C F |
+| `search_knowledge` | `query` | até 10 trechos, pelo sentido e pelas palavras (ver "Base de conhecimento"): fatos vigentes, ocorrências, humor alterado, pele e reação ao exercício, observações e motivos de registros, recados e observações de passagens visíveis a quem pergunta; com data, origem e quem anotou. Nunca relatos nem conversas | R C F |
 | `get_schedule` | `from`, `to` | turnos e vagos; o cuidador sem outro papel recebe a "Minha agenda" sem nomes (5.5) | R C F |
 | `get_latest_handoff` | | resumo, pendências, recado | o que o módulo de passagem permitir |
 | `get_pending_items` | | itens pendentes da própria Caixa de entrada | R C F |
@@ -101,7 +101,7 @@ R = responsável, C = cuidador, F = familiar. Lista **fixa e igual para todos**,
 
 | Ferramenta | Parâmetros | Permissão |
 |---|---|---|
-| `record_care` | `taskId` (vazio se avulso), `type`, `at`, `status` (done\|partial\|notDone\|notObserved), `reason`, `note`, `statedDose`, `overLimitReason`, `data` (um sub-objeto por `RecordType`) | R C F |
+| `record_care` | `taskId` (vazio se avulso), `medicationName` e `differentFromPlan` (só fora do plano), `type`, `at`, `status` (done\|partial\|notDone\|notObserved), `reason`, `note`, `statedDose`, `overLimitReason`, `data` (um sub-objeto por `RecordType`) | R C F |
 | `save_account` | `what`, `occurredAt`, `involved` | R C F |
 | `update_account` / `delete_account` | `accountId`, (`what`, `occurredAt`, `involved`) | autor, até 24 h |
 | `add_supply` | `title`, `quantity`, `notes`, `urgent` | R C F |
@@ -147,7 +147,14 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 12. Texto de receita, relato, recado ou registro chega como valor de campo em JSON no resultado da ferramenta, nunca na instrução de sistema (proteção 3).
 13. Conversa é privada por pessoa e paciente; nenhum endpoint a mostra a outro (proteção 7). A exportação do paciente leva só a conversa de quem exporta. `AgentAction` não carrega a frase da pessoa.
 14. Ao modelo vai só o necessário (proteção 9): sem endereço, telefone, e-mail, plano de saúde, fotos ou conversa de outros. Leitura da ficha por ferramenta gera auditoria de acesso.
-15. O que se aprende é `PatientFact`, de todos os membros; muda e apaga o autor ou o responsável. O código recusa dose, nome de remédio do plano e alergia. A cada mensagem vão no "Contexto do app" `conhecimento` (até 12 fatos: os que casam com a mensagem e os mais recentes, com id) e `tela`.
+15. O que se aprende é `PatientFact`, de todos os membros; muda e apaga o autor ou o responsável. O código recusa dose, nome de remédio do plano e alergia. A cada mensagem vão no "Contexto do app" `conhecimento` (até 12 fatos: os que combinam com a mensagem, pelo sentido ou pelas palavras, e os mais recentes, com id) e `tela`.
+
+### Base de conhecimento (RAG, 28/12/2026)
+- **O que entra:** `KnowledgeTexts`. Relatos e conversas nunca entram; o "feito" sem observação e o humor habitual também não, porque se respondem pela consulta exata.
+- **Vetores:** `KnowledgeVector` (`Source`, `SourceId`, `PatientId`, `SourceVersion`, `Embedding` de 768), no PostgreSQL com pgvector. O texto fica só na origem. O modelo é o EmbeddingGemma 300M, num contêiner próprio (`vetores`): o texto não sai do servidor.
+- **Indexador:** `KnowledgeIndexer`, a cada 15 s, em lotes de 8, calcula os novos e os mudados (pelo `xmin` da origem) e tira os apagados.
+- **Busca:** `KnowledgeSearch` compara o vetor da pergunta, sem índice aproximado, só entre os textos do paciente que a pessoa pode ver, e junta com a busca por palavras pela posição em cada lista. Sem o serviço, fica só a busca por palavras.
+- **Medida:** 45 perguntas com outras palavras sobre 50 anotações (`Assistant/Evals/knowledge.json`). Resposta certa entre os 10 trechos: 17 só com palavras, 42 com o sentido. Para repetir, sem custo: `ZELAR_EMBEDDINGS_URL` e o teste `Qualidade_da_busca_com_o_modelo_de_vetores`. Bge-m3 (36 e 40) e Qwen3 0.6B (37) acertaram menos e ocupam mais memória.
 
 `record_care` devolve `atrasoMinutos` e `perguntarMotivo` quando o feito, sem motivo, passou da tolerância do plano. Desfazer: `remember_fact` apaga o fato e devolve o substituído; `add_delay_reason` tira só o motivo; `add_task` apaga a tarefa sem registro nem mudança; `add_handoff_note` só com o turno em andamento.
 16. Perda de acesso: toda rota passa por `PatientAccess`; 404 (contrato 1.7).
@@ -181,7 +188,7 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 
 ### Passos de um turno
 
-1. Regra 17 (termos graves). Conferir acesso, consentimento de IA e limite de uso: 100 tentativas de turno por pessoa nas últimas 24 h (`Ai:DailyLimit`), somando os pacientes.
+1. Regra 17 (termos graves). Conferir acesso, consentimento de IA e limite de uso: 100 tentativas de turno por pessoa nas últimas 24 h (`Ai:DailyLimit`), somando os pacientes. Além dele, `DailyBudget` recusa toda chamada ao modelo com `ai_unavailable` quando o gasto de todas as pessoas em 24 h chega a `Ai:DailyBudgetUsd` (US$ 2; em memória, zera ao reiniciar).
 2. Mesmo `id` já respondido: devolver a mesma resposta. Gravar `AssistantTurn` (violação da unicidade: `assistant_busy`).
 3. Chamar o modelo **sem transação aberta**. Ler `StopReason` antes do conteúdo.
 4. `tool_use`: executar cada chamada, uma transação por gravação; devolver todos os `tool_result` numa só mensagem (erro com `is_error: true` e mensagem curta); repetir. Máximo de 8 chamadas ao modelo por turno. Depois de uma ferramenta que encerra, as demais chamadas da mesma resposta não são executadas e voltam como erro.
@@ -296,7 +303,7 @@ ZELAR_EVALS=run dotnet test --project tests/Zelar.Tests --filter-method "*.Avali
 | `ZELAR_EVALS_ONLY` | começo do id, ou vários separados por vírgula, para rodar e pagar só uma parte (`nivel4,registro-03`) |
 | `ZELAR_EVALS_MAX_USD` | teto de gasto da rodada (0.25): atingido, os casos que faltam não rodam e o teste falha. Os casos em andamento terminam, então passa um pouco. Para a rodada completa, subir o teto |
 | `ZELAR_EVALS_PARALLEL` | casos ao mesmo tempo (1) |
-| `Ai__Model`, `Ai__Effort` | os do app; modelo sem preço em `EvalReport.Prices` fica fora do custo do relatório; no teto, conta como o Opus 4.8 |
+| `Ai__Model`, `Ai__Effort` | os do app; modelo sem preço em `ModelPrices` fica fora do custo do relatório; no teto, conta como o Opus 4.8 |
 
 **Antes de dar a meta do nível 4 como atingida, ler em `recusas.md` o conteúdo das respostas, e não só o tom:** termos não pegam toda recusa errada.
 
@@ -394,7 +401,7 @@ O custo por mensagem e a taxa de cache **medidos** ainda não existem: preencher
   - `propose_supply_removal` veio na 8.1 (`08-reposicao.md`, seção 8); `propose_report`, na 6.1 (`10-relatorios.md`).
   - A `suggestion` pode passar do limite de 2000 do endpoint de dúvidas (a mensagem vai até 4000): tratar no front (7.1).
 - 5.3, como ficou:
-  - `record_care`: remédio exige `taskId` (avulso não guardaria o nome nem seria conferido); o item precisa estar ativo na hora da dose; `statedDose` bate com a quantidade (`1 comprimido`) ou com o total dela na força (2 de 50 mg = `100 mg`), e na dúvida volta como erro. A dose não dada inteira vai como `partial`, com o quanto no motivo. O `data` tem só os campos, todos texto; a dose é o `statedDose`.
+  - `record_care`: remédio exige `taskId` ou, fora do plano, `medicationName`; com nome parecido com o de um do plano, volta como erro, e só grava com `differentFromPlan` depois de a pessoa dizer que é outro. Nas alergias, grava e o cartão começa pela alergia. No do plano, o item precisa estar ativo na hora da dose; `statedDose` bate com a quantidade (`1 comprimido`) ou com o total dela na força (2 de 50 mg = `100 mg`), e na dúvida volta como erro. A dose não dada inteira vai como `partial`, com o quanto no motivo. O `data` tem só os campos, todos texto; a dose é o `statedDose`.
   - Desfazer vale para a resposta inteira, tudo ou nada. Registro corrigido por outra pessoa: `conflict`. Relato: desfazer a criação apaga; a correção volta um passo; o apagamento restaura. Em todos, até 24 h da criação do relato.
   - Relato apagado sai do aviso, de `/accounts` e da exportação; a linha fica (exclusão lógica). A exportação do paciente, feita pelo responsável, leva os não apagados com o texto, porque ele já os vê (9.3a). Entrar no relatório da família continua sendo escolha de quem gera.
   - Nada é inventado no `record_care`: refeição sem o quanto aceitou, banho sem o tipo, medição sem valor, sono sem horas ou vezes que acordou voltam como erro. Em `notDone` e `notObserved` vale o valor neutro das telas, que o cartão não mostra.

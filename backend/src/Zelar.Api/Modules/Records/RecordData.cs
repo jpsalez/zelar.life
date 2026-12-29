@@ -70,7 +70,8 @@ public record RecordData
     };
 }
 
-public record MedicationRecordData(string Dose) : RecordData;
+/// <param name="Name">Só no remédio fora do plano: o do plano tem o título dele.</param>
+public record MedicationRecordData(string Dose, string? Name = null) : RecordData;
 
 public enum MealAcceptance
 {

@@ -16,8 +16,7 @@ public static partial class FactRules
     public const int MaxCurrent = 500;
 
     public static IQueryable<PatientFact> Current(ZelarDbContext database, Guid patientId) =>
-        database.PatientFacts.Where(fact =>
-            fact.PatientId == patientId && fact.DeletedAt == null && fact.ReplacedById == null);
+        KnowledgeTexts.Facts(database).Where(fact => fact.PatientId == patientId);
 
     public static async Task<PatientFact> FindAsync(
         ZelarDbContext database, Guid patientId, Guid factId, CancellationToken cancellationToken) =>

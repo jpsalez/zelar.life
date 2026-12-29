@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using NpgsqlTypes;
+using Pgvector;
 using Zelar.Api.Data;
 
 #nullable disable
@@ -17,7 +18,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227065820_CareNoteVersion";
+    public override string LastMigrationId => "20261229005431_KnowledgeVectors";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Zelar.Api.Common.AuditEntry", b =>
@@ -253,6 +255,31 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Conversations");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.KnowledgeVector", b =>
+            {
+                b.Property<string>("Source")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("SourceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Vector>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("vector(768)");
+
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<uint>("SourceVersion")
+                    .HasColumnType("xid");
+
+                b.HasKey("Source", "SourceId");
+
+                b.HasIndex("PatientId");
+
+                b.ToTable("KnowledgeVectors");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Assistant.PatientFact", b =>
@@ -764,6 +791,12 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("Id");
 
@@ -2204,6 +2237,15 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Auth.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Assistant.KnowledgeVector", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithMany()
+                    .HasForeignKey("PatientId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

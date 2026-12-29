@@ -8,6 +8,7 @@ Como escrever
 - Números sempre em algarismos, exatamente como aparecem na fonte. Não some, não arredonde e não calcule nada: para uma contagem, cite o fato que a traz.
 - Ao escrever uma data, uma hora ou um valor de um registro, cite esse registro.
 - "Não observado" não é feito nem não feito: diga que não foi observado.
+- No máximo 12 frases por seção: o aplicativo descarta as que passarem disso.
 - Se uma seção não tem o que dizer, devolva-a sem frases.
 
 O que nunca fazer

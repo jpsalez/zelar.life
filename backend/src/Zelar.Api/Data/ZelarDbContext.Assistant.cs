@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Zelar.Api.Common;
 using Zelar.Api.Modules.Assistant;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
@@ -13,6 +14,7 @@ public partial class ZelarDbContext
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
 
     public DbSet<PatientFact> PatientFacts => Set<PatientFact>();
+    public DbSet<KnowledgeVector> KnowledgeVectors => Set<KnowledgeVector>();
     public DbSet<AgentAction> AgentActions => Set<AgentAction>();
 
     public DbSet<PendingAction> PendingActions => Set<PendingAction>();
@@ -74,6 +76,15 @@ public partial class ZelarDbContext
             fact.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             fact.HasOne<User>().WithMany().HasForeignKey(entity => entity.AuthorUserId);
             fact.HasIndex(entity => new { entity.PatientId, entity.CreatedAt });
+        });
+        modelBuilder.HasPostgresExtension("vector");
+        modelBuilder.Entity<KnowledgeVector>(vector =>
+        {
+            vector.HasKey(entity => new { entity.Source, entity.SourceId });
+            vector.Property(entity => entity.Source).HasConversion<string>();
+            vector.Property(entity => entity.SourceVersion).HasColumnType("xid");
+            vector.Property(entity => entity.Embedding).HasColumnType($"vector({GemmaEmbedder.Dimensions})");
+            vector.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
         });
         modelBuilder.Entity<AssistantTurn>(turn =>
         {

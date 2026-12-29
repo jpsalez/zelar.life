@@ -11,7 +11,9 @@ public static class AssistantEndpoints
 {
     public static void AddAssistant(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<AiOptions>(configuration.GetSection("Ai"));
+        // Conferida na partida: um valor inválido só apareceria em uso, e derrubaria até a emergência por texto.
+        services.AddOptions<AiOptions>().Bind(configuration.GetSection("Ai")).ValidateOnStart();
+        services.AddSingleton<DailyBudget>();
         services.AddSingleton<IAssistantModel, ClaudeModel>();
         services.AddScoped<AssistantTools>();
         services.AddScoped<ToolLoop>();
@@ -54,6 +56,7 @@ public static class AssistantEndpoints
         services.AddScoped<IAssistantTool, RememberFactTool>();
         services.AddScoped<IAssistantTool, ScheduleTool>();
         services.AddScoped<IAssistantTool, SearchKnowledgeTool>();
+        services.AddScoped<KnowledgeSearch>();
         services.AddScoped<IAssistantTool, SuppliesTool>();
     }
 

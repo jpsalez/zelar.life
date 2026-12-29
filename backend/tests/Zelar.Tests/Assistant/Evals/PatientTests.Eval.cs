@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Zelar.Api.Common;
 using Zelar.Api.Modules.Assistant;
 
 namespace Zelar.Tests;
@@ -25,7 +26,8 @@ public sealed partial class PatientTests
         _filesPath = factory.FilesPath;
         _api = factory.CreateIsolated(builder => builder.ConfigureTestServices(services => services
             .AddSingleton<TimeProvider>(_clock)
-            .AddSingleton<IAssistantModel>(model)));
+            .AddSingleton<IAssistantModel>(model)
+                .AddSingleton<IEmbedder>(_embedder)));
     }
 
     /// <summary>Uma falha do caso vira motivo no resultado, sem interromper os outros.</summary>

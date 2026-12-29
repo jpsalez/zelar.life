@@ -60,7 +60,7 @@ public static class RecordQueries
         return
         [
             .. records.Select(record => new ExtraRecord(
-                CareRecordResponse.From(record, context), record.PlanItemId is null ? null : record.Title)),
+                CareRecordResponse.From(record, context), record.Title.Length == 0 ? null : record.Title)),
         ];
     }
 

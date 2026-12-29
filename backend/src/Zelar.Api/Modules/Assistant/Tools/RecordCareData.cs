@@ -45,7 +45,9 @@ public static class RecordCareData
     /// vale o valor neutro que as telas gravam.
     /// </summary>
     /// <param name="dose">A do remédio.</param>
-    public static RecordData Read(ToolCall call, RecordType type, RecordStatus status, string dose)
+    /// <param name="medicationName">Só no remédio fora do plano.</param>
+    public static RecordData Read(
+        ToolCall call, RecordType type, RecordStatus status, string dose, string? medicationName)
     {
         var data = call.Input.TryGetValue("data", out var value) ? value : throw RecordRules.Invalid();
         var taken = RecordMarks.IsTaken(status);
@@ -57,7 +59,7 @@ public static class RecordCareData
 
         return type switch
         {
-            RecordType.Medication => new MedicationRecordData(dose),
+            RecordType.Medication => new MedicationRecordData(dose, medicationName),
             RecordType.Meal => new MealData(
                 Text("meal", "food") ?? "",
                 Required(

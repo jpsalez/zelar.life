@@ -74,7 +74,8 @@ export default function RecordForm({
   // De "não feito" para "feito": o motivo da correção é a própria troca.
   const switching = existing !== undefined && isSkipped(existing)
   const correcting = existing !== undefined && !existing.unsent && !switching
-  // O servidor avisou que a dose já foi registrada: salvar de novo confirma.
+  // O servidor pediu para conferir (dose já registrada, remédio do plano ou das
+  // alergias): salvar de novo confirma.
   const [duplicate, setDuplicate] = useState(false)
   const ranges = useVitalsRanges(patient.id, type === 'vitals')
 
@@ -110,6 +111,8 @@ export default function RecordForm({
   function change(next: RecordData) {
     setData(next)
     setConfirming(false)
+    // Confirmado para um remédio, não vale para outro nome.
+    if (!task) setDuplicate(false)
   }
 
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
@@ -149,7 +152,9 @@ export default function RecordForm({
       await onSubmit(draft, existing, alarms)
     } catch (caught) {
       setConfirming(false)
-      if (hasCode(caught, 'dose_already_recorded')) setDuplicate(true)
+      if (hasCode(caught, 'dose_already_recorded', 'medication_to_confirm')) {
+        setDuplicate(true)
+      }
       throw caught
     }
     onDone()

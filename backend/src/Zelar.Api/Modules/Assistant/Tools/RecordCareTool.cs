@@ -20,7 +20,15 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
     public IReadOnlyDictionary<string, JsonElement> Parameters { get; } = new Dictionary<string, JsonElement>
     {
         ["taskId"] = ToolInput.Described(
-            "O id da tarefa, de get_day_tasks; vazio para registro avulso. Remédio sempre tem."),
+            "O id da tarefa, de get_day_tasks; vazio para registro avulso e para remédio fora do plano."),
+        ["medicationName"] = ToolInput.Described(
+            "Só para remédio que não está no plano: o nome, como a pessoa disse. Vazio nos demais."),
+        ["differentFromPlan"] = ToolInput.Schema(new
+        {
+            type = "string",
+            @enum = new[] { "", "sim" },
+            description = "\"sim\" só depois de a pessoa dizer que não é o remédio parecido do plano.",
+        }),
         ["type"] = ToolInput.Schema(new { type = "string", @enum = ToolInput.RecordTypes.Keys }),
         ["at"] = ToolInput.Described("Quando aconteceu, AAAA-MM-DD HH:mm; vazio para agora."),
         ["status"] = ToolInput.Schema(new
@@ -48,12 +56,14 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
             : throw RecordRules.Invalid();
         var at = call.Moment("at", writing.Patient.TimeZone) ?? writing.Now;
         var taskId = call.Optional("taskId");
-        var dose = await PlannedDoseAsync(call, writing, type, taskId, at, cancellationToken);
+        var dose = await DoseTextAsync(call, writing, type, taskId, at, cancellationToken);
+        var unplanned = type == RecordType.Medication && taskId is null ? call.Optional("medicationName") : null;
         var status = RecordCareData.Choice<RecordStatus>(call.Optional("status")) ?? throw RecordRules.Invalid();
         var draft = new RecordDraft(
-            writing.NewId, status, at, writing.Now, RecordCareData.Read(call, type, status, dose),
+            writing.NewId, status, at, writing.Now, RecordCareData.Read(call, type, status, dose, unplanned),
             taskId, call.Optional("reason"), call.Optional("note"),
-            OverLimitReason: call.Optional("overLimitReason"));
+            OverLimitReason: call.Optional("overLimitReason"),
+            ConfirmDuplicate: unplanned is not null && call.Optional("differentFromPlan") is "sim");
         var record = await RecordWriter.AddAsync(
             database, call.UserId, writing.Patient, writing.Roles, draft,
             new(null, FromOutbox: false, AuditVia.Assistant), writing.Now, cancellationToken);
@@ -82,17 +92,18 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
                 + PlanQueries.At(item, dose.At).LateToleranceMinutes!.Value;
     }
 
-    /// <summary>Remédio só o do plano, ativo na hora e na dose dele.</summary>
-    /// <returns>A dose a gravar; vazia se não é remédio.</returns>
-    private async Task<string> PlannedDoseAsync(
+    /// <summary>O remédio do plano, ativo na hora e na dose dele; o fora do plano, na dose dita.</summary>
+    /// <returns>A dose a gravar; vazia se não é remédio ou não foi dita.</returns>
+    private async Task<string> DoseTextAsync(
         ToolCall call, Writing writing, RecordType type, string? taskId, DateTimeOffset at,
         CancellationToken cancellationToken)
     {
         if (taskId is null)
         {
-            return type == RecordType.Medication
-                ? throw RecordRules.Invalid("Use o taskId do remédio no plano, de get_day_tasks.")
-                : "";
+            return type == RecordType.Medication && call.Optional("medicationName") is null
+                ? throw RecordRules.Invalid(
+                    "Use o taskId do remédio no plano, de get_day_tasks, ou o medicationName do que não está nele.")
+                : call.Optional("statedDose") ?? "";
         }
 
         var (itemId, date, time) = RecordRules.ParseTaskId(taskId);

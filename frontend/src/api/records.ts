@@ -40,6 +40,7 @@ export type TaskStatus = 'pending' | 'late' | 'done' | 'doneLate' | 'skipped'
 export type MedicationData = {
   type: 'medication'
   dose: string
+  name?: string // só no remédio fora do plano
 }
 export type MealData = {
   type: 'meal'

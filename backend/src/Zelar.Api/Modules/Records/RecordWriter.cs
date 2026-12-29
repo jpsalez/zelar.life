@@ -59,6 +59,19 @@ public static class RecordWriter
         RecordRules.CheckRetroactive(entry.At, entry.CreatedAt, roles);
         var dose = await RecordDoses.DoseOfAsync(
             database, patient, draft.TaskId, entry.Type, entry.At, cancellationToken);
+        if (dose is null && entry.Type == RecordType.Medication && !origin.FromOutbox)
+        {
+            var name = UnplannedMedication.NameIn(entry.Data);
+            UnplannedMedication.CheckName(name);
+            if (RecordMarks.IsTaken(draft.Status) && !draft.ConfirmDuplicate)
+            {
+                // Pelo assistente a alergia não impede o relato do que já foi dado: vai no cartão.
+                await UnplannedMedication.RequireConfirmationAsync(
+                    database, patient, name, entry.At, confirmAllergy: origin.Via != AuditVia.Assistant,
+                    cancellationToken);
+            }
+        }
+
         // A fila nunca descarta um registro (contrato 10.4).
         var others = await RecordDoses.OtherRecordsAsync(
             database, userId, patient.Id, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
@@ -72,6 +85,11 @@ public static class RecordWriter
         }
 
         await NotifyAsync(database, record, NoticesOf(record), userId, now, cancellationToken);
+        if (UnplannedMedication.IsGiven(record))
+        {
+            await NotifyUnplannedAsync(database, record, patient, userId, now, cancellationToken);
+        }
+
         await RecordDoses.ReviewConflictAsync(database, record, [.. others, record], now, cancellationToken);
         await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         return record;
@@ -107,6 +125,7 @@ public static class RecordWriter
         }
 
         var (previousStatus, previousAt) = (record.Status, record.At);
+        var previouslyGiven = UnplannedMedication.IsGiven(record) ? record.Title : null;
         ApplyChange(database, record, userId, roles, change, at, createdAt, now);
         if (record.At != previousAt)
         {
@@ -116,6 +135,11 @@ public static class RecordWriter
 
         await NotifyCorrectionAsync(
             database, record, previousStatus, previousAt, userId, now, cancellationToken);
+        if ((UnplannedMedication.IsGiven(record) ? record.Title : null) != previouslyGiven)
+        {
+            await NotifyUnplannedCorrectionAsync(database, record, userId, now, cancellationToken);
+        }
+
         await RecordDoses.ReviewConflictAsync(database, record, now, cancellationToken);
         await CareSignalRules.ReviewAsync(database, record, now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
@@ -155,6 +179,27 @@ public static class RecordWriter
         }
     }
 
+    /// <summary>Outro remédio, ou um que afinal foi ou não foi dado: o aviso anterior não vale mais.</summary>
+    private static async Task NotifyUnplannedCorrectionAsync(
+        ZelarDbContext database, CareRecord record, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await Notifier.RetractUnplannedAsync(database, record.Id, cancellationToken);
+        if (UnplannedMedication.IsGiven(record))
+        {
+            var patient = (await database.Patients.FindAsync([record.PatientId], cancellationToken))!;
+            await NotifyUnplannedAsync(database, record, patient, actorId, now, cancellationToken);
+        }
+    }
+
+    private static async Task NotifyUnplannedAsync(
+        ZelarDbContext database, CareRecord record, Patient patient, Guid actorId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var notice = await UnplannedMedication.NoticeAsync(database, record, patient, cancellationToken);
+        await NotifyAsync(database, record, [notice], actorId, now, cancellationToken);
+    }
+
     /// <summary>Confere a correção e a aplica, guardando o que o registro dizia antes.</summary>
     private static void ApplyChange(
         ZelarDbContext database, CareRecord record, Guid userId, Role[] roles, RecordChange change,
@@ -177,6 +222,18 @@ public static class RecordWriter
         if (at != record.At)
         {
             RecordRules.CheckRetroactive(at, createdAt, roles);
+        }
+
+        if (record is { Type: RecordType.Medication, PlanItemId: null })
+        {
+            var name = UnplannedMedication.NameIn(data);
+            // O lançado antes de haver nome pode continuar sem ele.
+            if (record.Title.Length > 0 || name.Length > 0)
+            {
+                UnplannedMedication.CheckName(name);
+            }
+
+            record.Title = name;
         }
 
         var before = Snapshot(record);
@@ -285,8 +342,8 @@ public static class RecordWriter
             ScheduledDate = dose?.Date,
             ScheduledTime = dose?.Time,
             Type = entry.Type,
-            // O registro avulso não tem item de onde copiar o título.
-            Title = dose is null ? "" : PlanText.Title(dose.Plan),
+            // O avulso não tem item de onde copiar o título; só o remédio diz o nome.
+            Title = dose is null ? UnplannedMedication.NameIn(entry.Data) : PlanText.Title(dose.Plan),
             Status = draft.Status,
             Reason = entry.Reason,
             Note = draft.Note,

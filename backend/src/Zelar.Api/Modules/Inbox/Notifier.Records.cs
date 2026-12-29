@@ -13,6 +13,9 @@ public enum CareNotice
     OverLimit,
     PlanChanged,
     DifferentDoseRecords,
+    UnplannedMedication,
+    AllergyMedication,
+    SimilarToPlan,
 }
 
 public static partial class Notifier
@@ -30,6 +33,10 @@ public static partial class Notifier
                 (InboxKind.RecordToCheck, "", "Registros diferentes da mesma dose: confira"),
             CareNotice.OverLimit => (InboxKind.RecordToCheck, "", "Limite de doses passado"),
             CareNotice.PlanChanged => (InboxKind.RecordToCheck, "", "Registro com plano antigo"),
+            CareNotice.UnplannedMedication => (InboxKind.RecordToCheck, "", "Remédio fora do plano"),
+            CareNotice.AllergyMedication => (InboxKind.RecordToCheck, "", "Dado um remédio das alergias"),
+            CareNotice.SimilarToPlan =>
+                (InboxKind.RecordToCheck, "", "Remédio parecido com um do plano, registrado por fora"),
             _ => throw new ArgumentOutOfRangeException(nameof(notice)),
         };
         var dedupKey = kind == InboxKind.RecordToCheck ? CheckKey(record.Id, notice) : $"{key}:{record.Id}";
@@ -39,7 +46,10 @@ public static partial class Notifier
             : record.Title;
         Role[] roles = kind == InboxKind.Incident ? [Role.Responsible, Role.Family] : [Role.Responsible];
         // Conferir o registro cabe ao responsável, mesmo quando foi ele quem registrou.
-        var excluded = kind == InboxKind.RecordToCheck ? Guid.Empty : actorId;
+        // O fora do plano é só notícia: quem deu já sabe.
+        var excluded = kind == InboxKind.RecordToCheck && notice != CareNotice.UnplannedMedication
+            ? Guid.Empty
+            : actorId;
         await NotifyAsync(
             database,
             new(record.PatientId, kind, SubjectTypes.Record, record.Id.ToString(), dedupKey, title, detail, record.At),
@@ -102,6 +112,20 @@ public static partial class Notifier
         CheckedAsync(
             database, [CheckKey(recordId, CareNotice.OverLimit), CheckKey(recordId, CareNotice.PlanChanged)], now,
             cancellationToken);
+
+    /// <summary>Tira os avisos do remédio fora do plano, para que o corrigido possa avisar de novo.</summary>
+    public static async Task RetractUnplannedAsync(
+        ZelarDbContext database, Guid recordId, CancellationToken cancellationToken)
+    {
+        string[] keys =
+        [
+            CheckKey(recordId, CareNotice.UnplannedMedication), CheckKey(recordId, CareNotice.AllergyMedication),
+            CheckKey(recordId, CareNotice.SimilarToPlan),
+        ];
+        database.RemoveRange(
+            await database.InboxItems.Where(item => keys.Contains(item.DedupKey)).ToListAsync(cancellationToken));
+        await database.SaveChangesAsync(cancellationToken);
+    }
 
     /// <summary>Fecha, em todas as caixas, os avisos de registro para conferir.</summary>
     public static async Task CheckedAsync(

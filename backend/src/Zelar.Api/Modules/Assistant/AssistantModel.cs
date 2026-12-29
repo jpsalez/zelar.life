@@ -16,6 +16,9 @@ public class AiOptions
     public string? ApiKey { get; set; }
     public Effort Effort { get; set; } = Effort.Medium;
     public int DailyLimit { get; set; } = 100;
+
+    /// <summary>O gasto de todas as pessoas somado, em 24 horas.</summary>
+    public decimal DailyBudgetUsd { get; set; } = 2m;
 }
 
 public interface IAssistantModel
@@ -25,20 +28,23 @@ public interface IAssistantModel
         MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null);
 }
 
-public sealed class ClaudeModel(IOptions<AiOptions> options) : IAssistantModel
+public sealed class ClaudeModel(IOptions<AiOptions> options, DailyBudget budget) : IAssistantModel
 {
     private readonly AnthropicClient? _client = string.IsNullOrWhiteSpace(options.Value.ApiKey)
         ? null
         : new() { ApiKey = options.Value.ApiKey, MaxRetries = 1, Timeout = TimeSpan.FromSeconds(60) };
 
-    public Task<BetaMessage> CreateAsync(
+    public async Task<BetaMessage> CreateAsync(
         MessageCreateParams request, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         var client = _client ?? throw AssistantErrors.Unavailable();
+        budget.Require();
         var messages = timeout is null
             ? client.Beta.Messages
             : client.WithOptions(current => current with { Timeout = timeout }).Beta.Messages;
-        return messages.Create(request, cancellationToken);
+        var response = await messages.Create(request, cancellationToken);
+        budget.Add(response);
+        return response;
     }
 }
 

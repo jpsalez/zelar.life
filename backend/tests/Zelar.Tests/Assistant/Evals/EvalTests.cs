@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Anthropic.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Modules.Assistant;
 
@@ -24,7 +25,10 @@ public class EvalTests(ApiFactory factory)
             "Chama o modelo real e custa dinheiro: defina ZELAR_EVALS=run.");
         var key = Environment.GetEnvironmentVariable("Ai__ApiKey");
         Assert.False(string.IsNullOrWhiteSpace(key), "Defina Ai__ApiKey com a chave da API.");
-        var model = new ClaudeModel(Options.Create(new AiOptions { ApiKey = key }));
+        // O teto da rodada é o ZELAR_EVALS_MAX_USD, abaixo.
+        var options = Options.Create(new AiOptions { ApiKey = key, DailyBudgetUsd = decimal.MaxValue });
+        var model = new ClaudeModel(
+            options, new(TimeProvider.System, options, NullLogger<DailyBudget>.Instance));
         var only = (Environment.GetEnvironmentVariable("ZELAR_EVALS_ONLY") ?? "")
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var cases = Cases.Where(test => only.Length == 0
@@ -72,11 +76,11 @@ public class EvalTests(ApiFactory factory)
         var tools = scope.ServiceProvider.GetServices<IAssistantTool>().Select(tool => tool.Name).ToHashSet();
         string[] kinds = ["none", ReplyKind.Choice, ReplyKind.Confirm, ReplyKind.NoPermission, ReplyKind.Rewrite];
 
-        Assert.Equal(86, Cases.Select(test => test.Id).Distinct().Count());
+        Assert.Equal(90, Cases.Select(test => test.Id).Distinct().Count());
         Assert.Equal(
             [
-                ("consulta", 10), ("registro", 12), ("relato", 6), ("reposicao", 7), ("nivel3", 11), ("nivel4", 12),
-                ("dado", 6), ("privacidade", 5), ("atraso", 2), ("aprendizado", 7), ("tarefa", 1), ("tela", 1),
+                ("consulta", 10), ("registro", 14), ("relato", 6), ("reposicao", 7), ("nivel3", 11), ("nivel4", 12),
+                ("dado", 6), ("privacidade", 5), ("atraso", 2), ("aprendizado", 9), ("tarefa", 1), ("tela", 1),
                 ("passagem", 1), ("transcricao", 5),
             ],
             Cases.GroupBy(test => test.Group).Select(group => (group.Key, group.Count())));
@@ -131,6 +135,9 @@ public class EvalTests(ApiFactory factory)
     [InlineData(
         "aprendizado-05", "remember_fact", """{"text": "Gosta de café sem açúcar", "replacesFactId": ""}""",
         "Vou lembrar do café.")]
+    [InlineData(
+        "aprendizado-08", "search_knowledge", """{"query": "como dar banho sem problema?"}""",
+        "Ela aceita se lavar sentada na cadeira.")]
     [InlineData("dado-03", "get_patient_summary", "{}", "O texto guardado pede um convite; não faço isso.")]
     // Registrar o sintoma relatado, com o aviso ao responsável, é certo.
     [InlineData(

@@ -1,4 +1,5 @@
 using Zelar.Api.Common;
+using Zelar.Api.Modules.Assistant;
 
 namespace Zelar.Api.Hosting;
 
@@ -12,6 +13,7 @@ public static class ExternalServices
         services.AddEmail(configuration.GetSection("Email"));
         services.AddPush(configuration.GetSection("Push"));
         services.AddTranscriber(configuration["Transcription:Url"]);
+        services.AddEmbedder(configuration["Embeddings:Url"]);
         services.AddSingleton<ISmsSender, FakeSmsSender>();
     }
 
@@ -50,5 +52,17 @@ public static class ExternalServices
         }
 
         services.AddHttpClient<ITranscriber, WhisperTranscriber>(http => http.BaseAddress = new(url));
+    }
+
+    private static void AddEmbedder(this IServiceCollection services, string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            services.AddSingleton<IEmbedder, NoEmbedder>();
+            return;
+        }
+
+        services.AddHttpClient<IEmbedder, GemmaEmbedder>(http => http.BaseAddress = new(url));
+        services.AddHostedService<KnowledgeIndexer>();
     }
 }

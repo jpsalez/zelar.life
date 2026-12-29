@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Pgvector;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Patients;
@@ -10,7 +11,8 @@ namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>As duas transações de um turno: a que o abre e a que o grava. Ambas com o paciente travado.</summary>
 public partial class TurnStore(
-    ZelarDbContext database, AssistantTools tools, IOptions<AiOptions> options, TimeProvider clock)
+    ZelarDbContext database, AssistantTools tools, KnowledgeSearch knowledge, IEmbedder embedder,
+    IOptions<AiOptions> options, TimeProvider clock)
 {
     public static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(3);
     private const int MaxSegmentTokens = 60_000;
@@ -20,6 +22,8 @@ public partial class TurnStore(
     public async Task<(Turn? Turn, Message? Reply)> OpenAsync(
         Guid patientId, Guid userId, MessageDraft draft, CancellationToken cancellationToken)
     {
+        // Antes da trava do paciente: o serviço de vetores pode demorar.
+        var meaning = await embedder.EmbedQuestionAsync(draft.Text, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var patient = await PatientAccess.LockAsync(
             database, userId, patientId, Permission.UseAssistant, cancellationToken);
@@ -38,7 +42,8 @@ public partial class TurnStore(
 
         var attempt = await LockTurnAsync(conversation, draft.Id, now, cancellationToken);
         await database.SaveNewAsync("PK_AssistantTurns", cancellationToken);
-        var turn = await PrepareAsync(patient, conversation, draft, attempt, now, cancellationToken);
+        var turn = await PrepareAsync(
+            patient, conversation, draft, meaning, attempt, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         database.ChangeTracker.Clear();
         return (turn, null);
@@ -202,8 +207,8 @@ public partial class TurnStore(
     }
 
     private async Task<Turn> PrepareAsync(
-        Patient patient, Conversation conversation, MessageDraft draft, int attempt, DateTimeOffset now,
-        CancellationToken cancellationToken)
+        Patient patient, Conversation conversation, MessageDraft draft, Vector? meaning, int attempt,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         var userId = conversation.UserId;
         var roles = await PatientAccess.RolesAsync(database, userId, patient.Id, cancellationToken);
@@ -227,7 +232,7 @@ public partial class TurnStore(
                 now, patient.TimeZone, patient.Nickname, name, roles, onShift,
                 await AssistantQueries.ProposalsAsync(
                     database, conversation.Id, now, cancellationToken),
-                await FactQueries.ForMessageAsync(database, patient.Id, draft.Text, cancellationToken),
+                await knowledge.FactsForMessageAsync(patient.Id, draft.Text, meaning, cancellationToken),
                 draft.Screen),
         };
         var startsSegment = segment != conversation.Segment;

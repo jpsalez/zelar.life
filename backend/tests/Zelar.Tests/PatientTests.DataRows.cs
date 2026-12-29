@@ -57,6 +57,14 @@ public sealed partial class PatientTests
             Via = AuditVia.Form,
             CreatedAt = _clock.Now,
         });
+        database.Add(new KnowledgeVector
+        {
+            Source = KnowledgeSource.Fact,
+            SourceId = Guid.CreateVersion7(),
+            PatientId = patientId,
+            SourceVersion = 1,
+            Embedding = ScriptedEmbedder.Of("Gosta de rádio"),
+        });
         database.Add(new AgentAction
         {
             Id = Guid.CreateVersion7(),

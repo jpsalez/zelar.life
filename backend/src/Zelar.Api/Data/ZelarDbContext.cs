@@ -265,6 +265,8 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
         {
             note.Property(entity => entity.Id).ValueGeneratedNever();
             note.Property(entity => entity.Text).HasMaxLength(1000);
+            // Só para o indexador da busca, que lê a versão de toda origem do mesmo jeito.
+            note.Property<uint>("Version").IsRowVersion();
             note.HasOne<Patient>().WithMany().HasForeignKey(entity => entity.PatientId);
             note.HasOne<Shift>().WithMany().HasForeignKey(entity => entity.ShiftId);
             note.HasIndex(entity => entity.ShiftId);

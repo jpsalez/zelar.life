@@ -17,6 +17,8 @@ public record SummaryFacts(
 /// </summary>
 public static class HandoffSummary
 {
+    private const int MaxNoteLength = 300;
+
     /// <param name="added">Os gravados pelo próprio encerramento.</param>
     public static string Write(SummaryFacts facts, IEnumerable<CareRecord> added)
     {
@@ -30,35 +32,53 @@ public static class HandoffSummary
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
         var entries = records.Select(record => (
             Record: record, Data: JsonSerializer.Deserialize<RecordData>(record.Data, ApiJson.Options)!)).ToList();
-        string Line(CareRecord record, string fallback, string text) => string.Create(
+        string Line(CareRecord record, string text) => string.Create(
             CultureInfo.InvariantCulture,
-            $"{TimeZoneInfo.ConvertTime(record.At, zone):HH:mm} {Name(record, fallback)}: {text}");
+            $"{TimeZoneInfo.ConvertTime(record.At, zone):HH:mm} {RecordNames.Of(record)}: {text}");
 
         IEnumerable<string> lines =
         [
             .. entries.Where(entry => entry.Data is IncidentData)
-                .Select(entry => Line(entry.Record, "Ocorrência", Describe((IncidentData)entry.Data))),
+                .Select(entry => Line(entry.Record, Describe((IncidentData)entry.Data))),
             .. records.Where(record => record.Type == RecordType.Medication && record.Status != RecordStatus.Done)
-                .Select(record => Line(record, "Remédio", StatusText(record, "não dado"))),
+                .Select(record => Line(record, StatusText(record, "não dado"))),
+            .. entries.Where(entry => UnplannedMedication.IsGiven(entry.Record))
+                .Select(entry => Line(entry.Record, GivenOutsidePlan((MedicationRecordData)entry.Data))),
             .. records.Where(record => record.Status == RecordStatus.Done && record.Reason is not null)
-                .Select(record => Line(record, "Registro", $"feito com atraso. Motivo: {record.Reason}")),
+                .Select(record => Line(record, $"feito com atraso. Motivo: {record.Reason}")),
             .. records.Where(record => record.Flags.Contains(RecordFlag.PossibleDoubleDose))
-                .Select(record => Line(record, "Remédio", "possível dose dupla")),
+                .Select(record => Line(record, "possível dose dupla")),
             .. records.Where(record => record.Flags.Contains(RecordFlag.OverLimit))
-                .Select(record => Line(record, "Remédio", "acima do limite de doses")),
+                .Select(record => Line(record, "acima do limite de doses")),
             .. entries.Where(entry => entry.Data is VitalsData)
                 .Select(entry => (entry.Record, Text: OutOfRange((VitalsData)entry.Data, ranges)))
                 .Where(entry => entry.Text.Length > 0)
-                .Select(entry => Line(entry.Record, "Sinais vitais", $"fora da faixa: {entry.Text}")),
+                .Select(entry => Line(entry.Record, $"fora da faixa: {entry.Text}")),
+            .. records.Where(record => !string.IsNullOrWhiteSpace(record.Note))
+                .Select(record => Line(record, $"observação: {Brief(record.Note!)}")),
             .. plannedTasks > 0 ? [$"Tarefas feitas: {doneTasks} de {plannedTasks}."] : Array.Empty<string>(),
             .. entries.Where(entry => entry.Data is MealData)
-                .Select(entry => Line(entry.Record, "Refeição", Describe(entry.Record, (MealData)entry.Data))),
+                .Select(entry => Line(entry.Record, Describe(entry.Record, (MealData)entry.Data))),
         ];
         return string.Join('\n', lines);
     }
 
-    private static string Name(CareRecord record, string fallback) =>
-        record.Title.Length > 0 ? record.Title : fallback;
+    private static string GivenOutsidePlan(MedicationRecordData medication) =>
+        medication.Dose.Length > 0 ? $"dado fora do plano, {medication.Dose}" : "dado fora do plano";
+
+    /// <summary>Numa linha só e cortada: o texto inteiro fica no registro.</summary>
+    private static string Brief(string note)
+    {
+        var line = string.Join(' ', note.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= MaxNoteLength)
+        {
+            return line;
+        }
+
+        // Um emoji partido ao meio não seria aceito pelo banco.
+        var end = char.IsHighSurrogate(line[MaxNoteLength - 1]) ? MaxNoteLength - 1 : MaxNoteLength;
+        return $"{line[..end]}…";
+    }
 
     private static string StatusText(CareRecord record, string notDone)
     {

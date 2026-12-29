@@ -125,7 +125,9 @@ export function asNeededWarning({ asNeeded }: Task, at = new Date()) {
 export function defaultData(type: FormType, task?: Task): RecordData {
   switch (type) {
     case 'medication':
-      return { type, dose: task?.title.match(/\d.*$/)?.[0] ?? '' }
+      return task
+        ? { type, dose: task.title.match(/\d.*$/)?.[0] ?? '' }
+        : { type, name: '', dose: '' }
     case 'meal':
       return { type, food: '', accepted: 'all', fluidsMl: 0 }
     case 'bath':
@@ -163,6 +165,9 @@ export function clockProblem(time: string, editing: boolean, day?: string) {
 }
 
 export function validate(data: RecordData) {
+  if (data.type === 'medication' && data.name?.trim() === '') {
+    return 'Escreva o nome do remédio.'
+  }
   if (data.type === 'vitals' && !hasVitals(data)) {
     return 'Preencha ao menos um valor.'
   }
@@ -196,7 +201,7 @@ function vitalsText(data: VitalsData) {
 export function describeData(data: RecordData) {
   switch (data.type) {
     case 'medication':
-      return joinParts('Dada', data.dose)
+      return joinParts('Dada', data.dose, data.name && 'fora do plano')
     case 'meal':
       return joinParts(
         `Aceitou ${MEAL_AMOUNTS[data.accepted]}`,

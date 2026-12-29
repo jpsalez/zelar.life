@@ -48,6 +48,12 @@ public sealed partial class PatientTests
                 taskId: $"{dipirona["id"]}|2030-01-{day:00}");
         }
 
+        foreach (var name in new[] { "Paracetamol", "paracetamol" })
+        {
+            await SeedRecordAsync(
+                owner, patientId, Local(6, 11), $$"""{"type": "medication", "name": "{{name}}", "dose": "750 mg"}""");
+        }
+
         foreach (var (day, systolic, diastolic) in new[] { (2, 130, 80), (4, 150, 90), (6, 120, 70) })
         {
             await SeedRecordAsync(
@@ -73,6 +79,7 @@ public sealed partial class PatientTests
                 "Losartana 50 mg: não feitas = 1", "Losartana 50 mg: não observadas = 1",
                 "Losartana 50 mg: sem registro = 2", "Losartana 50 mg: adesão = 44% (4 de 9)",
                 "Dipirona 1 g: usos se necessário = 2", "Mudanças no período = 1",
+                "paracetamol: usos fora do plano = 2",
             ],
             Facts(report, "medication"));
         Assert.Equal(4, ItemTexts(report, "medication").Length);

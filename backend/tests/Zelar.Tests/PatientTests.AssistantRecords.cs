@@ -162,9 +162,12 @@ public sealed partial class PatientTests
 
     private static object CareInput(
         string type, string taskId = "", string at = "", string status = "done", string statedDose = "",
-        string reason = "", object? data = null) => new
+        string reason = "", object? data = null, string medicationName = "",
+        string differentFromPlan = "") => new
         {
             taskId,
+            medicationName,
+            differentFromPlan,
             type,
             at,
             status,

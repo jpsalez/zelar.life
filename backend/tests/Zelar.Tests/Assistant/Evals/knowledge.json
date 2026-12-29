@@ -1,0 +1,339 @@
+{
+ "texts": [
+  "Passou a noite acordada, chamou três vezes",
+  "Dormiu a noite inteira, só levantou para ir ao banheiro",
+  "Gosta de café sem açúcar logo que levanta",
+  "Fica agitada no fim da tarde, quando escurece",
+  "Se acalma ouvindo Roberto Carlos",
+  "Recusou o almoço, disse que estava enjoada",
+  "Comeu só metade da sopa porque estava muito quente",
+  "Escorregou no box e bateu o joelho, sem corte",
+  "Tem medo de tomar banho de chuveiro, prefere sentada na cadeira",
+  "Losartana 50 mg · Cuspiu o comprimido",
+  "Losartana 50 mg · Estava dormindo na hora",
+  "Prednisona 5 mg · Reclamou do gosto amargo",
+  "Prednisolona 5 mg · Tomou com iogurte",
+  "Dipirona 500 mg · Queixou de dor de cabeça forte",
+  "Não escuta bem do ouvido esquerdo, falar pelo lado direito",
+  "Só usa a dentadura para comer",
+  "Marca de vermelhidão no quadril direito, passei o creme",
+  "Xixi escuro e com cheiro forte de manhã",
+  "Três dias sem evacuar",
+  "Teve diarreia duas vezes depois do jantar",
+  "O filho Marcos liga todo domingo às dez",
+  "Chorou depois da visita da neta, falou do marido que morreu",
+  "Me chamou pelo nome da irmã e perguntou da mãe dela",
+  "Não sabia em que ano estamos",
+  "Pressão deu 17 por 10, repeti e deu 15 por 9",
+  "Febre de 38,2 à noite",
+  "Tossiu muito ao beber água, engasga com líquido ralo",
+  "Engrossar a água e o suco com espessante",
+  "O andador está com a borracha gasta",
+  "Caminhou até a praça e voltou cansada, com falta de ar",
+  "Tornozelos inchados no fim do dia",
+  "Fralda geriátrica tamanho G acabou, abri o último pacote",
+  "A chave reserva fica com a vizinha do 302",
+  "Não gosta que mexam no cabelo dela",
+  "Joga dominó com o vizinho às quartas",
+  "Era professora de português e adora corrigir os outros",
+  "Católica, reza o terço às seis da tarde",
+  "Evitar carne vermelha, não consegue mastigar",
+  "Usa óculos só para ler",
+  "Fez os exercícios da fisioterapia com o braço esquerdo sem dor",
+  "Sentiu tontura ao levantar da cama rápido",
+  "Quis sair de casa sozinha de madrugada, tranquei o portão",
+  "Glicemia 65 antes do café, dei suco de laranja",
+  "A médica pediu para medir a glicemia duas vezes ao dia",
+  "Trocar o curativo do pé a cada dois dias",
+  "Ferida do calcanhar está menor e sem secreção",
+  "Falou que está cansada de viver e que só dá trabalho",
+  "Riu bastante vendo novela, estava de bom humor",
+  "O ar-condicionado gelado faz ela tossir",
+  "Coçou muito os braços, pele ressecada"
+ ],
+ "questions": [
+  {
+   "question": "ela descansou bem essa noite?",
+   "answers": [
+    0,
+    1
+   ]
+  },
+  {
+   "question": "teve insônia?",
+   "answers": [
+    0
+   ]
+  },
+  {
+   "question": "o que deixa ela tranquila quando está nervosa?",
+   "answers": [
+    4
+   ]
+  },
+  {
+   "question": "em que horário ela costuma ficar inquieta?",
+   "answers": [
+    3
+   ]
+  },
+  {
+   "question": "quando ela perdeu o apetite?",
+   "answers": [
+    5,
+    6
+   ]
+  },
+  {
+   "question": "ela já caiu?",
+   "answers": [
+    7
+   ]
+  },
+  {
+   "question": "como dar banho sem ela ficar com receio?",
+   "answers": [
+    8
+   ]
+  },
+  {
+   "question": "por que não tomou o remédio da pressão?",
+   "answers": [
+    9,
+    10
+   ]
+  },
+  {
+   "question": "tomou a prednisolona?",
+   "answers": [
+    12
+   ]
+  },
+  {
+   "question": "teve problema com a prednisona?",
+   "answers": [
+    11
+   ]
+  },
+  {
+   "question": "ela é surda?",
+   "answers": [
+    14
+   ]
+  },
+  {
+   "question": "usa prótese dentária?",
+   "answers": [
+    15
+   ]
+  },
+  {
+   "question": "tem escara ou assadura?",
+   "answers": [
+    16
+   ]
+  },
+  {
+   "question": "sinal de infecção urinária?",
+   "answers": [
+    17
+   ]
+  },
+  {
+   "question": "o intestino está preso?",
+   "answers": [
+    18
+   ]
+  },
+  {
+   "question": "teve soltura de barriga?",
+   "answers": [
+    19
+   ]
+  },
+  {
+   "question": "quem telefona para ela no fim de semana?",
+   "answers": [
+    20
+   ]
+  },
+  {
+   "question": "ela ficou triste com alguma coisa?",
+   "answers": [
+    21,
+    46
+   ]
+  },
+  {
+   "question": "tem dado sinais de confusão mental?",
+   "answers": [
+    22,
+    23
+   ]
+  },
+  {
+   "question": "ela esquece as coisas?",
+   "answers": [
+    22,
+    23
+   ]
+  },
+  {
+   "question": "hipertensão alta em algum dia?",
+   "answers": [
+    24
+   ]
+  },
+  {
+   "question": "temperatura do corpo subiu?",
+   "answers": [
+    25
+   ]
+  },
+  {
+   "question": "dificuldade para engolir",
+   "answers": [
+    26,
+    27,
+    37
+   ]
+  },
+  {
+   "question": "como oferecer líquidos com segurança?",
+   "answers": [
+    27,
+    26
+   ]
+  },
+  {
+   "question": "o apoio para andar precisa de conserto?",
+   "answers": [
+    28
+   ]
+  },
+  {
+   "question": "ela se cansa ao fazer esforço?",
+   "answers": [
+    29
+   ]
+  },
+  {
+   "question": "retenção de líquido nas pernas",
+   "answers": [
+    30
+   ]
+  },
+  {
+   "question": "o que precisa comprar?",
+   "answers": [
+    31,
+    28
+   ]
+  },
+  {
+   "question": "como entro se perder a chave?",
+   "answers": [
+    32
+   ]
+  },
+  {
+   "question": "qual a religião dela?",
+   "answers": [
+    36
+   ]
+  },
+  {
+   "question": "com o que ela trabalhava?",
+   "answers": [
+    35
+   ]
+  },
+  {
+   "question": "o que ela faz para se divertir?",
+   "answers": [
+    34,
+    47
+   ]
+  },
+  {
+   "question": "que alimentos ela não pode comer?",
+   "answers": [
+    37
+   ]
+  },
+  {
+   "question": "enxerga bem de perto?",
+   "answers": [
+    38
+   ]
+  },
+  {
+   "question": "como está a recuperação do braço?",
+   "answers": [
+    39
+   ]
+  },
+  {
+   "question": "risco de queda ao se levantar",
+   "answers": [
+    40
+   ]
+  },
+  {
+   "question": "já tentou fugir?",
+   "answers": [
+    41
+   ]
+  },
+  {
+   "question": "teve hipoglicemia?",
+   "answers": [
+    42
+   ]
+  },
+  {
+   "question": "quantas vezes medir o açúcar no sangue?",
+   "answers": [
+    43
+   ]
+  },
+  {
+   "question": "como está a cicatrização do machucado?",
+   "answers": [
+    45,
+    44
+   ]
+  },
+  {
+   "question": "falou em morrer ou desistir?",
+   "answers": [
+    46
+   ]
+  },
+  {
+   "question": "esteve alegre ultimamente?",
+   "answers": [
+    47
+   ]
+  },
+  {
+   "question": "o que piora a tosse?",
+   "answers": [
+    48,
+    26
+   ]
+  },
+  {
+   "question": "alergia ou coceira na pele",
+   "answers": [
+    49
+   ]
+  },
+  {
+   "question": "qual a bebida preferida dela de manhã?",
+   "answers": [
+    2
+   ]
+  }
+ ]
+}

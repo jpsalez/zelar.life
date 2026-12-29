@@ -7,6 +7,9 @@ public static class AssistantErrors
     public static ApiError Unavailable() =>
         new(503, "ai_unavailable", "O assistente está indisponível agora. Tente de novo em instantes.");
 
+    public static ApiError BudgetReached() =>
+        new(503, "ai_unavailable", "O assistente chegou ao limite de uso de hoje. Tente de novo mais tarde.");
+
     public static ApiError TranscriptionFailed() =>
         new(503, "transcription_failed", "Não consegui entender. Tente de novo ou escreva.");
 

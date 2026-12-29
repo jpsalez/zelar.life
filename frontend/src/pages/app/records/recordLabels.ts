@@ -44,8 +44,11 @@ export const TYPE_LABELS: Record<FormType, string> = {
 }
 
 // O nome do registro quando ele não pertence a uma tarefa.
-export const recordTitle = ({ type }: RecordData) =>
-  type === 'mood' ? 'Estado geral' : TYPE_LABELS[type]
+export function recordTitle(data: RecordData) {
+  if (data.type === 'mood') return 'Estado geral'
+  const name = data.type === 'medication' && data.name?.trim()
+  return name || TYPE_LABELS[data.type]
+}
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   pending: 'Pendente',

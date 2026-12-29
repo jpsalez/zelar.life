@@ -20,6 +20,7 @@ namespace Zelar.Tests;
 public sealed partial class PatientTests : IDisposable
 {
     private readonly ScriptedTranscriber _transcriber = new();
+    private readonly ScriptedEmbedder _embedder = new();
     private readonly CapturedLogs _logs = new();
     private readonly FakeClock _clock = new(new DateTimeOffset(2030, 1, 2, 2, 0, 0, TimeSpan.Zero));
     private readonly WebApplicationFactory<Program> _api;
@@ -35,6 +36,7 @@ public sealed partial class PatientTests : IDisposable
                 .AddSingleton<TimeProvider>(_clock)
                 .AddSingleton<IAssistantModel>(_model)
                 .AddSingleton<ITranscriber>(_transcriber)
+                .AddSingleton<IEmbedder>(_embedder)
                 .AddSingleton<IAssistantTool>(_tool))
             // Todos os níveis: um vazamento sairia mais provavelmente num LogInformation.
             .ConfigureLogging(logging => logging.AddProvider(_logs)

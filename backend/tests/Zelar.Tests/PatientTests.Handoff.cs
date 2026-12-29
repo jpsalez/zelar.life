@@ -71,12 +71,16 @@ public sealed partial class PatientTests
         meal["data"] = JsonNode.Parse(
             """{"type": "meal", "food": "Sopa", "accepted": "half", "fluidsMl": 200}""");
         await ReadAsync(await PostRecordAsync(care.Caregiver, care.PatientId, meal));
+        var cough = NewRecord();
+        cough["data"] = JsonNode.Parse("""{"type": "other"}""");
+        cough["note"] = " Tosse\nseca ";
+        await ReadAsync(await PostRecordAsync(care.Caregiver, care.PatientId, cough));
 
         var draft = await GetAsync(care.Caregiver, Route(care.PatientId, "handoffs/draft"));
 
         Assert.Equal("", Text(empty, "summary"));
         Assert.Equal(
-            "23:00 Ocorrência: queda (leve). Queda\nTarefas feitas: 1 de 2.\n"
+            "23:00 Ocorrência: queda (leve). Queda\n23:00 Cuidado: observação: Tosse seca\nTarefas feitas: 1 de 2.\n"
                 + "23:00 Refeição: Sopa, comeu metade, 200 ml",
             Text(draft, "summary"));
         Assert.Equal([care.Task(Evening)], draft["pending"]!.AsArray().Select(pending => Text(pending!, "id")));

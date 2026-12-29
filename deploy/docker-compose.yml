@@ -20,6 +20,7 @@ services:
       Cors__Origins: ${CORS_ORIGINS:-https://localhost}
       Auth__RequireConfirmedEmail: ${REQUIRE_CONFIRMED_EMAIL:-false}
       Ai__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Ai__DailyBudgetUsd: ${AI_DAILY_BUDGET_USD:-2}
       Email__Host: ${EMAIL_HOST:-}
       Email__Port: ${EMAIL_PORT:-587}
       Email__User: ${EMAIL_USER:-}
@@ -29,6 +30,7 @@ services:
       Push__PrivateKey: ${PUSH_PRIVATE_KEY:-}
       Push__Subject: https://${ZELAR_DOMAIN:?}
       Transcription__Url: http://voz:8080/v1/audio/transcriptions
+      Embeddings__Url: http://vetores:8080/v1/embeddings
     mem_limit: ${APP_MEMORY:-1g}
     volumes:
       - app-data:/data
@@ -72,6 +74,32 @@ services:
       - --convert
       - --inference-path
       - /v1/audio/transcriptions
+    volumes:
+      - ./modelos:/modelos:ro
+
+  # A busca pelo sentido, aqui mesmo: o texto não sai do servidor. O modelo vem de baixar-modelo-de-vetores.sh.
+  # Fora do ar, a busca do assistente segue só por palavras.
+  vetores:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:f4f011fbe563d864a1cac994d9f12962c58ce6b2cc62eaf75da758a85e2fb6b2
+    restart: unless-stopped
+    mem_limit: ${EMBEDDINGS_MEMORY:-700m}
+    command:
+      - --model
+      - /modelos/embeddinggemma-300M-Q8_0.gguf
+      - --embeddings
+      - --host
+      - 0.0.0.0
+      - --threads
+      - "2"
+      - --parallel
+      - "1"
+      - --ctx-size
+      - "2048"
+      # Um texto inteiro por vez: o modelo não aceita parti-lo.
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "2048"
     volumes:
       - ./modelos:/modelos:ro
 

@@ -1,3 +1,4 @@
+using Zelar.Api.Common;
 using Zelar.Api.Modules.Plan;
 using Zelar.Api.Modules.Records;
 
@@ -10,9 +11,6 @@ public static class MedicalSections
     {
         var doses = DoseLog.Of(data).Where(dose => dose.Item.Kind == PlanItemKind.Medication).ToArray();
         var changes = Changes(data, book);
-        var outsidePlan = data.Records
-            .Where(record => record.Type == RecordType.Medication && record.PlanItemId is null)
-            .ToArray();
         ReportFact[] facts =
         [
             .. doses.GroupBy(dose => dose.Item.Id).SelectMany(group => Adherence([.. group], book)),
@@ -21,10 +19,10 @@ public static class MedicalSections
             {
                 new ReportFact("Mudanças no período", $"{changes.Length}", [.. changes.SelectMany(c => c.Sources)]),
             },
-            .. outsidePlan.Length == 0 ? [] : new[]
-            {
-                new ReportFact("Remédios fora do plano", $"{outsidePlan.Length}", book.Cite(outsidePlan)),
-            },
+            .. data.Records.Where(UnplannedMedication.IsGiven)
+                .GroupBy(record => TextWords.Of(record.Title))
+                .Select(uses => new ReportFact(
+                    $"{RecordNames.Of(uses.Last())}: usos fora do plano", $"{uses.Count()}", book.Cite(uses))),
         ];
         return new("medication", "Medicação")
         {

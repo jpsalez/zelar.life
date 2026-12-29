@@ -27,6 +27,7 @@ public record RecordContext(IReadOnlyDictionary<Guid, string> Names, ILookup<Gui
 public record RecordCorrection(string Name, DateTimeOffset At, string Reason, JsonNode Before);
 
 /// <summary>Um registro do dia fora das tarefas: avulso ou "se necessário".</summary>
+/// <param name="TaskTitle">Falta no avulso que não é remédio.</param>
 public record ExtraRecord(
     CareRecordResponse Record,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskTitle);

@@ -156,14 +156,18 @@ public sealed partial class PatientTests
         });
     }
 
-    [Fact]
-    public async Task Falha_depois_de_gravar_responde_com_o_que_gravou_e_fecha_o_historico()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Falha_depois_de_gravar_responde_com_o_que_gravou_e_fecha_o_historico(bool overBudget)
     {
         var team = await TeamAsync();
         var id = Guid.CreateVersion7();
         _tool.Run = _ => new("gravado") { Saved = new("record", "Almoço", "Comeu tudo") };
         _model.UseTool("almoço");
-        _model.Fail(new AnthropicIOException("sem rede", new HttpRequestException()));
+        _model.Fail(overBudget
+            ? AssistantErrors.BudgetReached()
+            : new AnthropicIOException("sem rede", new HttpRequestException()));
 
         var reply = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Ela almoçou", id));
         var resent = await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Ela almoçou", id));

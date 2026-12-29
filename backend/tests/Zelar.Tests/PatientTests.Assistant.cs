@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Zelar.Api.Common;
 using Zelar.Api.Modules.Assistant;
@@ -229,7 +230,8 @@ public sealed partial class PatientTests
     [Fact]
     public async Task Sem_chave_o_modelo_real_fica_indisponivel()
     {
-        var model = new ClaudeModel(Options.Create(new AiOptions()));
+        var options = Options.Create(new AiOptions());
+        var model = new ClaudeModel(options, new(_clock, options, NullLogger<DailyBudget>.Instance));
 
         var error = await Assert.ThrowsAsync<ApiError>(() => model.CreateAsync(null!, Cancellation));
 

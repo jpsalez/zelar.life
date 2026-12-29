@@ -13,7 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="Assistant/Evals/cases.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Assistant/Evals/*.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

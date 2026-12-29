@@ -189,7 +189,14 @@ export async function changeUnsent(recordId: string, draft: RecordDraft) {
         planVersion,
         correctionReason: undefined,
       }
-      return { ...item, payload, occurredAt: draft.at }
+      // O remédio fora do plano dá nome ao registro.
+      const name = draft.data.type === 'medication' && draft.data.name?.trim()
+      return {
+        ...item,
+        title: name || item.title,
+        payload,
+        occurredAt: draft.at,
+      }
     },
     ({ patientId }) => getRecord(patientId, recordId),
   )

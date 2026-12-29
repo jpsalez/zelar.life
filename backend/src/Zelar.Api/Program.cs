@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.EntityFrameworkCore;
+using Pgvector.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Hosting;
@@ -29,7 +30,7 @@ builder.Services.AddPersistedKeys();
 builder.Services.AddTrustedProxies();
 builder.Services.AddAppCors();
 builder.Services.AddDbContext<ZelarDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Zelar"), npgsql => npgsql.UseVector()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApiErrors();
 builder.Services.AddValidation();

@@ -210,6 +210,7 @@ public sealed partial class PatientTests
             Title = "Banho",
             Status = RecordStatus.Done,
             Reason = "Estava dormindo",
+            Note = $"{new string('a', 299)}😀 fim",
             Data = """{"type": "bath"}""",
             At = at,
             CreatedAt = at,
@@ -222,6 +223,8 @@ public sealed partial class PatientTests
             new([record], 1, 1, new Dictionary<string, VitalsRange>(), "America/Sao_Paulo"), []);
 
         Assert.Contains("08:00 Banho: feito com atraso. Motivo: Estava dormindo", summary);
+        // A observação longa é cortada, sem partir o emoji.
+        Assert.Contains($"08:00 Banho: observação: {new string('a', 299)}…", summary);
     }
 
     private static JsonObject OnceRoutine(string date)

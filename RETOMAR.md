@@ -1,8 +1,45 @@
 # Zelar AI: onde paramos
 
-## RETOMAR AQUI: 27/12/2026, 22h40
+## RETOMAR AQUI: 28/12/2026, 16h40
 
-**Prevalece sobre tudo abaixo.** Deploy previsto para 28/12/2026. A troca da imagem do banco e o ensaio do deploy **terminaram e passaram**. A busca vetorial em si ficou recomendada para depois do deploy: nada de código sem o usuário pedir.
+**Prevalece sobre tudo abaixo.** O site está no ar em https://zelar.life, com dados fictícios, no commit `4dd1774` da `main`. Os ajustes da próxima versão estão no ramo `backend`, até `25f771b`: 5 commits **sem push**. Nada vai para a VPS nem para a `main` sem o usuário dizer "publica".
+
+**Pronto para a próxima versão**
+- **Modelos por tarefa:** conversa e relatório no Sonnet 5.6, receita no Opus 5.6, resumo da passagem no Haiku 5.5 (`AiOptions`). No ar ainda está tudo no Opus.
+- **Voz:** toca para falar, toca para parar, o texto cai no campo, a pessoa confere e envia. O usuário testou e **rejeitou** a transcrição durante a fala com envio direto (`2384408`, desfeita em `25f771b`): não propor de novo.
+- **"Falar" nas outras abas:** o "Enviar" do painel manda direto, sem conferir, e a resposta aparece ali.
+- **Remédio ouvido errado:** `HeardMedications.cs` conserta erro pequeno pelo plano; o agente corrige pelo som ou pergunta (`Instructions.md`). Nunca trocar um remédio por outro parecido.
+- **Testes:** suíte com 1.697 testes, 0 falhas, 2 pulados. Com a IA real, os 5 casos de transcrição passaram.
+
+**Antes de publicar**
+1. **IA real, feito em 28/12 à noite (US$ 0,67 no total):** os 81 casos passaram, todas as metas atingidas; `transcricao-05` passou na repetição (antes caiu com `ObjectDisposedException`, causa desconhecida). 3 relatórios e 2 resumos da passagem gerados: nada inventado. Resultados em `~/.local/share/zelar-testes/2026-12-28-*`.
+   - **Corrigido no local em 28/12 à noite, sem commit:** mais termos de emergência (C# e front iguais); teto geral de gasto `Ai:DailyBudgetUsd` (US$ 2 em 24 h; no `.env`, `AI_DAILY_BUDGET_USD`, com ponto); resumo da passagem na voz passiva e na ordem dos fatos; observações dos registros no resumo por regra; relatório do médico com as doses antes das mudanças do plano. Conferido com a IA real e pela revisão de código.
+   - **Remédio fora do plano (28/12, local, sem commit):** `+` > Medicação pede nome e dose; o assistente também registra (`medicationName`), sem internet funciona, avisa o responsável, pede confirmação se parece com um do plano ou está nas alergias (`UnplannedMedication.cs`, contrato 3.12). Conferido com a IA real: 19 de 19 casos de `registro` e `transcricao` (US$ 0,26). Suíte completa: 1.736 testes, 2 pulados; a única falha, a contagem de casos de avaliação, foi corrigida e passou.
+   - **Busca pelo sentido (RAG vetorial, 28/12, local, sem commit):** pgvector + EmbeddingGemma num contêiner próprio (`vetores`), junto com a busca por palavras. Em 45 perguntas com outras palavras, de 17 para 42 certas. Com a IA real: aprendizado 9/9 com os vetores; consulta 10/10, rodada só por palavras (US$ 0,35 no total; arquivos em `~/.local/share/zelar-testes/2026-12-28-busca`). A avaliação só usa os vetores com `ZELAR_EMBEDDINGS_URL` definido. Desenho em `docs/backend/09-assistente.md`, "Base de conhecimento". **Ao publicar:** `deploy/baixar-modelo-de-vetores.sh` antes do `up`; a migração `KnowledgeVectors` cria a extensão. VPS conferida: 8 GB, 6,5 livres.
+   - **Decidido pelo usuário:** "convulsão" só dispara quando está acontecendo; "não acorda" e "engasgo" seguem disparando sempre.
+   - **E-mail e SMS:** recomendados Resend (só configurar o `.env`) e SMSDev (falta a classe `ISmsSender`; perguntar se aceita CPF e se a rota serve para alerta). Conta no Resend criada e SMTP testado em 28/12; domínio `zelar.life` verificado; falta gerar chave nova só de envio (a testada passou pelo chat: apagar) e preencher o `.env` da VPS. SMSDev: sem resposta.
+2. Testar a voz num iPhone.
+3. Push do `backend`, junção na `main` e publicação pelo `deploy/README.md`.
+
+**Depende do usuário**
+- **Chave da IA:** é emprestada e será trocada. Também está na VPS, com o cadastro aberto; ele ainda não respondeu se quer retirá-la. Nada pago sem dizer o custo, ter o ok e pôr teto.
+- Confirmar se a VPS fica no Brasil; e-mail (SMTP); cópia do banco fora da VPS; apagar os dados fictícios antes de paciente real.
+- Senha na chave SSH do computador e troca da senha do computador (recomendadas).
+
+**Como retomar no computador**
+- Subir tudo: `~/.local/share/zelar-testes/subir-local.sh`. Site em http://localhost:5199, API na 5080; contas em `backend/tests/semear-dev.mjs`. Sem chave de IA, o agente local responde com erro.
+- Voz no navegador invisível: `node ~/.local/share/zelar-testes/voz-no-campo.mjs ~/.local/share/zelar-testes <chrome-headless-shell>`.
+- Avaliação paga: `~/.local/share/zelar-testes/avaliar.sh 0.10 transcricao`.
+- Suíte: rodar `-class "*PatientTests"` e `-class- "*PatientTests"` ao mesmo tempo leva cerca de 14 min. Não juntar com teste de navegador nem com a avaliação: a máquina satura.
+- VPS: entrar por SSH com o usuário `deploy`; código em `/opt/zelar`.
+
+**Apresentação para a banca:** `docs/apresentacao/zelar-ai.html`, pausada, à espera da avaliação dele. Fica só neste computador: não enviar ao GitHub (pedido do usuário).
+
+**Sem commit:** só este arquivo.
+
+## Antes: 27/12/2026, 22h40
+
+Deploy previsto para 28/12/2026. A troca da imagem do banco e o ensaio do deploy **terminaram e passaram**. A busca vetorial em si ficou recomendada para depois do deploy: nada de código sem o usuário pedir.
 
 - **Imagem:** `pgvector/pgvector:1.0.0-pg17-trixie` nos dois compose. Nenhuma migração cria a extensão ainda.
 - **Suíte inteira nela:** 1.673 testes, 0 falhas, 1 pulado (avaliação paga). Roteiro: `~/.cache/zelar-ensaio/suite.sh` (cerca de 17 min).
