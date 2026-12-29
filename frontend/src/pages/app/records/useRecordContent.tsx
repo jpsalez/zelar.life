@@ -33,6 +33,7 @@ export type Selection = {
   record?: CareRecord // o que está sendo visto ou corrigido
   title?: string // de um registro avulso
   notice?: string // o registro mudou enquanto se editava
+  warned?: boolean // `notice` é o aviso do remédio parecido
 }
 
 export type RecordContentProps = {
@@ -151,6 +152,7 @@ export function useRecordContent({
       type={type}
       task={task}
       record={record}
+      warned={selection.warned}
       onSubmit={onSubmit}
       onDone={onClose}
     />

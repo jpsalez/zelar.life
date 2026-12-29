@@ -21,10 +21,6 @@ const UNDONE: Record<Saved['kind'], string> = {
   fact: 'Desfeito',
   handoffNote: 'Desfeito',
 }
-const MARKS: Record<NonNullable<Saved['mark']>, string> = {
-  offShift: 'fora do turno',
-  byFamily: 'registrado por familiar',
-}
 
 type RecordCardProps = {
   message: Message
@@ -50,13 +46,7 @@ export default function RecordCard({ message, onReplace }: RecordCardProps) {
             </span>
             <p className={styles.recordText}>
               <strong>{saved.title}</strong>
-              <span>
-                {undone
-                  ? UNDONE[saved.kind]
-                  : [saved.detail, saved.mark && MARKS[saved.mark]]
-                      .filter(Boolean)
-                      .join(' · ')}
-              </span>
+              <span>{undone ? UNDONE[saved.kind] : saved.detail}</span>
             </p>
           </div>
         )

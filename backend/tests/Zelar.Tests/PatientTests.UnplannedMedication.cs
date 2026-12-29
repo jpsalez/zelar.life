@@ -35,7 +35,7 @@ public sealed partial class PatientTests
         await AssertErrorAsync(
             await PostRecordAsync(team.Caregiver, team.PatientId, draft),
             HttpStatusCode.Conflict, "medication_to_confirm");
-        draft["confirmDuplicate"] = true;
+        draft["confirmMedication"] = true;
 
         await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, draft));
 
@@ -94,6 +94,58 @@ public sealed partial class PatientTests
         Assert.Contains("O plano tem Losartana 50 mg", planned.Result);
         Assert.False(different.IsError, different.Result);
         Assert.Equal(2, await CountRecordsAsync());
+    }
+
+    [Fact]
+    public async Task C3_12_Dose_do_plano_pede_confirmacao_quando_um_parecido_foi_dado_por_fora()
+    {
+        var team = await TeamAsync();
+        var taskId = await MedicationTaskAsync(team.Owner, team.PatientId);
+        var given = NewUnplanned("Losartana gotas");
+        given["confirmMedication"] = true;
+        var unplanned = await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, given));
+        var dose = NewDose(taskId);
+
+        var refused = await PostRecordAsync(team.Caregiver, team.PatientId, dose);
+        var problem = JsonNode.Parse(await refused.Content.ReadAsStringAsync(Cancellation))!;
+        Assert.Equal((HttpStatusCode.Conflict, "medication_to_confirm"), (refused.StatusCode, Text(problem, "code")));
+        Assert.Contains("Losartana gotas já foi registrado fora do plano, em ", Text(problem, "detail"));
+
+        // Confirmar uma conferência não responde pela outra.
+        dose["confirmDuplicate"] = true;
+        await AssertErrorAsync(
+            await PostRecordAsync(team.Caregiver, team.PatientId, dose),
+            HttpStatusCode.Conflict, "medication_to_confirm");
+
+        // O não feito não repete dose, e o desfeito não conta mais.
+        var skipped = NewDose(taskId, "notDone");
+        skipped["reason"] = "Recusou";
+        var undone = await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, skipped));
+        await UndoRecordAsync(team.Caregiver, team.PatientId, undone, _clock.Now);
+        await UndoRecordAsync(team.Caregiver, team.PatientId, unplanned, _clock.Now);
+        await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, dose));
+    }
+
+    [Fact]
+    public async Task C3_12_Dose_do_plano_confirmada_ou_pelo_assistente_entra_com_o_parecido_a_vista()
+    {
+        BeforeTheEveningDose();
+        var team = await TeamAsync();
+        var taskId = await MedicationTaskAsync(team.Owner, team.PatientId);
+        var given = NewUnplanned("Losartana gotas");
+        given["confirmMedication"] = true;
+        await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, given));
+
+        var dose = NewDose(taskId);
+        dose["confirmMedication"] = true;
+
+        var confirmed = await ReadAsync(await PostRecordAsync(team.Caregiver, team.PatientId, dose));
+        await UndoRecordAsync(team.Caregiver, team.PatientId, confirmed, _clock.Now);
+        var told = await RunToolAsync(
+            team.Caregiver, team.PatientId, "record_care", CareInput("medication", taskId));
+
+        Assert.False(told.IsError, told.Result);
+        Assert.Contains("Confira a dose: Losartana gotas já foi registrado fora do plano", told.Result);
     }
 
     [Fact]

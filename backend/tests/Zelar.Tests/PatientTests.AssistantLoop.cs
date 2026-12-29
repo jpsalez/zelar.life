@@ -175,7 +175,6 @@ public sealed partial class PatientTests
         Assert.Equal("Gravei, mas não consegui terminar a resposta.", Text(reply, "text"));
         var saved = Assert.Single(reply["saved"]!.AsArray())!;
         Assert.Equal(("record", "Almoço"), (Text(saved, "kind"), Text(saved, "title")));
-        Assert.Null(saved["mark"]);
         Assert.Equal(reply.ToJsonString(), resent.ToJsonString());
         Assert.Single(_tool.Calls);
         await ReadAsync(await SendAsync(team.Owner, team.PatientId, "Obrigado"));

@@ -156,6 +156,7 @@ export type RecordDraft = Pick<
   planVersion?: number
   correctionReason?: string // obrigatório ao corrigir
   confirmDuplicate?: boolean
+  confirmMedication?: boolean
 }
 
 export type VitalsRange = {

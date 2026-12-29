@@ -10,7 +10,7 @@ public record RecordAuthor(string Name, AuditVia Via);
 public record RecordDraft(
     Guid Id, RecordStatus Status, DateTimeOffset At, DateTimeOffset CreatedAt, RecordData Data, string? TaskId = null,
     string? Reason = null, string? Note = null, int? PlanVersion = null, string? OverLimitReason = null,
-    bool ConfirmDuplicate = false);
+    bool ConfirmDuplicate = false, bool ConfirmMedication = false);
 
 public record RecordChange(
     RecordStatus Status, DateTimeOffset At, DateTimeOffset CreatedAt, RecordData Data, uint Version,

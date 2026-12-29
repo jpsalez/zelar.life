@@ -73,13 +73,13 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 | POST `/sync/outbox` | por item | `{ sentAt, items: OutboxItem[] }` (máx. 100) | `{ results: [{ id, outcome, flags?, code?, message? }] }` | |
 | GET `/sync/changes?patientId=&cursor=` | ver | | `{ cursor, accessRemoved, records, photos, ... }` | |
 
-`RecordDraft`: `id`, `taskId?`, `status`, `reason?`, `at`, `createdAt`, `note?`, `planVersion?`, `data`, `overLimitReason?`, `confirmDuplicate?`. Todo POST de registro envia o cabeçalho `X-Device-Time` (hora do aparelho no envio); no `/sync/outbox` é o `sentAt`.
+`RecordDraft`: `id`, `taskId?`, `status`, `reason?`, `at`, `createdAt`, `note?`, `planVersion?`, `data`, `overLimitReason?`, `confirmDuplicate?`, `confirmMedication?`. Todo POST de registro envia o cabeçalho `X-Device-Time` (hora do aparelho no envio); no `/sync/outbox` é o `sentAt`.
 
 `Task`: `id`, `kind`, `recordType`, `title`, `note?`, `time`, `windowEnd?`, `lateToleranceMinutes`, `professionalOnly`, `planVersion`, `status`, `late`, `record?`, `otherRecords`, `asNeeded?: { takenLast24h, maxPerDay, minIntervalHours, availableFrom? }`.
 
 `CareRecord` (resposta): como na spec 01, sem `sync` e `rejection` (são do aparelho). `by = { name, via }`; `corrections` (`{ name, at, reason, before }`) vem de `RecordEdit`; traz também `version`, que o PUT devolve.
 
-`dose_already_recorded` é 409 e devolve em `current` o registro existente. `medication_to_confirm` é 409: o remédio fora do plano parece um do plano ou está nas alergias; `confirmDuplicate` confirma.
+`dose_already_recorded` é 409 e devolve em `current` o registro existente. `medication_to_confirm` é 409: o remédio fora do plano parece um do plano ou está nas alergias, ou a dose é do plano e um parecido foi dado por fora há pouco; `confirmMedication` confirma.
 
 ## 4. Regras
 
@@ -99,7 +99,7 @@ Todas as rotas abaixo de `/api/v1/patients/{patientId}`, salvo `/sync`. 401, 404
 
 ### Registro (2.3)
 13. Os três papéis registram a qualquer hora (C3.4). `OffShift` = autor sem turno neste paciente no instante `At`, comparado por minuto (a tela grava a hora sem segundos); o resumo da passagem também, sem repetir o que o turno anterior já resumiu. `ByFamily` = o único papel do autor é `family`.
-13a. Remédio fora do plano (28/12/2026): `medication` sem `taskId` exige `data.name` (até 100), que vira o `Title`. Se o nome parece o de um remédio ativo no plano (a primeira palavra de um está no outro), ou é das alergias, o POST direto pede confirmação (`medication_to_confirm`); a fila grava sempre. O responsável é avisado ("Remédio fora do plano", "Remédio parecido com um do plano, registrado por fora" ou "Dado um remédio das alergias"). A correção não pede confirmação: se mudar o nome ou se foi dado, avisa de novo.
+13a. Remédio fora do plano (28/12/2026): `medication` sem `taskId` exige `data.name` (até 100), que vira o `Title`. Se o nome parece o de um remédio ativo no plano (a primeira palavra de um está no outro), ou é das alergias, o POST direto pede confirmação (`medication_to_confirm`); a fila grava sempre. No sentido contrário, a dose do plano pede a mesma confirmação quando um parecido foi registrado por fora nas 24 horas antes ou depois; pelo assistente ela grava, e o cartão manda conferir. Corrigir "não feito" para "feito" não pergunta. O responsável é avisado ("Remédio fora do plano", "Remédio parecido com um do plano, registrado por fora" ou "Dado um remédio das alergias"). A correção não pede confirmação: se mudar o nome ou se foi dado, avisa de novo.
 14. Sem consentimento ativo, 409 `consent_required` (C1.5).
 15. `reason` obrigatório em `partial`, `notDone` e `notObserved` (C3.2). Em `done`, é opcional: o motivo do atraso.
 16. `At > CreatedAt` é `future_time` (C3.5).

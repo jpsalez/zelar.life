@@ -41,7 +41,8 @@ public class ProposeAccessChangeTool(ZelarDbContext database, Proposer proposer,
         {
             type = "array",
             description = "Em invite e roles: os papéis que a pessoa terá. Quem é da família: family; profissional: "
-                + "caregiver; quem organiza o cuidado: também responsible.",
+                + "caregiver; quem organiza o cuidado: também responsible. Todo familiar também é cuidador: "
+                + "não ofereça deixar só familiar.",
             items = ToolInput.OneOf<Role>(),
         }),
     };

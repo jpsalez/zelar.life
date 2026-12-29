@@ -30,9 +30,7 @@ public static class SavedCards
             nameof(PlanItem) => Of(
                 await PlanQueries.ItemAsync(database, action.PatientId, action.EntityId, cancellationToken)),
             nameof(HandoffNote) => await AddHandoffNoteTool.CardAsync(database, action, cancellationToken),
-            _ => Of(
-                (await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!,
-                (await database.Patients.FindAsync([action.PatientId], cancellationToken))!, zone),
+            _ => await OfRecordAsync(database, action, zone, cancellationToken),
         };
     }
 
@@ -58,14 +56,22 @@ public static class SavedCards
         return new("record", data.Name, Join([day, data.Instructions]));
     }
 
-    private static Saved Of(CareRecord record, Patient patient, TimeZoneInfo zone)
+    private static async Task<Saved> OfRecordAsync(
+        ZelarDbContext database, AgentAction action, TimeZoneInfo zone, CancellationToken cancellationToken)
     {
+        var record = (await database.CareRecords.FindAsync([action.EntityId], cancellationToken))!;
+        var patient = (await database.Patients.FindAsync([action.PatientId], cancellationToken))!;
+        var recent = record is { Type: RecordType.Medication, PlanItemId: not null } && RecordMarks.IsTaken(record.Status)
+            ? await UnplannedMedication.RecentWarningAsync(
+                database, patient, record.Id, record.Title, record.At, cancellationToken)
+            : null;
         var data = JsonSerializer.Deserialize<RecordData>(record.Data, ApiJson.Options)!;
         var allergy = UnplannedMedication.AllergyOf(record, patient);
         string?[] parts =
         [
             allergy is null ? null
                 : $"A ficha registra alergia a {allergy}: avise agora o responsável ou o médico",
+            recent is null ? null : $"Confira a dose: {recent}",
             $"{StatusText(record.Status)} em {Local(record.At, zone)}",
             DoseTime(record),
             UnplannedMedication.IsGiven(record) ? "fora do plano" : null,
@@ -77,9 +83,7 @@ public static class SavedCards
             record.OffShift ? "fora do turno" : null,
             record.ByFamily ? "registrado por familiar" : null,
         ];
-        return new(
-            "record", RecordNames.Of(record), Join(parts),
-            record.ByFamily ? "byFamily" : record.OffShift ? "offShift" : null);
+        return new("record", RecordNames.Of(record), Join(parts));
     }
 
     /// <summary>Qual dose foi marcada, quando o registro sai em outro horário.</summary>

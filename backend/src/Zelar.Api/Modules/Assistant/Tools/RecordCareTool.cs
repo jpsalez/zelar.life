@@ -63,7 +63,7 @@ public class RecordCareTool(ZelarDbContext database, AgentWrites writes) : IAssi
             writing.NewId, status, at, writing.Now, RecordCareData.Read(call, type, status, dose, unplanned),
             taskId, call.Optional("reason"), call.Optional("note"),
             OverLimitReason: call.Optional("overLimitReason"),
-            ConfirmDuplicate: unplanned is not null && call.Optional("differentFromPlan") is "sim");
+            ConfirmMedication: unplanned is not null && call.Optional("differentFromPlan") is "sim");
         var record = await RecordWriter.AddAsync(
             database, call.UserId, writing.Patient, writing.Roles, draft,
             new(null, FromOutbox: false, AuditVia.Assistant), writing.Now, cancellationToken);

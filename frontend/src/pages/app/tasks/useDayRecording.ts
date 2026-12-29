@@ -107,9 +107,16 @@ export function useDayRecording(
   const open = (task: Task) => setSelection(selectionOf(task))
 
   // Direto no formulário, que pergunta a que horas foi.
-  function fill(task: Task) {
+  function fill(task: Task, notice?: string) {
     const type = toFormType(task.recordType)
-    if (type) setSelection({ type, task, step: 'form' })
+    if (type)
+      setSelection({
+        type,
+        task,
+        step: 'form',
+        notice,
+        warned: Boolean(notice),
+      })
   }
 
   // Um registro avulso, fora do horário.
@@ -243,6 +250,8 @@ export function useDayRecording(
     const needsForm = tasks.find((task) => !quick.includes(task))
     const ids: string[] = []
     let complete = !needsForm
+    let unsaved = needsForm
+    let notice: string | undefined
     try {
       for (const task of quick) {
         const type = toFormType(task.recordType)
@@ -250,7 +259,11 @@ export function useDayRecording(
       }
     } catch (caught) {
       complete = false
-      setError(errorMessage(caught))
+      if (hasCode(caught, 'medication_to_confirm')) {
+        // Quem confirma é o formulário, com o aviso à vista.
+        unsaved = quick[ids.length]
+        notice = errorMessage(caught)
+      } else setError(errorMessage(caught))
     }
     if (ids.length) {
       const message =
@@ -260,7 +273,7 @@ export function useDayRecording(
       setLast({ ids, message, slot: complete ? slot : undefined })
     }
     onChange()
-    if (needsForm) fill(needsForm)
+    if (unsaved) fill(unsaved, notice)
     setTimeout(() => setLocked(false), ids.length ? LOCK_MS : 0)
   }
 

@@ -14,7 +14,6 @@ export type Saved = {
   kind: 'record' | 'note' | 'supply' | 'fact' | 'handoffNote'
   title: string
   detail: string
-  mark?: 'offShift' | 'byFamily'
 }
 
 // `resolved` guarda o que a pessoa fez no cartão da mensagem. "undone" é o

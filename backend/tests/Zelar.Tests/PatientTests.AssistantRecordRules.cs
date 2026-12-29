@@ -55,7 +55,7 @@ public sealed partial class PatientTests
             CareInput("meal", data: new { meal = new { food = "Sopa", accepted = "half" } }));
 
         var card = Assert.Single(run.Reply["saved"]!.AsArray())!;
-        Assert.Equal(("Refeição", "byFamily"), (Text(card, "title"), Text(card, "mark")));
+        Assert.Equal("Refeição", Text(card, "title"));
         foreach (var part in new[] { "Sopa, comeu metade", "fora do turno", "registrado por familiar" })
         {
             Assert.Contains(part, Text(card, "detail"));

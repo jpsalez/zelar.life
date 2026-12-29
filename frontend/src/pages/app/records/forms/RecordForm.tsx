@@ -38,6 +38,7 @@ type RecordFormProps = {
   type: FormType
   task?: Task
   record?: CareRecord // o que se corrige; sem ele, é um registro novo
+  warned?: boolean // o aviso do remédio parecido já está à vista
   onSubmit: (
     draft: RecordDraft,
     existing?: CareRecord,
@@ -51,6 +52,7 @@ export default function RecordForm({
   type,
   task,
   record: existing,
+  warned = false,
   onSubmit,
   onDone,
 }: RecordFormProps) {
@@ -74,9 +76,10 @@ export default function RecordForm({
   // De "não feito" para "feito": o motivo da correção é a própria troca.
   const switching = existing !== undefined && isSkipped(existing)
   const correcting = existing !== undefined && !existing.unsent && !switching
-  // O servidor pediu para conferir (dose já registrada, remédio do plano ou das
-  // alergias): salvar de novo confirma.
+  // O servidor pediu para conferir (dose já registrada; remédio do plano, das
+  // alergias ou parecido com um já dado): salvar de novo confirma cada um.
   const [duplicate, setDuplicate] = useState(false)
+  const [medicationSeen, setMedicationSeen] = useState(warned)
   const ranges = useVitalsRanges(patient.id, type === 'vitals')
 
   useEffect(() => {
@@ -112,7 +115,7 @@ export default function RecordForm({
     setData(next)
     setConfirming(false)
     // Confirmado para um remédio, não vale para outro nome.
-    if (!task) setDuplicate(false)
+    if (!task) setMedicationSeen(false)
   }
 
   const { handleSubmit, error, pending } = useFormSubmit(async () => {
@@ -147,14 +150,14 @@ export default function RecordForm({
           ? correction.trim()
           : undefined,
       confirmDuplicate: duplicate,
+      confirmMedication: medicationSeen,
     }
     try {
       await onSubmit(draft, existing, alarms)
     } catch (caught) {
       setConfirming(false)
-      if (hasCode(caught, 'dose_already_recorded', 'medication_to_confirm')) {
-        setDuplicate(true)
-      }
+      if (hasCode(caught, 'dose_already_recorded')) setDuplicate(true)
+      if (hasCode(caught, 'medication_to_confirm')) setMedicationSeen(true)
       throw caught
     }
     onDone()
@@ -232,7 +235,7 @@ export default function RecordForm({
           />
         ) : (
           <button type="submit" className="button" disabled={pending}>
-            {duplicate ? 'Registrar mesmo assim' : 'Salvar'}
+            {duplicate || medicationSeen ? 'Registrar mesmo assim' : 'Salvar'}
           </button>
         )}
       </div>

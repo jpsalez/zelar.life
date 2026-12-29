@@ -45,7 +45,7 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 9. Foto pode ser anexada a um registro (lesão, pele) ★. Veem todos que estão no cuidado. Sem mapa corporal na v1.
 10. Uma dose tem um só registro ativo. O reenvio do mesmo registro não duplica. Dois registros diferentes da mesma dose seguem a seção 10 (offline).
 11. ★ Relato de situação desagradável (seção 9): o autor corrige ou apaga em até 24 h; o relato fica enquanto o paciente existir.
-12. ★ Remédio dado que não está no plano (sintomático ou começando hoje) pode ser registrado, com nome e dose (28/12/2026). Fica marcado "fora do plano" e avisa o responsável. Se o nome é de um remédio do plano, ou das alergias da ficha, o app pede confirmação. Registrar não muda o plano.
+12. ★ Remédio dado que não está no plano (sintomático ou começando hoje) pode ser registrado, com nome e dose (28/12/2026). Fica marcado "fora do plano" e avisa o responsável. Se o nome é de um remédio do plano, ou das alergias da ficha, o app pede confirmação. A dose do plano também pede, se um parecido foi dado por fora a menos de 24 h. Registrar não muda o plano.
 
 ## 4. Reposição
 

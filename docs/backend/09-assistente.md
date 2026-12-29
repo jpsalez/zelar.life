@@ -54,7 +54,7 @@ A leitura das mensagens não exige consentimento (contrato 14.4: o que existe fi
 ### Formato da resposta ao front
 
 ```ts
-type Saved = { kind: 'record' | 'note' | 'supply' | 'fact' | 'handoffNote'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
+type Saved = { kind: 'record' | 'note' | 'supply' | 'fact' | 'handoffNote'; title: string; detail: string }
 type Message = {
   id: string; from: 'person' | 'assistant'; createdAt: string
   text: string

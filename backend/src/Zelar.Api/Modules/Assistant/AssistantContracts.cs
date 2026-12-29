@@ -18,9 +18,7 @@ public record MessageDraft(
 }
 
 /// <summary>Cartão do que uma ferramenta gravou.</summary>
-public record Saved(
-    string Kind, string Title, string Detail,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mark = null);
+public record Saved(string Kind, string Title, string Detail);
 
 /// <summary>A tela de onde a informação veio.</summary>
 public record Source(string Label, string To);

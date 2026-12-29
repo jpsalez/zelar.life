@@ -93,7 +93,7 @@ Mover `sendMessage` para `frontend/src/api/assistant.ts` e ampliar `Reply`:
 ```ts
 export type AgentAction = { agent: string; summary: string; details: string[]; source?: { label: string; to: string } }
 export type Change = { title: string; before: string; after: string }
-export type Saved = { kind: 'record' | 'note' /* relato */ | 'supply'; title: string; detail: string; mark?: 'offShift' | 'byFamily' }
+export type Saved = { kind: 'record' | 'note' /* relato */ | 'supply'; title: string; detail: string }
 export type Reply = { text: string; saved?: Saved; action?: AgentAction } & (
   | { kind?: undefined }
   | { kind: 'confirm'; change: Change }

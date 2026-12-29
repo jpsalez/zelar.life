@@ -63,7 +63,7 @@ public static class RecordWriter
         {
             var name = UnplannedMedication.NameIn(entry.Data);
             UnplannedMedication.CheckName(name);
-            if (RecordMarks.IsTaken(draft.Status) && !draft.ConfirmDuplicate)
+            if (RecordMarks.IsTaken(draft.Status) && !draft.ConfirmMedication)
             {
                 // Pelo assistente a alergia não impede o relato do que já foi dado: vai no cartão.
                 await UnplannedMedication.RequireConfirmationAsync(
@@ -75,6 +75,14 @@ public static class RecordWriter
         // A fila nunca descarta um registro (contrato 10.4).
         var others = await RecordDoses.OtherRecordsAsync(
             database, userId, patient.Id, dose, draft.ConfirmDuplicate || origin.FromOutbox, cancellationToken);
+        // Pelo assistente não impede o relato: vai no cartão, como a alergia.
+        if (dose?.Plan is MedicationData planned && RecordMarks.IsTaken(draft.Status) && !draft.ConfirmMedication
+            && !origin.FromOutbox && origin.Via != AuditVia.Assistant)
+        {
+            await UnplannedMedication.RequireConfirmationAsync(
+                database, patient, draft.Id, planned, entry.At, cancellationToken);
+        }
+
         var record = await NewRecordAsync(
             database, userId, patient.Id, draft, entry, dose, roles, origin.Via, now, cancellationToken);
         await RecordMarks.MarkAsync(database, record, dose, others, draft.OverLimitReason, origin, cancellationToken);
