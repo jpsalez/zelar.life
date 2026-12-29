@@ -1,0 +1,83 @@
+name: Testar e publicar
+
+on:
+  push:
+    branches: [main, backend]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run build
+
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            tests: >-
+              -method "*.PatientTests.C1*" -method "*.PatientTests.C2*"
+              -method "*.PatientTests.C3*" -method "*.PatientTests.C4*"
+          - part: 2
+            tests: >-
+              -method "*.PatientTests.C*"
+              -method- "*.PatientTests.C1*" -method- "*.PatientTests.C2*"
+              -method- "*.PatientTests.C3*" -method- "*.PatientTests.C4*"
+          # Todo o resto: teste novo nunca fica de fora.
+          - part: 3
+            tests: -method- "*.PatientTests.C*"
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17-trixie
+        env:
+          POSTGRES_USER: zelar
+          POSTGRES_PASSWORD: zelar_dev
+        ports: ["5434:5432"]
+        # Na memória: cada teste cria o próprio banco, e o disco seria o gargalo.
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -U zelar" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.101
+      - run: dotnet run --project backend/tests/Zelar.Tests -- ${{ matrix.tests }}
+
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    needs: [site, api]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: publicar
+    steps:
+      # No servidor, esta chave só executa deploy/publicar.sh, que recebe o commit.
+      - name: Publicar no servidor
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          umask 077
+          echo "$DEPLOY_KEY" > key
+          echo "$DEPLOY_HOST_KEY" > known_hosts
+          ssh -i key -o UserKnownHostsFile=known_hosts -o ServerAliveInterval=30 deploy@zelar.life "$GITHUB_SHA"
