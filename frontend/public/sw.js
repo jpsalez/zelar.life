@@ -30,13 +30,13 @@ self.addEventListener('message', (event) => {
   if (event.data === 'activate') self.skipWaiting()
 })
 
-// Só os arquivos do app vêm do cache. A API, o link público do relatório e as
-// outras origens vão sempre à rede: dado de saúde não entra aqui.
+// Só os arquivos do app vêm do cache. A API, o link público do relatório, o APK
+// e as outras origens vão sempre à rede: dado de saúde não entra aqui.
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== location.origin) return
-  if (/^\/(api|r|health)(\/|$)/.test(url.pathname)) return
+  if (/^\/(api|r|health)(\/|$)|\.apk$/.test(url.pathname)) return
   const cached = request.mode === 'navigate' ? '/index.html' : request
   // Os arquivos são os mesmos para qualquer pedido: o `Vary` do servidor não
   // pode esconder o que está guardado.

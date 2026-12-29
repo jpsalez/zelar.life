@@ -45,7 +45,7 @@ export default function DataPage() {
     reload()
   })
   const download = useAction(async () => {
-    saveFile(
+    await saveFile(
       await exportPatientData(patient.id),
       `dados-${patient.name.toLowerCase().replaceAll(' ', '-')}.json`,
     )

@@ -1,8 +1,10 @@
 # 15 — Offline e app Android
 
 > Implementada depois que o back-end estiver pronto.
+>
+> **Decisão de 29/12/2026:** o primeiro APK usa Capacitor, na pasta `mobile/`, e mostra o site publicado. O que esta spec pede de nativo (notificação, lembrete sem internet, envio com o app fechado, banco cifrado) ainda não está feito.
 
-- **Rota:** `/envios` (caixa de saída); o resto atravessa todas as telas · **Arquivos:** `frontend/src/offline/`, `frontend/src/pages/app/sync/`, `frontend/android/` (Capacitor)
+- **Rota:** `/envios` (caixa de saída); o resto atravessa todas as telas · **Arquivos:** `frontend/src/offline/`, `frontend/src/pages/app/sync/`, `mobile/` (Capacitor)
 - **Quem usa:** quem usa o app Android, em qualquer papel
 - **Casca móvel:** spec 00
 - **Contrato:** seções 7, 8, 10 e 11

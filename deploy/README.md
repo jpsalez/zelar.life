@@ -167,3 +167,22 @@ Em 25/12/2026, com a versão anterior: restauração do `.tar` já decifrado, vo
 - O teto de memória sob carga (1 GB para a API: gerar PDF grande ou muitas fotos de uma vez não foi medido).
 - O service worker sob o Caddy: o certificado do ensaio é próprio e o navegador recusa o script.
 - Fornecedor real de e-mail e push num aparelho. O envio de e-mail foi conferido só com um servidor SMTP local; o assistente, com a chave real, fora do contêiner.
+
+## App Android
+
+O app (`mobile/`, feito com Capacitor) mostra o zelar.life numa janela própria: as telas mudam junto com o site. Gerar outro só quando mudar algo em `mobile/` (nome, ícone, permissões), subindo antes o `versionCode` em `mobile/android/app/build.gradle`.
+
+```bash
+cd mobile
+npm install
+npx cap sync android
+cd android
+export ANDROID_HOME=~/.local/share/android-sdk JAVA_HOME=$(mise where java@temurin-21)
+./gradlew assembleRelease
+cp app/build/outputs/apk/release/app-release.apk ../../frontend/public/zelar.apk
+```
+
+- **Chave de assinatura:** `~/.local/share/zelar-assinatura/`, fora do repositório. Guardar uma cópia em outro lugar: sem ela o celular recusa a atualização e é preciso desinstalar o app.
+- **Convites abrindo no app:** `frontend/public/assetlinks.json` tem a impressão digital da chave e sai em `/.well-known/assetlinks.json`. Se não bater, o convite abre no navegador.
+- **Salvar PDF:** depende da versão do site com `utils/nativeApp.ts`; antes de publicá-la, o botão de baixar não faz nada no app.
+- **Conferir depois de publicar:** `curl https://zelar.life/.well-known/assetlinks.json`, abrir um convite e baixar um PDF pelo celular.

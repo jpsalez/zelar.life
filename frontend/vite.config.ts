@@ -19,7 +19,9 @@ function stampServiceWorker(): Plugin {
         recursive: true,
         withFileTypes: true,
       })
-        .filter((entry) => entry.isFile() && entry.name !== 'sw.js')
+        .filter(
+          (entry) => entry.isFile() && !/^sw\.js$|\.apk$/.test(entry.name),
+        )
         .map((entry) => relative(outDir, join(entry.parentPath, entry.name)))
         .sort()
       const hash = createHash('sha256')

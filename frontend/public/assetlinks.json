@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "life.zelar.app",
+      "sha256_cert_fingerprints": [
+        "67:ED:EC:0D:B9:47:40:A7:19:FE:B4:A5:41:A5:AC:E9:24:FD:12:D1:DC:8F:B2:69:5D:FD:5A:83:32:C7:62:80"
+      ]
+    }
+  }
+]

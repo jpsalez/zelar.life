@@ -6,3 +6,4 @@ TestResults/
 .env
 deploy/copias/
 deploy/modelos/
+mobile/node_modules/

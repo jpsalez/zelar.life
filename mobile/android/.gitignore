@@ -1,0 +1,13 @@
+.gradle/
+.idea/
+build/
+local.properties
+*.apk
+*.iml
+*.jks
+*.keystore
+
+# Gerados pelo `npx cap sync android`
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

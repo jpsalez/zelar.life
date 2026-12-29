@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getDeviceKey, registerDevice, removeDevice } from '../api/devices.ts'
 import { getCurrentUser } from '../api/session.ts'
+import { nativeApp } from '../utils/nativeApp.ts'
 
 // As notificações com o app fechado (Web Push) neste aparelho.
 export type PushState =
@@ -31,12 +32,13 @@ function subscribe(listener: () => void) {
 
 export const usePushState = () => useSyncExternalStore(subscribe, () => state)
 
-const isIOS = () =>
+export const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   // O iPad se apresenta como Mac.
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
-const isInstalled = () =>
+export const isInstalled = () =>
+  nativeApp !== undefined ||
   matchMedia('(display-mode: standalone)').matches ||
   ('standalone' in navigator && navigator.standalone === true)
 

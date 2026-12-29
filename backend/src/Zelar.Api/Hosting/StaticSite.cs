@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.StaticFiles;
+
 namespace Zelar.Api.Hosting;
 
 /// <summary>O front compilado, em <c>wwwroot</c>, servido na mesma origem da API.</summary>
@@ -10,6 +12,8 @@ public static class StaticSite
         + "frame-ancestors 'none'";
 
     private const string Index = "index.html";
+    // Liga o site ao app Android. O servidor de arquivos esconde pastas que começam com ponto.
+    private const string AssetLinks = "/assetlinks.json";
     private static readonly PathString[] ServerPaths = ["/api", "/r", "/health"];
 
     /// <summary>As rotas do app abrem o <c>index.html</c>; as do servidor que não existem seguem 404.</summary>
@@ -21,11 +25,18 @@ public static class StaticSite
             {
                 http.Request.Path = $"/{Index}";
             }
+            else if (http.Request.Path == $"/.well-known{AssetLinks}")
+            {
+                http.Request.Path = AssetLinks;
+            }
 
             return next(http);
         });
+        var contentTypes = new FileExtensionContentTypeProvider();
+        contentTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
         app.UseStaticFiles(new StaticFileOptions
         {
+            ContentTypeProvider = contentTypes,
             OnPrepareResponse = file => Prepare(
                 file.Context.Response,
                 // O Vite põe o hash do conteúdo no nome do que fica em `assets`: nunca muda sob o mesmo endereço.

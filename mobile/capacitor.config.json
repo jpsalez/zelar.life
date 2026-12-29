@@ -1,0 +1,19 @@
+{
+  "appId": "life.zelar.app",
+  "appName": "Zelar",
+  "webDir": "www",
+  "backgroundColor": "#F7F4EF",
+  "server": {
+    "url": "https://zelar.life",
+    "appStartPath": "/assistente",
+    "errorPath": "sem-internet.html"
+  },
+  "android": {
+    "resolveServiceWorkerRequests": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

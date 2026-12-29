@@ -79,6 +79,19 @@ public sealed class StaticSiteTests(SiteApi site) : IClassFixture<SiteApi>
     }
 
     [Theory]
+    [InlineData("/.well-known/assetlinks.json", "application/json")]
+    [InlineData("/zelar.apk", "application/vnd.android.package-archive")]
+    public async Task App_android_e_a_ligacao_com_ele_saem_com_o_tipo_certo(string path, string contentType)
+    {
+        using var client = site.Api.CreateClient();
+
+        var response = await client.GetAsync(path, Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(contentType, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
     [InlineData("/")]
     [InlineData("/hoje")]
     [InlineData("/index.html")]
@@ -149,6 +162,8 @@ public sealed class SiteApi : IDisposable
         File.WriteAllText(Path.Combine(_root, "index.html"), Index);
         File.WriteAllText(Path.Combine(_root, "sw.js"), "// sw");
         File.WriteAllText(Path.Combine(_root, "favicon.png"), "png");
+        File.WriteAllText(Path.Combine(_root, "assetlinks.json"), "[]");
+        File.WriteAllText(Path.Combine(_root, "zelar.apk"), "apk");
         File.WriteAllText(Path.Combine(_root, "assets", "index-0a1b2c3d.js"), "// app");
         Factory = factory;
         Api = factory.CreateIsolated(builder => builder.UseWebRoot(_root));

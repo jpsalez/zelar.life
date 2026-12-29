@@ -28,7 +28,7 @@ export default function ReportDelivery({
     onClearStale()
     try {
       const { blob, name } = await downloadPdf(report.id)
-      saveFile(blob, name ?? 'relatorio.pdf')
+      await saveFile(blob, name ?? 'relatorio.pdf')
     } catch (error) {
       if (!hasCode(error, 'review_required')) throw error
       await onStale((error as Error).message)

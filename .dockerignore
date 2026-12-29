@@ -13,3 +13,4 @@ frontend/dist
 backend/tests
 backend/TestResults
 **/appsettings.Development.json
+mobile
