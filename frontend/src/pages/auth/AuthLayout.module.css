@@ -50,6 +50,10 @@
   justify-self: start;
 }
 
+.wordmark:focus-visible {
+  outline-color: var(--peach);
+}
+
 .pitch {
   display: grid;
   gap: 1.25rem;

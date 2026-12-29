@@ -49,16 +49,15 @@ Depois: agendar a cópia (seção 5) e fazer um ensaio de restauração (seção
 
 ## 3. Atualização
 
-```bash
-cd /opt/zelar && git pull
-cd deploy
-# no .env: ZELAR_VERSION=<novo commit>      (anote o anterior)
-./baixar-modelo-de-vetores.sh   # só uma vez; sem o arquivo, a busca pelo sentido não sobe
-docker compose build app
-./migrar.sh                 # guarda copias/antes-da-migracao-*.dump e aplica as migrações
-docker compose up --detach  # troca a versão; uns segundos fora do ar
-curl -i https://SEU-DOMINIO/health
+**Um push na `main` publica.** O GitHub Actions (`.github/workflows/publicar.yml`) confere o site e roda todos os testes; passando, chama `deploy/publicar.sh` no servidor, que guarda uma cópia do banco, compila, migra, troca a versão e, se a nova não subir, volta para a anterior. No ramo `backend` ele só testa. Andamento: `gh run watch`.
+
+No repositório, dois segredos: `DEPLOY_KEY`, uma chave SSH só para isto, e `DEPLOY_HOST_KEY`, a linha do servidor no `known_hosts`. No servidor, a chave fica no `authorized_keys` presa ao script, sem terminal:
+
 ```
+command="/opt/zelar/deploy/publicar.sh",restrict ssh-ed25519 AAAA... github-actions-publicar
+```
+
+À mão, no servidor: `/opt/zelar/deploy/publicar.sh $(git -C /opt/zelar ls-remote origin main | cut -f1)`.
 
 O site aberto no navegador das pessoas percebe a versão nova e oferece "Atualizar".
 

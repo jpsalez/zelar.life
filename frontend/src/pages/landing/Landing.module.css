@@ -7,7 +7,7 @@
 }
 
 :global(html):has(.page) {
-  scroll-padding-top: 2.5rem;
+  scroll-padding-top: 4.5rem;
 }
 
 .wrap {

@@ -4,9 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Com &&: dentro de um if, o set -e não vale. O endereço público confere também o Caddy.
 use_version() {
-  sed -i "s/^ZELAR_VERSION=.*/ZELAR_VERSION=$1/" .env
-  docker compose up --detach --wait --wait-timeout 180
+  sed -i "s/^ZELAR_VERSION=.*/ZELAR_VERSION=$1/" .env \
+    && docker compose up --detach --wait --wait-timeout 180 \
+    && docker compose restart caddy \
+    && curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 3 --retry-all-errors \
+      "https://$(sed -n 's/^ZELAR_DOMAIN=//p' .env)/health"
 }
 
 # Numa função: o bash lê o script inteiro antes que o git o troque.
@@ -22,17 +26,23 @@ publish() {
 
   previous=$(sed -n 's/^ZELAR_VERSION=//p' .env)
   version=$(git rev-parse --short HEAD)
+  if [ "$previous" = "$version" ]; then
+    use_version "$version"
+    echo "Já estava no ar: $version"
+    exit
+  fi
+
+  docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
   [ -f modelos/embeddinggemma-300M-Q8_0.gguf ] || ./baixar-modelo-de-vetores.sh
   ZELAR_VERSION=$version docker compose build app
   ZELAR_VERSION=$version ./migrar.sh
 
   if ! use_version "$version"; then
-    docker compose logs --tail 40 app
+    docker compose logs --tail 40 app || true
     echo "A versão $version não subiu. Voltando para a $previous." >&2
     use_version "$previous"
     exit 1
   fi
-  docker compose restart caddy # relê o Caddyfile
   echo "No ar: $version"
   exit
 }
