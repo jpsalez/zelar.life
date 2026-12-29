@@ -311,12 +311,16 @@ async function openShifts({ carla, joana, sueli }, P) {
 }
 
 async function handOff({ joana, sueli }, P, shiftId) {
-  const id = randomUUID()
   await call(sueli, 'POST', `${P}/shifts/${shiftId}/end`, {
     endedAt: iso(currentStart),
     createdAt: iso(Date.now()),
-    handoff: { id, note: 'Noite agitada no começo, depois dormiu bem. O colírio está no fim: pedi na Reposição.' },
+    handoff: {
+      id: randomUUID(),
+      note: 'Noite agitada no começo, depois dormiu bem. O colírio está no fim: pedi na Reposição.',
+    },
   })
+  // O servidor pode ter encerrado o turno antes: aí a passagem fica com o id dele.
+  const { id } = await call(joana, 'GET', `${P}/handoffs/to-receive`)
   await call(joana, 'POST', `${P}/handoffs/${id}/read`, { readAt: iso(Date.now()) })
 }
 

@@ -2,7 +2,7 @@
 
 ## RETOMAR AQUI: 28/12/2026, 16h40
 
-**Prevalece sobre tudo abaixo.** O site está no ar em https://zelar.life, com dados fictícios, no commit `4dd1774` da `main`. Os ajustes da próxima versão estão no ramo `backend`, até `25f771b`: 5 commits **sem push**. Nada vai para a VPS nem para a `main` sem o usuário dizer "publica".
+**Prevalece sobre tudo abaixo.** No ar em https://zelar.life desde 29/12/2026, com a página de apresentação na raiz, o app Android em `/zelar.apk` e dados fictícios novos (contas de exemplo, senha combinada com o usuário). **Um push na `main` testa e publica sozinho** (`deploy/README.md`, seção 3); no ramo `backend`, só testa. Nada vai para a `main` sem o usuário pedir. As linhas abaixo que dizem "local, sem commit" sobre o app e a apresentação são anteriores a isso. Para dados frescos: apagar o esquema (com cópia antes), `migrar.sh`, `docker compose up --detach` e `backend/tests/semear-dev.mjs`.
 
 **Pronto para a próxima versão**
 - **Modelos por tarefa:** conversa e relatório no Sonnet 5.6, receita no Opus 5.6, resumo da passagem no Haiku 5.5 (`AiOptions`). No ar ainda está tudo no Opus.

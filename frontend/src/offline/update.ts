@@ -1,7 +1,10 @@
+import { getCurrentUser } from '../api/session.ts'
 import { onReconnect } from './network.ts'
 
 // A versão nova do app fica à espera até a pessoa aceitar (spec 15); fechando
-// todas as abas, ela entra sozinha na próxima abertura.
+// todas as abas, ela entra sozinha na próxima abertura. Sem conta, na apresentação
+// e no login, não há onde aceitar nem trabalho a perder: ela entra na hora.
+const OUTSIDE = ['/', '/apresentacao', '/entrar']
 let waiting: ServiceWorker | null = null
 const listeners = new Set<() => void>()
 
@@ -22,6 +25,7 @@ function watch(registration: ServiceWorkerRegistration) {
     if (!registration.waiting || !navigator.serviceWorker.controller) return
     waiting = registration.waiting
     listeners.forEach((listener) => listener())
+    if (!getCurrentUser() && OUTSIDE.includes(location.pathname)) applyUpdate()
   }
   offer()
   registration.addEventListener('updatefound', () =>
