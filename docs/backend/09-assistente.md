@@ -62,6 +62,7 @@ type Message = {
   action?: AgentAction                     // { agent, summary, details, source? }
   emergency?: { id: string }               // o front abre a tela de emergência
   invitationCode?: string                  // só na resposta do confirm de um convite; não é guardado
+  invitationEmailed?: true                 // o servidor já mandou esse convite por e-mail
   tool?: string                            // a ferramenta da proposta (confirm e rewrite)
   resolved?: string                        // confirmed | cancelled | undone | opção escolhida | sent
 } & (

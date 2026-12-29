@@ -208,6 +208,22 @@ public sealed class ConfirmedEmailTests : IDisposable
         Assert.Equal(1, patients.GetArrayLength());
     }
 
+    [Fact]
+    public async Task Without_an_email_provider_the_invitation_is_not_said_to_be_emailed()
+    {
+        using var api = _factory.CreateIsolated(_ => { });
+        var (owner, _) = await SignUpAsync(api, "dona@exemplo.com");
+        var patient = await ReadAsync(await owner.PostAsJsonAsync("/api/v1/patients", NewPatient(), Cancellation));
+
+        var invitation = await ReadAsync(await owner.PostAsJsonAsync(
+            $"/api/v1/patients/{patient.GetProperty("id").GetString()}/invitations",
+            new { name = "Joana", relation = "Cuidadora", contact = "joana@exemplo.com", roles = new[] { "caregiver" } },
+            Cancellation));
+
+        Assert.False(invitation.GetProperty("emailed").GetBoolean());
+        Assert.NotEmpty(invitation.GetProperty("code").GetString()!);
+    }
+
     private WebApplicationFactory<Program> CreateApi(bool required) =>
         _factory.CreateIsolated(builder => builder
             .UseSetting(EmailConfirmation.Required, required.ToString())

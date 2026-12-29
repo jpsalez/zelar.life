@@ -731,6 +731,8 @@ Computador
 
 **3. Criar conta direto:** mesmos campos, sem o quadro do convite. Depois: "Cadastrar um paciente" ou "Estou esperando um convite".
 
+**Termos e Política:** os dois nomes abrem o texto num diálogo por cima do cadastro; tocar neles não marca o aceite. A Política abre também no consentimento do paciente. O texto fica em `frontend/src/components/legal/legalTexts.ts` e só promete o que o sistema faz.
+
 **Regras:** senha com mínimo de 8 caracteres e botão 👁, sem regras complicadas; "Esqueci a senha" manda link por e-mail que vale 1 h; convite expirado ou usado mostra "Peça um novo para [nome]"; a mensagem de erro não diz se o problema é o e-mail ou a senha; bloqueio de 15 min após 5 erros.
 
 **Estados:** entrando, erro de conexão, convite inválido.

@@ -8,9 +8,9 @@ import styles from './InviteReady.module.css'
 
 type InviteReadyProps = { invitation: Invitation; onClose: () => void }
 
-// Tela própria do convite pronto: falta só mandar o link.
+// Tela própria do convite pronto: se o Zelar não o mandou por e-mail, falta mandar o link.
 export default function InviteReady({
-  invitation: { name, contact, roles, code, expiresAt },
+  invitation: { name, contact, roles, code, expiresAt, emailed },
   onClose,
 }: InviteReadyProps) {
   const { patient, user, callEmergency } = useAppContext()
@@ -53,7 +53,11 @@ export default function InviteReady({
         </button>
         <Check className={styles.check} size={44} aria-hidden />
         <h2 id={titleId}>O convite de {firstName({ name })} está pronto.</h2>
-        <p>Falta só mandar o link</p>
+        <p>
+          {emailed
+            ? `Vai por e-mail para ${contact}`
+            : 'Falta só mandar o link'}
+        </p>
       </div>
       <dl className={`card ${styles.receipt}`}>
         <div>
@@ -65,14 +69,26 @@ export default function InviteReady({
           <dd>{formatDay(expiresAt)}</dd>
         </div>
       </dl>
-      <p className={styles.note}>Quando aceitar, aparece na equipe.</p>
+      <p className={styles.note}>
+        {emailed && 'Se o e-mail não chegar, mande o link. '}Quando aceitar,
+        aparece na equipe.
+      </p>
       <p role="status" className={styles.note}>
         {copied}
       </p>
       <div className={styles.actions}>
-        <a href={sendHref} target="_blank" rel="noreferrer" className="button">
-          {contact.includes('@') ? 'Mandar por e-mail' : 'Mandar pelo WhatsApp'}
-        </a>
+        {!emailed && (
+          <a
+            href={sendHref}
+            target="_blank"
+            rel="noreferrer"
+            className="button"
+          >
+            {contact.includes('@')
+              ? 'Mandar por e-mail'
+              : 'Mandar pelo WhatsApp'}
+          </a>
+        )}
         <button
           type="button"
           className="button button-secondary"

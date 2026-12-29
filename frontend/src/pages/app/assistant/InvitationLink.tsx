@@ -2,13 +2,16 @@ import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import styles from './Assistant.module.css'
 
+type InvitationLinkProps = { code: string; emailed?: boolean }
+
 // O link do convite criado pelo Assistente: o código só aparece agora.
-export default function InvitationLink({ code }: { code: string }) {
+export default function InvitationLink({ code, emailed }: InvitationLinkProps) {
   const [copied, setCopied] = useState('')
   const link = `${location.origin}/convite/${code}`
 
   return (
     <section className={styles.card}>
+      {emailed && <p>O convite vai por e-mail. Se não chegar, mande o link:</p>}
       <p className={styles.quote}>{link}</p>
       <div className={styles.actions}>
         {/* Fora de contexto seguro não há `clipboard`. */}

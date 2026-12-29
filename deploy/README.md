@@ -12,7 +12,7 @@ Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 | Domínio, com o registro A apontando para o servidor. **Sem AAAA por enquanto** (ver seção 2) | HTTPS automático | não publica |
 | Destino das cópias, fora do servidor (um armazenamento de objetos ou outra máquina), guardando 30 dias | cópia diária | a cópia fica só na máquina, por 7 dias |
 | Chave do Claude | assistente, leitura de receita, texto dos relatórios | respondem indisponível |
-| Fornecedor de e-mail com SMTP (`EMAIL_*`) | nova senha, confirmação de e-mail e emergência sem resposta em 2 min | **a rota de nova senha responde 503** e ninguém recupera a conta; o e-mail da emergência não sai; `REQUIRE_CONFIRMED_EMAIL` fica `false`; quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
+| Fornecedor de e-mail com SMTP (`EMAIL_*`) | nova senha, confirmação de e-mail, convite por e-mail e emergência sem resposta em 2 min | **a rota de nova senha responde 503** e ninguém recupera a conta; o e-mail da emergência não sai; o convite sai só pelo link, que a pessoa manda; `REQUIRE_CONFIRMED_EMAIL` fica `false`; quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
 | Chaves de notificação (`./gerar-chaves-push.sh`, de graça) | avisos com o app fechado, no navegador e no app instalado pela tela de início | só a Caixa de entrada dentro do app |
 | Modelo de voz (`./baixar-modelo-de-voz.sh`, de graça) | falar em vez de digitar | falar responde "não deu para entender"; o resto funciona |
 | Modelo de vetores (`./baixar-modelo-de-vetores.sh`, de graça) | busca do assistente pelo sentido | a busca fica só por palavras; o resto funciona |

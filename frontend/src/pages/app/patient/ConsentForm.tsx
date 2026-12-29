@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Consent, ConsentInput } from '../../../api/patient.ts'
 import ChoiceGroup from '../../../components/ChoiceGroup.tsx'
+import LegalLink from '../../../components/legal/LegalLink.tsx'
 import FormError from '../../../components/FormError.tsx'
 import { useFormSubmit } from '../../../hooks/useFormSubmit.ts'
 import form from '../plan/PlanForm.module.css'
@@ -40,11 +41,11 @@ export default function ConsentForm({
 
   return (
     <form className={styles.step} onSubmit={handleSubmit}>
-      <p className={styles.soft}>
+      <div className={styles.soft}>
         Para cuidar de {patientName} pelo Zelar, guardamos dados de saúde,
         remédios, registros do dia e contatos. Dá para ver, corrigir e apagar
-        quando quiser.
-      </p>
+        quando quiser. Leia a <LegalLink document="privacy" />.
+      </div>
       <ChoiceGroup
         label="Quem está consentindo?"
         options={[

@@ -1,0 +1,28 @@
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.text {
+  display: grid;
+  gap: var(--space-5);
+  padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+  color: var(--ink-soft);
+  font-size: var(--text-body-small);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.text h3 {
+  margin-bottom: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+}

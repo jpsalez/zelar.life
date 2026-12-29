@@ -30,6 +30,24 @@ public sealed partial class PatientTests
         Assert.Empty((await GetAsync(team.Owner, Route(team.PatientId, "invitations"))).AsArray());
     }
 
+    [Fact]
+    public async Task Convite_por_email_pelo_cartao_so_sai_depois_da_confirmacao()
+    {
+        var team = await TeamAsync();
+        var card = await ProposeAsync(
+            team.Owner, team.PatientId, "propose_access_change", AccessInput("invite", contact: "joana@exemplo.com"));
+        await SendQueuedEmailsAsync();
+        Assert.DoesNotContain(_emails.Messages, message => message.To == "joana@exemplo.com");
+
+        var confirmed = await ReadAsync(await ConfirmProposalAsync(team.Owner, team.PatientId, card));
+        await ReadAsync(await ConfirmProposalAsync(team.Owner, team.PatientId, card));
+        await SendQueuedEmailsAsync();
+
+        Assert.True(confirmed["invitationEmailed"]!.GetValue<bool>());
+        var sent = Assert.Single(_emails.Messages, message => message.To == "joana@exemplo.com");
+        Assert.Contains($"/convite/{Text(confirmed, "invitationCode")}", sent.Body);
+    }
+
     [Theory]
     [InlineData("roles")]
     [InlineData("remove")]
@@ -108,15 +126,16 @@ public sealed partial class PatientTests
         Assert.Contains("question_answered", await NoticeKindsAsync(team.Caregiver));
     }
 
-    private static object AccessInput(string operation, string id = "", string[]? roles = null) => new
-    {
-        operation,
-        memberOrInviteId = id,
-        name = "Joana Silva",
-        relation = "Cuidadora",
-        contact = "(11) 97777-8899",
-        roles = roles ?? ["caregiver"],
-    };
+    private static object AccessInput(
+        string operation, string id = "", string[]? roles = null, string contact = "(11) 97777-8899") => new
+        {
+            operation,
+            memberOrInviteId = id,
+            name = "Joana Silva",
+            relation = "Cuidadora",
+            contact,
+            roles = roles ?? ["caregiver"],
+        };
 
     private static object MessageInput(string kind, string original, string rewritten, string questionId = "") =>
         new { kind, questionId, original, rewritten };

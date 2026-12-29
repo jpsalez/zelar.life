@@ -104,7 +104,7 @@
   background: var(--linen);
 }
 
-.panel input {
+.panel input:not([type="checkbox"]) {
   min-height: 4rem;
   border: 2px solid var(--field-border);
   border-radius: var(--radius-large);

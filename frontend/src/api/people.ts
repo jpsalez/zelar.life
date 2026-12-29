@@ -22,6 +22,7 @@ export type Invitation = {
   expiresAt: string
   expired: boolean
   code?: string | null // só ao criar e ao reenviar
+  emailed: boolean // o Zelar já mandou o link por e-mail
 }
 
 export type InvitationInput = Pick<

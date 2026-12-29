@@ -35,6 +35,7 @@ public sealed partial class PatientTests : IDisposable
             .ConfigureTestServices(services => services
                 .AddSingleton<TimeProvider>(_clock)
                 .AddSingleton<IAssistantModel>(_model)
+                .AddSingleton<IEmailSender>(_emails)
                 .AddSingleton<ITranscriber>(_transcriber)
                 .AddSingleton<IEmbedder>(_embedder)
                 .AddSingleton<IAssistantTool>(_tool))

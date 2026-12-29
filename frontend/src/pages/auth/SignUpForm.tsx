@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useHomePath } from '../../hooks/useHomePath.ts'
 import { signUp } from '../../api/auth.ts'
+import LegalLink from '../../components/legal/LegalLink.tsx'
 import FormError from '../../components/FormError.tsx'
 import PasswordField from '../../components/PasswordField.tsx'
 import TextField from '../../components/TextField.tsx'
@@ -70,10 +71,20 @@ export default function SignUpForm({ inviteCode }: SignUpFormProps) {
         hint="Pelo menos 8 caracteres."
         required
       />
-      <label className={styles.checkbox}>
-        <input type="checkbox" name="terms" required />
-        Li e aceito os Termos de Uso e a Política de Privacidade
-      </label>
+      {/* Os textos ficam fora do <label>: tocar neles não é aceitar. */}
+      <div className={styles.checkbox}>
+        <input
+          type="checkbox"
+          id="terms"
+          name="terms"
+          aria-label="Li e aceito os Termos de Uso e a Política de Privacidade"
+          required
+        />
+        <div>
+          <label htmlFor="terms">Li e aceito</label> os{' '}
+          <LegalLink document="terms" /> e a <LegalLink document="privacy" />
+        </div>
+      </div>
       <FormError message={error} />
       <button className="button" disabled={pending}>
         {pending ? 'Criando conta…' : submitLabel}

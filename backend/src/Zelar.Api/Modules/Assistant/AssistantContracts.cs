@@ -115,6 +115,10 @@ public record Message : ReplyBody
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? InvitationCode { get; init; }
 
+    /// <summary>Se o Zelar mandou esse convite por e-mail.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InvitationEmailed { get; init; }
+
     public static Message Of(AssistantMessage message) =>
         JsonSerializer.Deserialize<Message>(message.Reply!, ApiJson.Options)! with
         {

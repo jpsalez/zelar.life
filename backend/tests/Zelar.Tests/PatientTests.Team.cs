@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
 using Zelar.Api.Modules.Patients;
@@ -32,6 +34,78 @@ public sealed partial class PatientTests
         await AssertErrorAsync(
             await anonymous.PostAsync($"{InviteRoute(invitation)}/accept", null, Cancellation),
             HttpStatusCode.Unauthorized, "unauthenticated");
+    }
+
+    [Fact]
+    public async Task Invitation_to_an_email_is_sent_with_the_current_link_and_to_a_phone_is_not()
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+
+        var byPhone = await InviteAsync(owner, patientId);
+        var byEmail = await InviteAsync(owner, patientId, "joana@exemplo.com");
+        var resent = await ReadAsync(await ResendAsync(owner, patientId, byEmail));
+        await SendQueuedEmailsAsync();
+
+        Assert.False(byPhone["emailed"]!.GetValue<bool>());
+        Assert.True(byEmail["emailed"]!.GetValue<bool>());
+        Assert.True(resent["emailed"]!.GetValue<bool>());
+        var sent = _emails.Messages.Where(message => message.Subject == "Convite para o Zelar").ToList();
+        Assert.All(sent, message => Assert.Equal("joana@exemplo.com", message.To));
+        Assert.Equal(2, sent.Count);
+        Assert.Contains($"/convite/{resent["code"]}\n", sent[^1].Body);
+    }
+
+    [Fact]
+    public async Task Repeated_creation_does_not_email_the_invitation_again()
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        var body = NewInvitation("joana@exemplo.com");
+        body["id"] = Guid.CreateVersion7();
+
+        await ReadAsync(await owner.PostAsJsonAsync(Route(patientId, "invitations"), body, Cancellation));
+        var again = await ReadAsync(await owner.PostAsJsonAsync(Route(patientId, "invitations"), body, Cancellation));
+        await SendQueuedEmailsAsync();
+
+        Assert.False(again["emailed"]!.GetValue<bool>());
+        Assert.Single(_emails.Messages, message => message.To == "joana@exemplo.com");
+    }
+
+    [Theory]
+    [InlineData("Ganhe em golpe.com")]
+    [InlineData("Veja http://golpe")]
+    [InlineData("Dona\nMaria")]
+    public async Task Invitation_with_a_link_in_the_name_is_not_emailed(string nickname)
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        await SetNicknameAsync(patientId, nickname);
+
+        var invitation = await InviteAsync(owner, patientId, "joana@exemplo.com");
+
+        Assert.False(invitation["emailed"]!.GetValue<bool>());
+        Assert.NotEmpty(Text(invitation, "code"));
+    }
+
+    [Fact]
+    public async Task After_twenty_invitations_in_a_day_the_link_is_still_given_but_not_emailed()
+    {
+        var (owner, _) = await SignUpAsync();
+        var patientId = await CreatePatientAsync(owner);
+        var invitation = await InviteAsync(owner, patientId, "joana@exemplo.com");
+        for (var resends = 0; resends < 19; resends++)
+        {
+            Assert.True((await ReadAsync(await ResendAsync(owner, patientId, invitation)))["emailed"]!.GetValue<bool>());
+        }
+
+        var refused = await ReadAsync(await ResendAsync(owner, patientId, invitation));
+
+        Assert.False(refused["emailed"]!.GetValue<bool>());
+        Assert.NotEmpty(Text(refused, "code"));
+        _clock.Now = _clock.Now.AddDays(1).AddSeconds(1);
+        await SignInAsync(owner, _accounts[^1].Email);
+        Assert.True((await ReadAsync(await ResendAsync(owner, patientId, invitation)))["emailed"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -511,6 +585,9 @@ public sealed partial class PatientTests
             await Task.Delay(10, timeout.Token);
         }
     });
+
+    private Task SendQueuedEmailsAsync() =>
+        _api.Services.GetRequiredService<EmailQueue>().SendPendingAsync(Cancellation);
 
     private static string InviteRoute(JsonNode invitation) => $"/api/v1/invitations/{invitation["code"]}";
 

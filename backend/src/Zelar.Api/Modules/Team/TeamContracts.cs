@@ -48,13 +48,16 @@ public record InvitationRequest(
 
 /// <summary>O código só existe na resposta de criar e de reenviar: o servidor guarda apenas o hash.</summary>
 /// <param name="Status">Na lista, só pendente ou vencido; a criação reenviada pode trazer um já respondido.</param>
+/// <param name="Emailed">Se o Zelar mandou o link por e-mail; falso na lista.</param>
 public record InvitationResponse(
     Guid Id, string Name, string Relation, Role[] Roles, string Contact, DateTimeOffset SentAt,
-    DateTimeOffset ExpiresAt, bool Expired, InvitationStatus Status, string? Code)
+    DateTimeOffset ExpiresAt, bool Expired, InvitationStatus Status, string? Code, bool Emailed)
 {
-    public static InvitationResponse From(Invitation invitation, DateTimeOffset now, string? code = null) => new(
+    public static InvitationResponse From(
+        Invitation invitation, DateTimeOffset now, string? code = null, bool emailed = false) => new(
         invitation.Id, invitation.Name, invitation.Relation, invitation.Roles, invitation.Contact, invitation.SentAt,
-        invitation.ExpiresAt, invitation.ExpiresAt <= now, invitation.StatusAt(now), code);
+        invitation.ExpiresAt, invitation.ExpiresAt <= now, invitation.StatusAt(now), code,
+        emailed);
 }
 
 public enum InvitationStatus

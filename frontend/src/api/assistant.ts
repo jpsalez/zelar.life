@@ -29,6 +29,7 @@ export type Reply = {
   action?: AgentAction
   emergency?: { id: string }
   invitationCode?: string // só na resposta da confirmação de um convite
+  invitationEmailed?: boolean // o Zelar já mandou o link por e-mail
   reportId?: string // o relatório que a confirmação gerou
 } & (
   | { kind?: undefined; resolved?: 'undone' }

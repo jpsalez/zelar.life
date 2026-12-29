@@ -25,7 +25,8 @@ type ConfirmCardProps = {
 // Nada é salvo antes do toque em Confirmar.
 export default function ConfirmCard({ message, onReplace }: ConfirmCardProps) {
   const { patient } = useAppContext()
-  const { id, change, resolved, invitationCode, reportId } = message
+  const { id, change, resolved, invitationCode, invitationEmailed, reportId } =
+    message
   const answer = useAction(async (send: typeof confirmChange) => {
     onReplace(await send(patient.id, id))
   })
@@ -45,7 +46,9 @@ export default function ConfirmCard({ message, onReplace }: ConfirmCardProps) {
     return (
       <>
         <Outcome>{OUTCOMES[resolved]}</Outcome>
-        {invitationCode && <InvitationLink code={invitationCode} />}
+        {invitationCode && (
+          <InvitationLink code={invitationCode} emailed={invitationEmailed} />
+        )}
       </>
     )
   }

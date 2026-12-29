@@ -103,21 +103,24 @@ public static class InvitationEndpoints
 
     private static async Task<IResult> CreateAsync(
         Guid patientId, InvitationRequest request, ClaimsPrincipal principal, ZelarDbContext database,
-        TimeProvider clock, CancellationToken cancellationToken)
+        InvitationEmail email, TimeProvider clock, CancellationToken cancellationToken)
     {
         var (invitation, code) = await InvitationWriter.CreateAsync(
             database, principal.UserId(), patientId, request, clock, cancellationToken);
+        var emailed = await email.SendAsync(invitation.Id, code);
         return Results.Json(
-            InvitationResponse.From(invitation, clock.GetUtcNow(), code), statusCode: StatusCodes.Status201Created);
+            InvitationResponse.From(invitation, clock.GetUtcNow(), code, emailed),
+            statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<InvitationResponse> ResendAsync(
-        Guid patientId, Guid id, ClaimsPrincipal principal, ZelarDbContext database, TimeProvider clock,
-        CancellationToken cancellationToken)
+        Guid patientId, Guid id, ClaimsPrincipal principal, ZelarDbContext database, InvitationEmail email,
+        TimeProvider clock, CancellationToken cancellationToken)
     {
         var (invitation, code) = await InvitationWriter.ResendAsync(
             database, principal.UserId(), patientId, id, clock, cancellationToken);
-        return InvitationResponse.From(invitation, clock.GetUtcNow(), code);
+        var emailed = await email.SendAsync(id, code);
+        return InvitationResponse.From(invitation, clock.GetUtcNow(), code, emailed);
     }
 
     private static async Task<IResult> CancelAsync(

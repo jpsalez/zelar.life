@@ -2,11 +2,13 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
+using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>"Confirmar" e "Cancelar" do cartão, só por quem recebeu a proposta. O modelo não chega aqui.</summary>
-public class ProposalAnswers(ZelarDbContext database, IEnumerable<IAssistantTool> tools, TimeProvider clock)
+public class ProposalAnswers(
+    ZelarDbContext database, IEnumerable<IAssistantTool> tools, InvitationEmail email, TimeProvider clock)
 {
     private const string Confirmed = "confirmed";
     public const string Sent = "sent";
@@ -43,7 +45,11 @@ public class ProposalAnswers(ZelarDbContext database, IEnumerable<IAssistantTool
         reply.Reply = (card with { Resolved = resolved, ReportId = applied.ReportId }).ToJson();
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Message.Of(reply) with { InvitationCode = applied.InvitationCode };
+        return Message.Of(reply) with
+        {
+            InvitationCode = applied.InvitationCode,
+            InvitationEmailed = await email.SendAsync(applied.EntityId, applied.InvitationCode),
+        };
     }
 
     public async Task<Message> CancelAsync(

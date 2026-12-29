@@ -52,6 +52,7 @@ builder.Services.AddSingleton<EmailConfirmation>();
 builder.Services.AddSingleton<AuthLimit>();
 builder.Services.AddExternalServices(builder.Configuration);
 builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddScoped<InvitationEmail>();
 builder.Services.AddSingleton<IFileStore, DiskFileStore>();
 builder.Services.AddSingleton<PushBell>();
 builder.Services.AddSingleton<EmailBell>();
