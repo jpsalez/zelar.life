@@ -1,11 +1,7 @@
+import logo from '../assets/logo.webp'
 import styles from './Logo.module.css'
-import LogoMark from './LogoMark.tsx'
 
+// As letras são claras: só para fundo escuro.
 export default function Logo() {
-  return (
-    <span className={styles.logo}>
-      <LogoMark className={styles.mark} />
-      Zelar
-    </span>
-  )
+  return <img src={logo} alt="Zelar" className={styles.logo} />
 }

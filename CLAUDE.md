@@ -13,7 +13,7 @@ Assistente de IA para o cuidado de idosos. Back-end C# (ASP.NET Core + EF Core),
 
 ## Paleta (vale para todas as telas)
 
-Paleta W1: neutros quentes (70 a 90%: linho `--linen` #F7F4EF de fundo, `--white` #FDFBF8 de cartão, `--rule` #E6E0D8, `--field-border` #CFC6BC), azul-mirtilo (`--ink` #2F3A55: menu lateral, botão principal, títulos; `--blue` #44506F: item ativo e foco) e argila só para a linha "Agora" da Escala (`--clay`, `--clay-text`) e pequenos toques (`--peach` #EDBFAB: botão "Fiz", sinal de feito, luz da logo). Texto de apoio `--ink-soft` #5A5E70 e `--gray` #6C6F7B. Vermelho só para emergência; verde (`--done`) e âmbar (`--warning`) só para estados. Contraste de texto mínimo 4,5:1.
+Paleta W1: neutros quentes (70 a 90%: linho `--linen` #F7F4EF de fundo, `--white` #FDFBF8 de cartão, `--rule` #E6E0D8, `--field-border` #CFC6BC), azul-mirtilo (`--ink` #2F3A55: menu lateral, botão principal, títulos; `--blue` #44506F: item ativo e foco) e argila só para a linha "Agora" da Escala (`--clay`, `--clay-text`) e pequenos toques (`--peach` #EDBFAB: botão "Fiz", sinal de feito). Texto de apoio `--ink-soft` #5A5E70 e `--gray` #6C6F7B. Vermelho só para emergência; verde (`--done`) e âmbar (`--warning`) só para estados. Contraste de texto mínimo 4,5:1.
 
 Cada cor tem um papel só (a referência visual são as imagens em `prototipos/telas/` e o arquivo "New File 3" do Penpot):
 - **Linho** é o fundo das telas, folhas e diálogos; **cartão** (#FDFBF8) é de campos, cartões e menus flutuantes; **rosado** (#F1E7E3) é de respostas rápidas, trilho do seletor, linha selecionada, rosto com iniciais e avisos informativos.

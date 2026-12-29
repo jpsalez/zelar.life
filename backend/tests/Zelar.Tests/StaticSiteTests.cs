@@ -66,7 +66,7 @@ public sealed class StaticSiteTests(SiteApi site) : IClassFixture<SiteApi>
     [Theory]
     [InlineData("/index.html", "no-cache")]
     [InlineData("/sw.js", "no-cache")]
-    [InlineData("/favicon.svg", "no-cache")]
+    [InlineData("/favicon.png", "no-cache")]
     [InlineData("/assets/index-0a1b2c3d.js", "public, max-age=31536000, immutable")]
     public async Task So_arquivo_com_hash_no_nome_fica_em_cache_longo(string path, string cacheControl)
     {
@@ -148,7 +148,7 @@ public sealed class SiteApi : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "assets"));
         File.WriteAllText(Path.Combine(_root, "index.html"), Index);
         File.WriteAllText(Path.Combine(_root, "sw.js"), "// sw");
-        File.WriteAllText(Path.Combine(_root, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+        File.WriteAllText(Path.Combine(_root, "favicon.png"), "png");
         File.WriteAllText(Path.Combine(_root, "assets", "index-0a1b2c3d.js"), "// app");
         Factory = factory;
         Api = factory.CreateIsolated(builder => builder.UseWebRoot(_root));

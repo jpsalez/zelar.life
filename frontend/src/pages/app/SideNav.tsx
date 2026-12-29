@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import Logo from '../../components/Logo.tsx'
-import LogoMark from '../../components/LogoMark.tsx'
+import logoMark from '../../assets/logo-mark.webp'
 import NavItem from './NavItem.tsx'
 import { HOTBAR_SCREENS, type NavGroup, SCREENS } from './navigation.ts'
 import styles from './SideNav.module.css'
@@ -43,7 +43,7 @@ export default function SideNav({
           <span className={styles.logo}>
             <Logo />
           </span>
-          <LogoMark className={styles.mark} />
+          <img src={logoMark} alt="Zelar" className={styles.mark} />
         </div>
         <div
           className={`${styles.switch} ${styles.item}`}
