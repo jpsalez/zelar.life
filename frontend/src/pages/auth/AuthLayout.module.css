@@ -44,8 +44,10 @@
   position: relative;
 }
 
+/* Só a logo é clicável, não a linha toda. */
 .wordmark {
   display: flex;
+  justify-self: start;
 }
 
 .pitch {

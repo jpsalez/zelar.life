@@ -1,0 +1,92 @@
+.scene {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.voice,
+.record {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  box-shadow: 0 1rem 2.5rem -0.75rem
+    color-mix(in srgb, var(--veil) 35%, transparent);
+}
+
+.voice {
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--linen);
+  font-weight: 500;
+  animation: arrive 0.6s var(--ease-out) 0.9s backwards;
+}
+
+.mic,
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+.mic {
+  background: var(--blue);
+}
+
+.wave {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.wave i {
+  width: 3px;
+  border-radius: 3px;
+  background: var(--peach);
+  animation: speak 0.55s ease-in-out 5 alternate;
+}
+
+/* O registro nasce da fala: só chega quando ela termina. */
+.record {
+  margin-left: var(--space-10);
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--ink-soft);
+  line-height: 1.35;
+  animation: arrive 0.6s var(--ease-out) 2.5s backwards;
+}
+
+.record strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.check {
+  background: var(--peach);
+  color: var(--ink);
+  animation: pop 0.45s var(--ease-out) 2.85s backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.96);
+  }
+}
+
+@keyframes speak {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}

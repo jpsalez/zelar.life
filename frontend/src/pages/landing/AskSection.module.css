@@ -1,0 +1,27 @@
+.talk {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xlarge);
+  background: var(--white);
+  font-size: var(--text-lead);
+}
+
+.talk span {
+  display: block;
+}
+
+.talk dd {
+  margin: 0;
+}
+
+.talk dt {
+  justify-self: end;
+  max-width: 28ch;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--ink);
+  color: var(--linen);
+}

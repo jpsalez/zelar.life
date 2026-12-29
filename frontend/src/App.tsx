@@ -26,6 +26,7 @@ import InviteSignUp from './pages/auth/InviteSignUp.tsx'
 import SignIn from './pages/auth/SignIn.tsx'
 import SignUp from './pages/auth/SignUp.tsx'
 import UnconfirmedEmail from './pages/auth/UnconfirmedEmail.tsx'
+import Home from './pages/landing/Home.tsx'
 
 export default function App() {
   const emailHeld = useSyncExternalStore(subscribeEmailHeld, isEmailHeld)
@@ -51,6 +52,8 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/apresentacao" element={<Home />} />
       <Route element={<AuthLayout />}>
         <Route path="/entrar" element={<SignIn />} />
         <Route path="/cadastro" element={<SignUp />} />

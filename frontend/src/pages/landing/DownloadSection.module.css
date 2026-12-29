@@ -1,0 +1,46 @@
+.phone {
+  width: min(70vw, 17rem);
+  height: auto;
+  margin-inline: auto;
+  border-radius: 2rem;
+}
+
+.primary {
+  background: var(--linen);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .primary:global(.button):hover {
+    background: var(--white);
+  }
+}
+
+.secondary {
+  border: 1px solid var(--on-ink-soft);
+}
+
+.account {
+  color: var(--on-ink-soft);
+}
+
+.code {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  max-width: 26rem;
+  margin: 0;
+  color: var(--on-ink-soft);
+}
+
+.code svg {
+  flex-shrink: 0;
+  width: 7rem;
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 var(--space-6) var(--space-6);
+}

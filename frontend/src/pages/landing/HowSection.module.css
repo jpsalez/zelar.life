@@ -1,0 +1,114 @@
+.steps {
+  display: grid;
+  gap: var(--space-12);
+  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  display: grid;
+  align-content: start;
+}
+
+.steps h3 {
+  margin: var(--space-6) 0 var(--space-1);
+}
+
+.steps h3 + p {
+  max-width: 32ch;
+  color: var(--ink-soft);
+}
+
+/* No alto para quem vê; para o leitor de tela, o título vem antes. */
+.piece {
+  display: grid;
+  order: -1;
+  align-content: center;
+  min-height: 13.5rem;
+  margin: 0;
+  padding: var(--space-3) clamp(1rem, 1.7vw, 1.5rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xlarge);
+  background: var(--white);
+  list-style: none;
+}
+
+.said {
+  gap: var(--space-4);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--linen);
+  font-size: var(--text-lead);
+  font-weight: 500;
+}
+
+.piece li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-4) 0;
+}
+
+.piece li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.piece strong {
+  font-weight: 600;
+}
+
+.piece span {
+  margin-left: auto;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--field-border);
+  border-radius: 50%;
+}
+
+.mark[data-done] {
+  border-color: var(--peach);
+  background: var(--peach);
+  animation: mark 0.35s var(--ease-out) 1.2s backwards;
+}
+
+@media (min-width: 1000px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+/* A frase chega, os registros saem dela e as tarefas são marcadas. */
+.steps .piece li {
+  animation: arrive 0.7s var(--ease-out) var(--item-delay, 0.6s) backwards;
+}
+
+.steps .piece li:nth-child(2) {
+  --item-delay: 0.72s;
+}
+
+.steps .piece li:nth-child(3) {
+  --item-delay: 0.82s;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-1rem);
+  }
+}
+
+@keyframes mark {
+  from {
+    transform: scale(0);
+  }
+}

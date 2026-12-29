@@ -1,0 +1,3 @@
+// O contorno da casa da logo, num quadro de 935 por 953.
+export const HOUSE =
+  'M420 22Q467-12 514 22L888 318Q935 355 935 412V880Q935 953 862 953H73Q0 953 0 880V412Q0 355 47 318Z'

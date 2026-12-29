@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import Logo from '../../components/Logo.tsx'
 import loginPhoto from '../../assets/login-photo.jpg'
 import styles from './AuthLayout.module.css'
@@ -10,9 +10,13 @@ export default function AuthLayout() {
       <aside className={styles.hero}>
         <img src={loginPhoto} alt="" className={styles.photo} />
         <div className={styles.veil} />
-        <p className={styles.wordmark}>
+        <Link
+          to="/"
+          className={styles.wordmark}
+          aria-label="Zelar, página inicial"
+        >
           <Logo />
-        </p>
+        </Link>
         <div className={styles.pitch}>
           <p className={styles.headline}>
             O cuidado de quem você ama, sempre bem informado

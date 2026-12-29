@@ -1,0 +1,60 @@
+.hero {
+  overflow: clip;
+}
+
+.content {
+  display: grid;
+  gap: var(--space-10);
+  padding-block: 7.5rem var(--space-12);
+}
+
+.pitch {
+  display: grid;
+  gap: var(--space-6);
+  align-content: center;
+}
+
+.title {
+  font-size: clamp(2.5rem, 1.3rem + 4.3vw, 4.75rem);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
+}
+
+.pitch > :nth-child(2) {
+  --delay: 0.14s;
+}
+
+.pitch > :nth-child(3) {
+  --delay: 0.22s;
+}
+
+.scene {
+  position: relative;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+}
+
+.talk {
+  position: absolute;
+  bottom: 5%;
+  left: -0.25rem;
+}
+
+@media (min-width: 1000px) {
+  .content {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 4rem);
+    min-height: min(100svh, 56rem);
+    padding-block: 6.5rem var(--space-10);
+  }
+
+  .scene {
+    align-self: center;
+    width: min(100%, 82svh);
+  }
+
+  .talk {
+    bottom: 9%;
+    left: -1.5rem;
+  }
+}

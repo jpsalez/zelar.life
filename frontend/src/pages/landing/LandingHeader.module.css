@@ -1,0 +1,39 @@
+.header {
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3)
+    max(var(--gutter), (100% - var(--page-width)) / 2 + var(--gutter));
+  background: var(--linen);
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-small);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-button);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duration-state);
+}
+
+.signIn {
+  border: 1px solid var(--field-border);
+  background: var(--white);
+}
+
+@media (hover: hover) {
+  .link:hover {
+    background: var(--rose);
+  }
+}

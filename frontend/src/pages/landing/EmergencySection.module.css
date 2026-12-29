@@ -1,0 +1,58 @@
+.alarm {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(60vw, 22rem);
+  margin-inline: auto;
+}
+
+.alarm > * {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.alarm svg {
+  overflow: visible;
+}
+
+.house {
+  fill: var(--emergency);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--emergency);
+  stroke-width: 6;
+  opacity: 0;
+}
+
+.alarm span {
+  z-index: 1;
+  padding-top: 18%;
+  color: var(--white);
+  font-size: clamp(4.5rem, 19vw, 7.5rem);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+  text-align: center;
+}
+
+/* O alarme pulsa algumas vezes quando aparece, e para. */
+.alarm .ring {
+  animation: ring 1.8s var(--ease-out) 0.4s 3;
+}
+
+.alarm .ring + .ring {
+  animation-delay: 0.8s;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}

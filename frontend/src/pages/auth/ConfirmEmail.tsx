@@ -39,7 +39,7 @@ export default function ConfirmEmail() {
           {failure || 'Tudo certo. Você já pode usar o Zelar.'}
         </p>
       </div>
-      <Link to="/" className="button">
+      <Link to="/assistente" className="button">
         Abrir o app
       </Link>
     </>

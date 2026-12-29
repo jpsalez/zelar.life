@@ -1,0 +1,108 @@
+.sky {
+  position: relative;
+  height: clamp(6rem, 15vw, 13rem);
+  margin: clamp(3rem, 6vw, 5rem) 1.75rem 0;
+}
+
+.sky svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--clay);
+  stroke-dasharray: 2 9;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.sky path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Um elemento anda para o lado e o outro sobe e desce: juntos, seguem o arco.
+   Sem movimento, o sol fica no fim do dia. */
+.across,
+.height {
+  position: absolute;
+  inset: 0;
+}
+
+.across {
+  transform: translateX(100%);
+}
+
+.height {
+  transform: translateY(100%);
+}
+
+.sun {
+  position: absolute;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: -1.75rem;
+  border-radius: 50%;
+  background: var(--peach);
+}
+
+.sky .across {
+  animation: across 3.6s linear backwards;
+}
+
+.sky .height {
+  animation: height 3.6s backwards;
+}
+
+.moments {
+  display: grid;
+  gap: var(--space-8);
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moments time {
+  font-size: clamp(2.25rem, 1.8rem + 1.2vw, 3rem);
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+}
+
+.moments h3 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.moments p {
+  max-width: 34ch;
+  color: var(--ink-soft);
+}
+
+@media (min-width: 700px) {
+  .moments {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .moments {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@keyframes across {
+  from {
+    transform: none;
+  }
+}
+
+@keyframes height {
+  from {
+    transform: translateY(100%);
+    animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1);
+  }
+
+  50% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+}

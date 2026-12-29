@@ -3,7 +3,7 @@
   "short_name": "Zelar",
   "lang": "pt-BR",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/assistente",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#2f3a55",
