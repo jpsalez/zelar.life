@@ -74,8 +74,8 @@ self.addEventListener('push', (event) => {
 
 // Só caminho do próprio app: um endereço de fora cai no início.
 function appPath({ link, patientId }) {
-  const url = new URL(link || '/', location.origin)
-  if (url.origin !== location.origin) return '/'
+  const url = new URL(link || '/assistente', location.origin)
+  if (url.origin !== location.origin) return '/assistente'
   if (patientId) url.searchParams.set('paciente', patientId)
   return url.pathname + url.search
 }

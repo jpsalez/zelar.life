@@ -63,7 +63,7 @@ export default function DownloadSection() {
             {isDesktop && (
               <figure className={styles.code}>
                 <QrCode
-                  text="https://zelar.life/apresentacao#baixar"
+                  text="https://zelar.life/#baixar"
                   label="Código para abrir esta página no celular"
                 />
                 <figcaption>

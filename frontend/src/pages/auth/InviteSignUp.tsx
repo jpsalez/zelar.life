@@ -66,7 +66,7 @@ export default function InviteSignUp() {
           </h1>
           <p className={styles.muted}>{askFor}</p>
         </div>
-        <Link to={user ? '/' : '/entrar'} className="button">
+        <Link to={user ? '/assistente' : '/entrar'} className="button">
           {user ? 'Abrir o app' : 'Entrar'}
         </Link>
       </>

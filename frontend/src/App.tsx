@@ -42,6 +42,7 @@ export default function App() {
   if (emailHeld) {
     return (
       <Routes>
+        <Route path="/" element={<Home />} />
         <Route element={<AuthLayout />}>
           {emailLinks}
           <Route path="*" element={<UnconfirmedEmail />} />
@@ -53,7 +54,6 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/apresentacao" element={<Home />} />
       <Route element={<AuthLayout />}>
         <Route path="/entrar" element={<SignIn />} />
         <Route path="/cadastro" element={<SignUp />} />

@@ -117,7 +117,7 @@ O chat e o formulário preenchem os mesmos campos.
 
 | # | Tela | Quem usa | O que tem |
 |---|---|---|---|
-| 0 | Apresentação (`/`) | Quem não entrou | O que o Zelar faz, com exemplo de conversa e telas reais; leva a criar conta ou entrar |
+| 0 | Apresentação (`/`) | Todos | O que o Zelar faz, com exemplo de conversa e telas reais; leva a criar conta ou entrar |
 | 1 | Entrar e cadastro | Todos | Login com e-mail e senha; criar conta a partir de convite |
 | 2 | Início | Todos | **É o próprio Assistente** (6.8): abre no chat, com cartões de atalho para as funcionalidades |
 | 3 | **Assistente** | Todos | Chat privado, microfone em destaque, cartões de registro (Editar/Desfazer), cartões de alteração para confirmar, ações dos agentes, fonte, botões de escolha, emergência com "Ligar 192" |

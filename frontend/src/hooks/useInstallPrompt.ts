@@ -13,7 +13,7 @@ function set(next: InstallPrompt | null) {
 }
 
 window.addEventListener('beforeinstallprompt', (event) => {
-  if (!['/', '/apresentacao'].includes(location.pathname)) return
+  if (location.pathname !== '/') return
   event.preventDefault()
   set(event as InstallPrompt)
 })
