@@ -162,7 +162,7 @@ public sealed partial class PatientTests
         client.PostAsJsonAsync(Route(patientId, "deletion"), new { confirmation }, Cancellation);
 
     private Task RunJobsAsync() =>
-        ActivatorUtilities.CreateInstance<ScheduledJobs>(_api.Services).RunAsync(Cancellation);
+        CreateJobs().RunAsync(Cancellation);
 
     /// <summary>Espera o banco mostrar o expurgo parado na trava.</summary>
     private Task WaitForBlockedDeleteAsync(Task purge) =>

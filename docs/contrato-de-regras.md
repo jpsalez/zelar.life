@@ -93,7 +93,7 @@ Chegam na Caixa de entrada e como **notificação push**, mesmo com o app fechad
 
 1. Regra fixa no código, sem IA: botão sempre visível, sinal vital crítico ou termos graves no assistente. A IA pode sugerir, nunca impedir o disparo.
 2. O som repete até alguém tocar "Estou vendo". Não se silencia.
-3. ★ Sem resposta em 2 min, ligação automática ou SMS para os responsáveis.
+3. ★ Sem resposta em 2 min, e-mail aos responsáveis.
 4. ★ Quem atendeu encerra com "Resolvida" ou "Foi engano". O responsável pode encerrar mesmo que ninguém tenha atendido. Quem disparou pode marcar "Foi engano". Tudo fica registrado.
 5. ★ Ficha de emergência com endereço, alergias, remédios e contatos, e botão de ligar 192. O app informa que não aciona socorro sozinho.
 6. ★ Para quem disparou, a tela mostra só "Ligar 192", o endereço e "Foi engano".

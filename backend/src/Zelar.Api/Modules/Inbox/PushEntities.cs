@@ -3,7 +3,6 @@ namespace Zelar.Api.Modules.Inbox;
 public enum DeliveryChannel
 {
     Push,
-    Sms,
     Email,
 }
 

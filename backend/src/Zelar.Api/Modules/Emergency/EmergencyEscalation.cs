@@ -8,25 +8,25 @@ using Zelar.Api.Modules.Team;
 namespace Zelar.Api.Modules.Emergency;
 
 /// <summary>
-/// Contrato 7.3: sem resposta em 2 min, SMS aos responsáveis. Conta do recebimento de cada disparo, para um toque
-/// novo não adiar o SMS do anterior.
+/// Contrato 7.3: sem resposta em 2 min, e-mail aos responsáveis. Conta do recebimento de cada disparo, para um toque
+/// novo não adiar o e-mail do anterior.
 /// </summary>
 public static class EmergencyEscalation
 {
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(2);
 
-    // Sem teto, disparos novos a cada 2 min cobrariam sem fim.
-    private const int MaxSmsPerHour = 5;
+    // Sem teto, disparos novos a cada 2 min encheriam a caixa de e-mail sem fim.
+    private const int MaxEmailsPerHour = 5;
     private static readonly TimeSpan CapWindow = TimeSpan.FromHours(1);
 
-    private record Sms(Guid RecipientUserId, string SubjectId, DeliveryStatus Status, DateTimeOffset? SentAt);
+    private record EmergencyNotice(Guid RecipientUserId, string SubjectId, DeliveryStatus Status, DateTimeOffset? SentAt);
 
-    /// <returns>Se pôs algum SMS na fila.</returns>
+    /// <returns>Se pôs algum e-mail na fila.</returns>
     public static async Task<bool> RunAsync(
         ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
     {
         var queued = false;
-        var due = database.Unanswered().Where(sent => sent.EscalatedAt == null && sent.ReceivedAt <= now - Wait);
+        var due = Waiting(database).Where(sent => sent.ReceivedAt <= now - Wait);
         await PatientJobs.ForEachAsync(database, due.Select(sent => sent.PatientId), logger, async patient =>
         {
             var lines = await due.Where(sent => sent.PatientId == patient.Id)
@@ -35,38 +35,45 @@ public static class EmergencyEscalation
             foreach (var line in lines)
             {
                 queued |= await EscalateAsync(database, line, now, cancellationToken);
-                // O disparo seguinte precisa enxergar os SMS deste.
+                // O disparo seguinte precisa enxergar os e-mails deste.
                 await database.SaveChangesAsync(cancellationToken);
             }
         }, cancellationToken);
         return queued;
     }
 
+    public static async Task<DateTimeOffset?> NextAsync(
+        ZelarDbContext database, CancellationToken cancellationToken) =>
+        await Waiting(database).MinAsync(sent => (DateTimeOffset?)sent.ReceivedAt, cancellationToken) + Wait;
+
+    private static IQueryable<Emergency> Waiting(ZelarDbContext database) =>
+        database.Unanswered().Where(sent => sent.EscalatedAt == null);
+
     private static async Task<bool> EscalateAsync(
         ZelarDbContext database, Emergency line, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var subjectId = (line.MergedIntoId ?? line.Id).ToString();
         var hourAgo = now - CapWindow;
-        var sms = await QueuedOrSentSmsAsync(
+        var emails = await QueuedOrSentEmailsAsync(
             database, line.PatientId, line.ReceivedAt < hourAgo ? line.ReceivedAt : hourAgo, cancellationToken);
-        // Um SMS na fila ainda pode ser cancelado, e só o que saiu cobre um disparo: a próxima rodada reavalia.
-        if (sms.Exists(other => other.SubjectId == subjectId && other.Status == DeliveryStatus.Queued))
+        // Um e-mail na fila ainda pode ser cancelado, e só o que saiu cobre um disparo: a próxima rodada reavalia.
+        if (emails.Exists(other => other.SubjectId == subjectId && other.Status == DeliveryStatus.Queued))
         {
             return false;
         }
 
-        // O SMS é pago: um enviado depois do disparo o cobre, e cada pessoa tem um teto por hora.
-        var covered = sms.Where(other => other.SubjectId == subjectId && other.SentAt > line.ReceivedAt)
+        // Um e-mail enviado depois do disparo o cobre, e cada pessoa tem um teto por hora.
+        var covered = emails.Where(other => other.SubjectId == subjectId && other.SentAt > line.ReceivedAt)
             .Select(other => other.RecipientUserId);
-        var capped = sms.Where(other => other.Status == DeliveryStatus.Queued || other.SentAt > hourAgo)
+        var capped = emails.Where(other => other.Status == DeliveryStatus.Queued || other.SentAt > hourAgo)
             .GroupBy(other => other.RecipientUserId)
-            .Where(group => group.Count() >= MaxSmsPerHour)
+            .Where(group => group.Count() >= MaxEmailsPerHour)
             .Select(group => group.Key);
         var notices = await ResponsibleNoticesAsync(database, line, [.. covered.Union(capped)], cancellationToken);
         database.AddRange(notices.Select(notice => new Delivery
         {
             InboxItemId = notice,
-            Channel = DeliveryChannel.Sms,
+            Channel = DeliveryChannel.Email,
             NextAttemptAt = now,
         }));
         line.EscalatedAt = now;
@@ -77,21 +84,21 @@ public static class EmergencyEscalation
             Action = "escalate",
             EntityType = nameof(Emergency),
             EntityId = line.Id,
-            After = $$"""{"sms":{{notices.Count}}}""",
+            After = $$"""{"email":{{notices.Count}}}""",
             At = now,
         });
         return notices.Count > 0;
     }
 
-    /// <summary>Os SMS de emergência do paciente na fila ou enviados desde <paramref name="since"/>.</summary>
-    private static Task<List<Sms>> QueuedOrSentSmsAsync(
+    /// <summary>Os e-mails de emergência do paciente na fila ou enviados desde <paramref name="since"/>.</summary>
+    private static Task<List<EmergencyNotice>> QueuedOrSentEmailsAsync(
         ZelarDbContext database, Guid patientId, DateTimeOffset since, CancellationToken cancellationToken) =>
         (from delivery in database.Deliveries
-         where delivery.Channel == DeliveryChannel.Sms
+         where delivery.Channel == DeliveryChannel.Email
              && (delivery.Status == DeliveryStatus.Queued || delivery.SentAt >= since)
          join item in database.InboxItems on delivery.InboxItemId equals item.Id
          where item.PatientId == patientId && item.SubjectType == SubjectTypes.Emergency
-         select new Sms(item.RecipientUserId, item.SubjectId, delivery.Status, delivery.SentAt))
+         select new EmergencyNotice(item.RecipientUserId, item.SubjectId, delivery.Status, delivery.SentAt))
         .ToListAsync(cancellationToken);
 
     /// <summary>Os avisos deste disparo (que já excluem quem disparou) para quem é responsável.</summary>

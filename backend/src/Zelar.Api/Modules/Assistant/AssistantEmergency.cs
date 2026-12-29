@@ -12,7 +12,7 @@ public record EmergencyAlert(Guid Id, string Notice);
 /// Os termos graves na conversa (contrato 7.1): o código abre a emergência antes de qualquer chamada ao modelo, pelo
 /// mesmo caminho do botão. O modelo não a dispara nem a impede, e o texto da conversa não vai junto.
 /// </summary>
-public class AssistantEmergency(ZelarDbContext database, DeliveryBell bell, TimeProvider clock)
+public class AssistantEmergency(ZelarDbContext database, PushBell bell, TimeProvider clock)
 {
     private const string Reason = "Aviso pelo assistente";
 

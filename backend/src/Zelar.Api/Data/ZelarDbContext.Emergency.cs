@@ -27,6 +27,9 @@ public partial class ZelarDbContext
             emergency.HasIndex(entity => entity.PatientId, "IX_Emergencies_Open").IsUnique()
                 .HasFilter("\"ClosedAt\" IS NULL AND \"MergedIntoId\" IS NULL");
             emergency.HasIndex(entity => new { entity.PatientId, entity.StartedAt }).IsDescending(false, true);
+            // As que ainda podem escalar, que as tarefas agendadas consultam a cada volta.
+            emergency.HasIndex(entity => entity.ReceivedAt)
+                .HasFilter("\"ClosedAt\" IS NULL AND \"EscalatedAt\" IS NULL");
         });
         modelBuilder.Entity<EmergencyResponse>(response =>
         {

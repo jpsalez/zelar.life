@@ -138,8 +138,9 @@ public sealed partial class PatientTests
     }
 
     private Task IndexAsync(IEmbedder? embedder = null) => new KnowledgeIndexer(
-        _api.Services.GetRequiredService<IServiceScopeFactory>(), embedder ?? _embedder, _clock,
-        NullLogger<KnowledgeIndexer>.Instance).RunAsync(Cancellation);
+        _api.Services.GetRequiredService<IServiceScopeFactory>(), embedder ?? _embedder,
+        _api.Services.GetRequiredService<ChangeFeed>(),
+        NullLogger<KnowledgeIndexer>.Instance).RunAsync(null, Cancellation);
 
     private Task<string[]> SearchAsync(Team team, string query) => SearchAsync(team.Owner, team.PatientId, query);
 

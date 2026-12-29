@@ -76,9 +76,9 @@ public static class EmergencyQueries
         // Os avisos do último toque nasceram no instante dele.
         var nobodyNotified = !accessRemoved && !await NoticesOf(database, emergency.Id)
             .AnyAsync(item => item.CreatedAt == emergency.RangAt, cancellationToken);
-        var smsFailed = !accessRemoved && await NoticesOf(database, emergency.Id).AnyAsync(
+        var emailFailed = !accessRemoved && await NoticesOf(database, emergency.Id).AnyAsync(
             item => database.Deliveries.Any(delivery => delivery.InboxItemId == item.Id
-                && delivery.Channel == DeliveryChannel.Sms && delivery.Status == DeliveryStatus.Failed),
+                && delivery.Channel == DeliveryChannel.Email && delivery.Status == DeliveryStatus.Failed),
             cancellationToken);
         var canClose = open && EmergencyRules.MayClose(emergency, viewerId, roles, EmergencyOutcome.Resolved);
         var canMarkMistake = canClose
@@ -101,7 +101,7 @@ public static class EmergencyQueries
             emergency.Id, emergency.PatientId, emergency.Reason, emergency.Source,
             FirstName(names[emergency.TriggeredByUserId]), emergency.StartedAt, emergency.ReceivedAt,
             emergency.CheckClock, emergency.RangAt, ringing, responders, notified, emergency.EscalatedAt, closed,
-            nobodyNotified, smsFailed,
+            nobodyNotified, emailFailed,
             IsMine: emergency.TriggeredByUserId == viewerId,
             canRespond, canClose, canMarkMistake);
     }

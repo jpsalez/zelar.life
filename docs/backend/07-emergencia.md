@@ -46,7 +46,7 @@ Base `/api/v1/patients/{patientId}`.
 | POST `/emergencies/{id}/close` | ver 4.2 | `{outcome, at?}` | `Emergency` | `forbidden`, `emergency_closed` |
 | GET `/emergency-sheet` | membro | | `EmergencySheetData` | `not_found` |
 
-`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém), `smsFailed` (algum SMS desta emergência não saiu; o registro é apagado após 30 dias) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede. `notified: { name, seenAt? }[]` lista quem foi avisado (primeiro nome); quem perdeu o acesso recebe a lista vazia.
+`Emergency` na resposta: os campos do tipo do front (`triggeredBy` e `responders[].name` com o primeiro nome) mais `checkClock`, `rangAt`, `ringing` (nenhuma resposta desde o último toque: o app continua tocando), `nobodyNotified` (o último toque não avisou ninguém), `emailFailed` (algum e-mail desta emergência não saiu; o registro é apagado após 30 dias) e `isMine`, `canRespond`, `canClose`, `canMarkMistake`, calculados para quem pede. `notified: { name, seenAt? }[]` lista quem foi avisado (primeiro nome); quem perdeu o acesso recebe a lista vazia.
 
 ## 4. Regras
 
@@ -57,7 +57,7 @@ Base `/api/v1/patients/{patientId}`.
 3. O servidor não recusa disparo por `startedAt` antigo nem por outra ativa. Só rejeita corpo inválido ou quem nunca foi membro. Removido: aceitar o fato anterior à remoção (C10.7) só até 24 h depois dela; depois, 403, porque a hora do fato vem do aparelho e não serve de limite.
 4. Mesmo `id`: devolve o existente (200), sem novo aviso.
 5. Disparo novo (`id` novo) com outra ativa: grava com `MergedIntoId`, **toca a ativa de novo** (destinatários da regra 4.2, menos só quem disparou agora; o aviso de cada um substitui o anterior), atualiza `RangAt` e devolve a ativa (200). Respostas e `resolved` endereçados ao `id` juntado valem para a ativa; `mistake` vale só para o disparo juntado e não a encerra. Não há prazo mínimo entre toques nem encerramento automático.
-6. Com `closed` no corpo (encerrada offline): grava encerrada e avisa como informação, sem alarme nem SMS. `resolved` com `at` a partir do último toque da ativa (`RangAt`) também a encerra, se quem envia pode; sem `at` ou anterior, não. Exemplo: "Emergência às 14:10, enviada às 14:35" (C10).
+6. Com `closed` no corpo (encerrada offline): grava encerrada e avisa como informação, sem alarme nem e-mail. `resolved` com `at` a partir do último toque da ativa (`RangAt`) também a encerra, se quem envia pode; sem `at` ou anterior, não. Exemplo: "Emergência às 14:10, enviada às 14:35" (C10).
 7. Nada secundário impede o disparo: `reason` falta ou passa de 200 (é cortado), `X-Device-Time` ausente, malformado ou errado (`checkClock`: como nos registros, sem o cabeçalho só marca a hora à frente do servidor além da tolerância; cabeçalho malformado ou divergente marca), sem consentimento, sem turno, paciente em exclusão. Só `id`, `source` e `startedAt` são exigidos. O aviso é gravado na mesma transação da emergência: sem ele um 201 faria o app crer que a família foi avisada. Só o envio para fora do app fica para depois do commit.
 8. Encerramento feito sem internet (`closed`) só vale se quem envia pode encerrar (4.2); senão a emergência entra aberta e toca. No reenvio do mesmo id, o `closed` é aplicado. No reenvio e em `/close`, um encerramento com `at` anterior ao último toque não encerra: devolve a emergência aberta. Exceção, só no reenvio: o "Foi engano" de quem disparou encerra mesmo com `at` anterior, se o alarme não tocou de novo desde que o disparo chegou (`RangAt` igual a `ReceivedAt`); é o engano marcado no aparelho antes de o primeiro envio completar. O encerramento vale a partir da chegada do reenvio (`closed.at` é a hora do servidor) e os avisados recebem o "encerrada" de sempre. Se outra pessoa pediu ajuda depois, a emergência segue aberta. Respostas feitas sem internet vão pelo POST de respostas, com `at`.
 9. Quem foi removido recebe só o próprio disparo, sem respostas nem encerramento, mesmo quando juntado, e não encerra o dos outros.
@@ -86,10 +86,10 @@ Base `/api/v1/patients/{patientId}`.
 
 ### 4.3 Envio
 
-1. Na transação: `Emergency`, itens da caixa e `Delivery` de push. O envio é do serviço em segundo plano, **acordado logo após o commit**, sem esperar o laço de 30 s (dúvida 2).
+1. Na transação: `Emergency`, itens da caixa e `Delivery` de push. O envio é do serviço em segundo plano, **acordado logo após o commit** (dúvida 2).
 2. Push de alta prioridade, canal próprio de emergência, com som: "Emergência: {nome do paciente}". Sem motivo nem dado de saúde.
-3. C7.3 (4.5): o job escala **cada linha de disparo**, inclusive as juntadas, em `ReceivedAt + 2 min`: a emergência-alvo aberta, a linha não encerrada, `EscalatedAt` nulo nela e nenhuma resposta com `At >=` esse `ReceivedAt` → cria `Delivery` `sms` para os responsáveis ativos (menos quem disparou a linha) e grava `EscalatedAt`, na mesma transação, respeitando a cobertura e o teto da 4.5. Com SMS desta emergência ainda na fila, a linha espera a próxima rodada. Contar de `RangAt` deixaria cada toque novo adiar o SMS. Com o laço de 30 s sai entre 2:00 e 2:30.
-4. SMS por `ISmsSender` (falso até haver fornecedor): "{Paciente}: emergencia as HH:mm sem resposta. Abra o Zelar ou ligue." Sem acentos e só com GSM-7 (o apelido perde os diacríticos e o que não couber no alfabeto), até 160 caracteres, para cobrar um SMS só. Falha: até 3 tentativas, a cada 10 s; o erro fica no `Delivery`, sem dado pessoal no log.
+3. C7.3 (4.5): o job escala **cada linha de disparo**, inclusive as juntadas, em `ReceivedAt + 2 min`: a emergência-alvo aberta, a linha não encerrada, `EscalatedAt` nulo nela e nenhuma resposta com `At >=` esse `ReceivedAt` → cria `Delivery` `email` para os responsáveis ativos (menos quem disparou a linha) e grava `EscalatedAt`, na mesma transação, respeitando a cobertura e o teto da 4.5. Com e-mail desta emergência ainda na fila, a linha é tentada de novo em 10 s. Contar de `RangAt` deixaria cada toque novo adiar o e-mail. O agendador acorda na hora: sai aos 2:00.
+4. E-mail por `IEmailSender`, ao endereço da conta, confirmado ou não: assunto "Emergência sem resposta no Zelar"; corpo "{Paciente}: emergência às HH:mm sem resposta. Abra o Zelar ou ligue." e o endereço do site (`App:WebUrl`). O apelido fica fora do assunto. Falha: até 10 tentativas, a cada 30 s; o erro fica no `Delivery`, sem dado pessoal no log.
 
 ### 4.4 Ficha
 
@@ -116,7 +116,7 @@ Ajustes na integração (7.1):
 - `id` é montado com `Date.now()` e `Math.random`; a API exige Guid (e `randomUUID` não existe fora de contexto seguro: gerar o UUID v7 à mão).
 - `respondToEmergency` e `closeEmergency` passam a receber `patientId`.
 - O front compara pessoas por primeiro nome; usar as marcas acima.
-- `useEmergency` só consulta ao trocar de paciente; precisa consultar a cada 5 s e ao receber push (spec 10).
+- `useEmergency` busca a cada evento `emergency` do servidor e, sem a conexão, a cada 5 s.
 - Os botões de resposta aparecem para qualquer um que não disparou; usar `canRespond`.
 - `isEmergencyText` e `sounds/` (spec 10) ainda não existem, e só o botão dispara.
 
@@ -130,22 +130,22 @@ Construir: entidades, os 5 endpoints, `EmergencyRules`, aviso via `Notifier`, fi
 
 Testes: `C7_1_Cada_origem_dispara`; `C7_2_Primeira_resposta_para_o_som`; `C7_4_Quem_atendeu_encerra`; `C7_4_Responsavel_encerra_sem_resposta`; `C7_4_Quem_disparou_so_marca_engano`; negação por papel (cuidador fora de turno não responde; familiar sem resposta não encerra; não membro 404); `C7_5_Ficha_so_com_remedios_ativos`; `C10_Encerrada_offline_nao_toca`; `C10_1_Reenvio_nao_duplica`; dois disparos simultâneos geram uma ativa e o segundo toca de novo; funciona sem consentimento.
 
-### 4.5 SMS após 2 minutos
+### 4.5 E-mail após 2 minutos
 
-Construir: job de escalonamento, `ISmsSender` falso, envio.
+Construir: job de escalonamento, envio por `IEmailSender`.
 
-**Pronto quando:** com relógio falso, aos 2 min sem resposta sai um SMS por responsável, uma única vez.
+**Pronto quando:** com relógio falso, aos 2 min sem resposta sai um e-mail por responsável, uma única vez.
 
-Testes: `C7_3_Sem_resposta_em_2_min_envia_sms`; `C7_3_Com_resposta_nao_envia`; encerrada antes não envia; job duas vezes não repete; contagem parte do `ReceivedAt` de cada linha; responsável sem telefone não quebra o envio aos outros.
+Testes: `C7_3_Sem_resposta_em_2_min_envia_email`; `C7_3_Com_resposta_nao_envia`; encerrada antes não envia; job duas vezes não repete; contagem parte do `ReceivedAt` de cada linha; endereço recusado não quebra o envio aos outros.
 
 ## 7. Dúvidas
 
 1. **Disparo com outra ativa** (pergunta 3 da spec 10): **decidido:** juntar e tocar de novo (regra 4.1.5), para uma emergência esquecida aberta não silenciar as próximas.
 2. **Decidido:** sinal em processo que antecipa a rodada de envio (`00-arquitetura.md`, seção 4).
-3. **Ligação ou SMS** (C7.3, spec 10): há só `ISmsSender`. *Recomendo:* SMS na v1. Se ninguém responder ao SMS, o contrato silencia: não repetir.
+3. **Canal da escalada** (C7.3, spec 10): **decidido:** e-mail, sem SMS nem ligação. Se ninguém responder, não repetir.
 4. **Sinal crítico:** o contrato o lista como gatilho; a spec 10 fala em "sinal crítico confirmado". Registro crítico vindo de outro caminho (assistente, sincronização) não dispara. *Recomendo:* manter o disparo explícito pelo app ou assistente.
-5. **Telefone do responsável:** é obrigatório no cadastro (`01-acesso.md`, R2). Falha no envio fica registrada e aparece para quem disparou.
-6. **Único responsável é quem disparou:** não há a quem mandar SMS. *Recomendo:* não enviar e registrar; não escalar para contatos da ficha sem decisão do usuário.
+5. **E-mail do responsável:** é obrigatório no cadastro. Falha no envio fica registrada e aparece para quem disparou.
+6. **Único responsável é quem disparou:** não há a quem mandar e-mail. *Recomendo:* não enviar e registrar; não escalar para contatos da ficha sem decisão do usuário.
 7. **Cuidador fora de turno** não é destinatário (C6); sem ninguém em turno, nenhum cuidador é avisado. Seguido como está; confirmar.
 8. **"Estou indo"** não está no contrato (spec 10, pergunta 4). *Recomendo:* manter.
 9. **Termos graves:** a lista da regra 8 inclui as flexões; frases negadas ("não teve queda") disparam. *Recomendo:* aceitar o falso positivo, com "Foi engano".
@@ -157,24 +157,22 @@ Testes: `C7_3_Sem_resposta_em_2_min_envia_sms`; `C7_3_Com_resposta_nao_envia`; e
 - **Decisão pendente do usuário (termos graves):** "cair", "caindo", "tombo", "escorregou" e erro de digitação ("cail") não disparam, por serem palavras fora da lista.
 - **4.4 (feito):** o push marca `alarm` no aviso que toca; a primeira resposta ao último toque manda `stopAlarm` (silencioso) e o encerramento manda `emergencyClosed` ("Emergência encerrada: {nome}"). O canal próprio e o som são do sender real e do app (7.4).
 - Na Caixa de entrada o aviso de emergência só tem "Ver": `seen`, `resolve` e `false_alarm` da spec 05 não estão em `/inbox/{id}/actions`; o front usa as rotas da emergência (7.1).
-- **SMS, fornecedor real:** implementar `ISmsSender` (o `DeliveryId` serve de chave de idempotência; o número é só DDD e celular, falta o `+55`).
-- **Relógio atrasado:** resposta online com `at` do aparelho anterior ao recebimento do disparo não conta, e o SMS sai mesmo com "Estou vendo" (erra para o lado seguro). Na 7.1 o front só manda `at` em resposta feita offline.
-- **Parada longa do servidor:** ao voltar, o job manda SMS de emergência antiga ainda aberta, com "as HH:mm" sem data.
-- **Telefone:** o cadastro aceita 10 ou 11 dígitos quaisquer (fixo passa e não recebe SMS; estrangeiro de 11 dígitos passa como brasileiro; `+55 11 9...` é recusado). Rever a validação junto do fornecedor real.
-- **Fornecedor real, tempo limite:** o lote de 20 é sequencial, com reserva de 2 min, e divide o laço com o push; o tempo limite precisa ficar abaixo de ~5 s.
-- **7.1:** `escalatedAt` diz que o disparo passou pela escalada, não que alguém recebeu SMS (pode não haver a quem mandar): a tela não deve afirmar o envio só por ele. Usar `smsFailed` para mostrar a falha.
-- **7.3:** em produção, o log de subida precisa avisar que o SMS é falso (`11-integracao.md`).
+- **Relógio atrasado:** resposta online com `at` do aparelho anterior ao recebimento do disparo não conta, e o e-mail sai mesmo com "Estou vendo" (erra para o lado seguro). Na 7.1 o front só manda `at` em resposta feita offline.
+- **Parada longa do servidor:** ao voltar, o job manda o e-mail de emergência antiga ainda aberta, com "às HH:mm" sem data.
+- **Tempo limite do SMTP:** um servidor que não responde leva 30 s por envio; por isso o lote é de 3, dentro da reserva de 2 min. O push tem laço próprio e não espera.
+- **7.1:** `escalatedAt` diz que o disparo passou pela escalada, não que alguém recebeu o e-mail (pode não haver a quem mandar): a tela não deve afirmar o envio só por ele. Usar `emailFailed` para mostrar a falha.
+- **7.3:** em produção, o log de subida precisa avisar que o e-mail é falso (`11-integracao.md`).
 - A ficha baixada por `/sync/changes` não gera auditoria; só o GET `/emergency-sheet`.
 
 ### Decisões tomadas na 4.5
 
-- O `Delivery` de SMS é do aviso daquele disparo na Caixa (`emergency:{id do disparo}`); a restrição única (aviso, canal) garante um por disparo e destinatário. Sem tabela nem migração novas. Por isso, quem vira responsável depois do disparo não recebe o SMS dele.
-- **Um SMS cobre os toques anteriores:** quem já teve um SMS desta emergência enviado depois do recebimento do disparo não recebe outro por ele; a linha é marcada em `EscalatedAt` do mesmo jeito. O SMS na fila não cobre, porque ainda pode ser cancelado: enquanto houver um da emergência, a linha não é marcada nem auditada.
-- **Teto:** no máximo 5 SMS por hora (janela móvel) por paciente e destinatário, contando os na fila e os enviados. O push continua tocando e a auditoria registra quantos SMS saíram (`sms`). Não é por emergência: calaria para sempre um pedido legítimo numa emergência esquecida aberta.
-- **Custo no pior caso:** um disparo gera no máximo um SMS por responsável; toques repetidos sem resposta, no máximo 5 por hora por responsável (120 em 24 h). Falha do fornecedor repete até 3 tentativas; um fornecedor que aceite e não confirme, ou uma queda entre o envio e a gravação, pode cobrar a repetição.
+- O `Delivery` de e-mail é do aviso daquele disparo na Caixa (`emergency:{id do disparo}`); a restrição única (aviso, canal) garante um por disparo e destinatário. Sem tabela nova. Por isso, quem vira responsável depois do disparo não recebe o e-mail dele.
+- **Um e-mail cobre os toques anteriores:** quem já teve um e-mail desta emergência enviado depois do recebimento do disparo não recebe outro por ele; a linha é marcada em `EscalatedAt` do mesmo jeito. O e-mail na fila não cobre, porque ainda pode ser cancelado: enquanto houver um da emergência, a linha não é marcada nem auditada.
+- **Teto:** no máximo 5 e-mails por hora (janela móvel) por paciente e destinatário, contando os na fila e os enviados. O push continua tocando e a auditoria registra quantos e-mails saíram (`email`). Não é por emergência: calaria para sempre um pedido legítimo numa emergência esquecida aberta.
+- **Volume no pior caso:** um disparo gera no máximo um e-mail por responsável; toques repetidos sem resposta, no máximo 5 por hora por responsável (120 em 24 h). Falha do envio repete até 10 tentativas, a cada 30 s; um servidor que aceite e não confirme, ou uma queda entre o envio e a gravação, pode repetir o e-mail.
 - Na hora de enviar confere de novo: emergência aberta, sem resposta depois do disparo, e quem recebe ainda responsável. Senão o envio é cancelado. Resposta que chegue com o envio já no fornecedor não o desfaz.
-- O aviso substituído por um toque novo cancela o push em fila, nunca o SMS.
-- Sem ninguém a quem mandar (só há responsável quem disparou), `EscalatedAt` é gravado e a auditoria `escalate` (ator: sistema) registra `sms: 0`. Telefone inválido: o envio fica `failed` (`invalid_phone`) e os outros saem.
+- O aviso substituído por um toque novo cancela o push em fila, nunca o e-mail.
+- Sem ninguém a quem mandar (só há responsável quem disparou), `EscalatedAt` é gravado e a auditoria `escalate` (ator: sistema) registra `email: 0`. Envio recusado: fica `failed` depois das tentativas, e os outros saem.
 - Sem prazo de recuperação: após uma parada do servidor, o que ainda estiver aberto e sem resposta é escalado.
-- Push e SMS dividem a fila (`DeliveryQueue`) e o serviço de envio (`Jobs/DeliveryDispatcher`), que o job acorda ao escalar.
+- Push e e-mail dividem a fila (`DeliveryQueue`) e o serviço de envio (`Jobs/DeliveryDispatcher`), que o job acorda ao escalar.
 - `EscalatedAt` e a auditoria já entram na exportação; o `Delivery` é registro técnico, não se exporta e é apagado com o aviso (30 dias depois do envio, ou no expurgo do paciente).

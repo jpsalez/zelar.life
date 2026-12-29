@@ -2,7 +2,7 @@
 
 Regras de negócio: `../contrato-de-regras.md` (prevalece sobre tudo). Telas: `../specs/`. Este arquivo fixa **nomes e padrões comuns**; os arquivos de módulo desta pasta detalham cada parte e não podem contradizê-lo.
 
-**Aprovado pelo usuário em 23/12/2026:** .NET 11, PostgreSQL 17 e a seção 14 do contrato. Envio de e-mail, push e SMS é falso até haver fornecedor. Da 14.2 (convite aparecer pelo e-mail ou telefone) nada é construído até existir verificação de contato: só vale o link.
+**Aprovado pelo usuário em 23/12/2026:** .NET 11, PostgreSQL 17 e a seção 14 do contrato. Envio de e-mail e push é falso até haver fornecedor. Da 14.2 (convite aparecer pelo e-mail ou telefone) nada é construído até existir verificação de contato: só vale o link.
 
 Nas seções de dúvidas dos módulos, a opção recomendada está adotada. As que o README lista em "Perguntas abertas" podem mudar por decisão do usuário.
 
@@ -17,10 +17,10 @@ ASP.NET Core (um processo)
   ├─ serviço em segundo plano (avisos, prazos, expurgo, envios)
   ├─ arquivos (fotos, PDFs) atrás de IFileStore
   └─ IA: SDK Anthropic (assistente, receita, relatório)
-        fora: e-mail, push, SMS/ligação, voz para texto (com implementação falsa)
+        fora: e-mail, push, voz para texto (com implementação falsa)
 ```
 
-Um monólito. Sem microsserviços, fila externa, mediador, repositório genérico ou camada de mapeamento. Interface só onde há implementação falsa e real: `IFileStore`, `IEmailSender`, `IPushSender`, `ISmsSender`, `ITranscriber` e `IAssistantModel` (o modelo, para testar o laço sem gastar).
+Um monólito. Sem microsserviços, fila externa, mediador, repositório genérico ou camada de mapeamento. Interface só onde há implementação falsa e real: `IFileStore`, `IEmailSender`, `IPushSender`, `ITranscriber` e `IAssistantModel` (o modelo, para testar o laço sem gastar).
 
 ## 2. Pastas
 
@@ -33,7 +33,7 @@ backend/
     Common/                   erros, relógio, acesso ao paciente, auditoria, paginação
     Data/                     ZelarDbContext, migrações
     Hosting/                  publicação: site em wwwroot, proxy confiável, CORS, chaves guardadas, partida segura
-    Jobs/                     laço dos trabalhos agendados e, à parte, o envio de push e SMS
+    Jobs/                     trabalhos agendados, quem ouve as mudanças do banco e, à parte, o envio de push e e-mail
     Modules/<Modulo>/         <Modulo>Endpoints.cs, entidades, regras, DTOs
   tests/Zelar.Tests/
 ```
@@ -103,7 +103,13 @@ Quem só é cuidador não vê a escala completa: usa `/me/agenda`, sem nomes de 
 
 **Transações.** Uma por operação. Nunca chamar serviço externo (modelo, e-mail, push) com transação aberta: grava-se o pedido e o serviço em segundo plano envia.
 
-**Tarefas agendadas.** Um laço a cada 30 s roda os trabalhos; cada um pode rodar duas vezes sem repetir efeito: os avisos, por uma chave única (`DedupKey`); o expurgo, porque apagar já é idempotente. Única exceção à regra de nada em memória: na emergência, um sinal em processo, disparado depois do commit, antecipa a rodada de envio. O banco segue como fonte e o laço como garantia.
+**Tarefas agendadas e eventos.** Nada varre todos os pacientes de tempo em tempo.
+- **Anúncio:** gatilhos do banco (migração `PatientChanges`) avisam cada mudança por `NOTIFY`, no commit, venha de onde vier. `ChangeListener` ouve em cada instância e acorda quem trabalha com aquilo; `ChangeFeed` repassa ao app e ao indexador.
+- **Hora marcada:** `PatientChecks` guarda quando cada paciente precisa ser olhado de novo. Uma mudança nele traz a hora para já, na mesma transação; depois de olhar, `NextCheck` calcula a próxima (dose, turno, resumo das 20 h; no máximo 6 h). `ScheduledJobs` dorme até a mais próxima e pega só os vencidos, com `SKIP LOCKED`: instâncias em paralelo dividem os pacientes. O expurgo roda de hora em hora.
+- **Rede de segurança:** se um anúncio se perder, o agendador e o envio conferem a cada 1 min, por índice, só se há algo vencido.
+- Cada trabalho pode rodar duas vezes sem repetir efeito: os avisos, por uma chave única (`DedupKey`); o expurgo, porque apagar já é idempotente.
+- **App:** `GET /events` mantém uma conexão aberta e diz o que mudou (`emergency`, `inbox`, `care`), sem conteúdo; o app busca de novo. Sem a conexão, volta a perguntar: emergência a cada 5 s, o resto a cada minuto.
+- **Tabela nova com dados do paciente:** pôr o gatilho `zelar_announce_care` se as tarefas ou uma tela aberta dependem dela.
 
 **Corpo mínimo.** Quem precisar de uma classe antes da tarefa dona (`Notifier`, da 4.1; `ShiftRules.IsOnShift`, da 3.1) cria a assinatura com o menor corpo possível (sem efeito; `false`), e a tarefa dona completa.
 
@@ -120,7 +126,7 @@ Nomes em inglês; `*` marca entidade com coluna jsonb. O módulo detalha colunas
 | Records | `CareRecord`* (`Data`), `RecordEdit`*, `Photo`, `Account` (relato, construído na 5.3) |
 | Shifts | `ShiftSeries`*, `Shift`, `ShiftRequest` |
 | Handoff | `Handoff`*, `HandoffAck` |
-| Inbox | `InboxItem` (por destinatário), `Delivery` (push, SMS, e-mail), `Device`, `Question`, `CareSignal` |
+| Inbox | `InboxItem` (por destinatário), `Delivery` (push, e-mail), `Device`, `Question`, `CareSignal` |
 | Emergency | `Emergency`, `EmergencyResponse` |
 | Shopping | `ShoppingItem` |
 | Assistant | `Conversation`, `AssistantMessage`, `AssistantTurn`, `PendingAction`, `AgentAction`, `PatientMemory` |

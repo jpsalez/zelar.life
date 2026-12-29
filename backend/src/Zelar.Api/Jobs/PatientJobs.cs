@@ -9,10 +9,12 @@ public static class PatientJobs
     /// <summary>
     /// Um paciente por transação, travado, e gravado ao fim. A falha em um não impede os demais.
     /// </summary>
-    public static async Task ForEachAsync(
+    /// <returns>Os pacientes em que falhou.</returns>
+    public static async Task<List<Guid>> ForEachAsync(
         ZelarDbContext database, IQueryable<Guid> patientIds, ILogger logger, Func<Patient, Task> action,
         CancellationToken cancellationToken)
     {
+        List<Guid> failed = [];
         foreach (var patientId in await patientIds.Distinct().ToListAsync(cancellationToken))
         {
             try
@@ -26,7 +28,10 @@ public static class PatientJobs
             {
                 logger.LogError("Falha nas tarefas agendadas do paciente {PatientId}", patientId);
                 database.ChangeTracker.Clear();
+                failed.Add(patientId);
             }
         }
+
+        return failed;
     }
 }

@@ -10,6 +10,7 @@ import {
 import InlineNotice from '../../components/InlineNotice.tsx'
 import StatusMessage from '../../components/StatusMessage.tsx'
 import { useIsDesktop } from '../../hooks/useIsDesktop.ts'
+import { useServerEvent } from '../../hooks/useServerEvent.ts'
 import { useToday } from '../../hooks/useToday.ts'
 import { useSyncChange } from '../../offline/useOffline.ts'
 import { setTimeZone } from '../../utils/date.ts'
@@ -77,6 +78,8 @@ function AppShell() {
   const emergency = useEmergency(patientId)
   const leaving = useSignOut(() => navigate('/entrar'))
   useSyncChange(refreshSummary)
+  // Sobe a `revision`: toda tela aberta do paciente busca de novo.
+  useServerEvent('care', refreshSummary, patientId)
   useNotificationTarget(setPatientId)
   useOfflineData(patients)
   function closeMenus() {

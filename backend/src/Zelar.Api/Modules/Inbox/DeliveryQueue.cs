@@ -9,13 +9,14 @@ namespace Zelar.Api.Modules.Inbox;
 /// </summary>
 public static class DeliveryQueue
 {
-    private const int BatchSize = 20;
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 
     /// <summary>Emergência primeiro.</summary>
+    /// <param name="count">Quantos cabem na reserva, se todos demorarem o máximo.</param>
     public static Task<List<Guid>> ClaimAsync(
-        ZelarDbContext database, DeliveryChannel channel, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ZelarDbContext database, DeliveryChannel channel, int count, DateTimeOffset now,
+        CancellationToken cancellationToken) =>
         database.Database.SqlQuery<Guid>($"""
             UPDATE "Deliveries" SET "NextAttemptAt" = {now + Lease}, "Attempts" = "Attempts" + 1
             WHERE "Id" IN (
@@ -24,10 +25,16 @@ public static class DeliveryQueue
                 WHERE delivery."Channel" = {channel.ToString()} AND delivery."Status" = 'Queued'
                     AND delivery."NextAttemptAt" <= {now}
                 ORDER BY item."Kind" = 'Emergency' DESC, delivery."NextAttemptAt"
-                LIMIT {BatchSize}
+                LIMIT {count}
                 FOR UPDATE OF delivery SKIP LOCKED)
             RETURNING "Id" AS "Value"
             """).ToListAsync(cancellationToken);
+
+    public static Task<DateTimeOffset?> NextAttemptAsync(
+        ZelarDbContext database, DeliveryChannel channel, CancellationToken cancellationToken) =>
+        database.Deliveries
+            .Where(delivery => delivery.Status == DeliveryStatus.Queued && delivery.Channel == channel)
+            .MinAsync(delivery => (DateTimeOffset?)delivery.NextAttemptAt, cancellationToken);
 
     /// <summary>
     /// Uma tentativa de envio. <paramref name="send"/> devolve o motivo de uma recusa definitiva; exceção é falha

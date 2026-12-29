@@ -79,7 +79,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services =>
         {
             Type[] background =
-                [typeof(ScheduledJobs), typeof(DeliveryDispatcher), typeof(EmailDispatcher), typeof(ProductionSettingsCheck)];
+                [typeof(ScheduledJobs), typeof(DeliveryDispatcher), typeof(ChangeListener), typeof(EmailDispatcher), typeof(ProductionSettingsCheck)];
             foreach (var job in services.Where(
                 service => background.Contains(service.ImplementationType)).ToList())
             {

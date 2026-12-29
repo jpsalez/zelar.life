@@ -152,7 +152,7 @@ Como as consultas respondem (`Modules/Assistant/Tools/`):
 ### Base de conhecimento (RAG, 28/12/2026)
 - **O que entra:** `KnowledgeTexts`. Relatos e conversas nunca entram; o "feito" sem observação e o humor habitual também não, porque se respondem pela consulta exata.
 - **Vetores:** `KnowledgeVector` (`Source`, `SourceId`, `PatientId`, `SourceVersion`, `Embedding` de 768), no PostgreSQL com pgvector. O texto fica só na origem. O modelo é o EmbeddingGemma 300M, num contêiner próprio (`vetores`): o texto não sai do servidor.
-- **Indexador:** `KnowledgeIndexer`, a cada 15 s, em lotes de 8, calcula os novos e os mudados (pelo `xmin` da origem) e tira os apagados.
+- **Indexador:** `KnowledgeIndexer`, ao subir e quando um texto do paciente muda, em lotes de 8, uma instância por vez, calcula os novos e os mudados (pelo `xmin` da origem) e tira os apagados.
 - **Busca:** `KnowledgeSearch` compara o vetor da pergunta, sem índice aproximado, só entre os textos do paciente que a pessoa pode ver, e junta com a busca por palavras pela posição em cada lista. Sem o serviço, fica só a busca por palavras.
 - **Medida:** 45 perguntas com outras palavras sobre 50 anotações (`Assistant/Evals/knowledge.json`). Resposta certa entre os 10 trechos: 17 só com palavras, 42 com o sentido. Para repetir, sem custo: `ZELAR_EMBEDDINGS_URL` e o teste `Qualidade_da_busca_com_o_modelo_de_vetores`. Bge-m3 (36 e 40) e Qwen3 0.6B (37) acertaram menos e ocupam mais memória.
 

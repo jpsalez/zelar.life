@@ -1,18 +1,33 @@
-import { useSyncExternalStore } from 'react'
-import { todayISO } from '../utils/date.ts'
+import { useCallback, useSyncExternalStore } from 'react'
+import { addDays, atClock, todayISO } from '../utils/date.ts'
 
-const CHECK_MS = 30_000
-
-// O aparelho suspenso não roda o relógio: confere também ao voltar.
-function subscribe(check: () => void) {
-  const timer = setInterval(check, CHECK_MS)
-  document.addEventListener('visibilitychange', check)
-  return () => {
-    clearInterval(timer)
-    document.removeEventListener('visibilitychange', check)
-  }
+// O hoje no fuso do paciente, que vira sozinho à meia-noite. `zone` é o mesmo
+// fuso dado a `setTimeZone`, usado por `atClock`.
+export function useToday(zone?: string) {
+  const subscribe = useCallback(
+    (check: () => void) => {
+      let timer: ReturnType<typeof setTimeout>
+      function arm() {
+        clearTimeout(timer)
+        const midnight = atClock('00:00', addDays(todayISO(zone), 1))
+        timer = setTimeout(
+          wake,
+          Math.max(1000, midnight.getTime() - Date.now()),
+        )
+      }
+      // O aparelho suspenso não roda o relógio: confere também ao voltar.
+      function wake() {
+        check()
+        arm()
+      }
+      arm()
+      document.addEventListener('visibilitychange', wake)
+      return () => {
+        clearTimeout(timer)
+        document.removeEventListener('visibilitychange', wake)
+      }
+    },
+    [zone],
+  )
+  return useSyncExternalStore(subscribe, () => todayISO(zone))
 }
-
-// O hoje no fuso do paciente, que vira sozinho à meia-noite.
-export const useToday = (zone?: string) =>
-  useSyncExternalStore(subscribe, () => todayISO(zone))

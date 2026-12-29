@@ -67,7 +67,7 @@ public sealed partial class PatientTests
     public async Task C7_Emergencia_sai_primeiro_com_alarme_e_acorda_o_envio()
     {
         var team = await QueuedQuestionAsync();
-        var bell = _api.Services.GetRequiredService<DeliveryBell>();
+        var bell = _api.Services.GetRequiredService<PushBell>();
 
         await ReadAsync(await TriggerAsync(team.Caregiver, team.PatientId, NewEmergency()));
         var rang = await bell.WaitAsync(TimeSpan.Zero, Cancellation);

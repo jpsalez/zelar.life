@@ -116,13 +116,17 @@ public static class ShiftRules
         return string.Create(Portuguese, $"{day}, {start:HH:mm}–{end:HH:mm}");
     }
 
+    /// <summary>Quando o turno aberto passa a contar como esquecido (contrato 5.3).</summary>
+    public static DateTimeOffset ForgottenAt(Shift shift, DateTimeOffset startedAt) =>
+        shift.PlannedEnd + AfterPlannedEnd ?? startedAt + WithoutPlannedEnd;
+
     /// <summary>
     /// O fim de um turno encerrado pelo sistema: nunca depois do limite do esquecido nem antes do início.
     /// </summary>
     public static DateTimeOffset WithinLimit(Shift shift, DateTimeOffset endedAt)
     {
         var startedAt = shift.StartedAt!.Value;
-        var limit = shift.PlannedEnd + AfterPlannedEnd ?? startedAt + WithoutPlannedEnd;
+        var limit = ForgottenAt(shift, startedAt);
         var capped = endedAt < limit ? endedAt : limit;
         return capped > startedAt ? capped : startedAt;
     }

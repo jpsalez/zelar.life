@@ -10,33 +10,39 @@ namespace Zelar.Api.Modules.Inbox;
 /// </summary>
 public static class TimedNoticeJobs
 {
-    private record Changes(Guid PatientId, DueNotice[] Missing, InboxItem[] Stale);
+    private record Changes(TimedFacts Facts, DueNotice[] Missing, InboxItem[] Stale);
 
-    public static async Task RunAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
+    /// <returns>Os pacientes em que não havia o que mudar.</returns>
+    public static async Task<TimedFacts[]> RunAsync(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
     {
         database.ChangeTracker.Clear();
-        var changed = await FindChangesAsync(database, null, now, logger, cancellationToken);
+        var states = await PatientState.LoadAsync(database, patientIds, now, cancellationToken);
+        var plans = await PlanAsync(database, states, now, logger, cancellationToken);
         database.ChangeTracker.Clear();
-        var ids = changed.Select(changes => changes.PatientId).ToList();
+        var ids = plans.Where(HasChanges).Select(plan => plan.Facts.State.Patient.Id).ToList();
         await PatientJobs.ForEachAsync(
             database, database.Patients.Where(patient => ids.Contains(patient.Id)).Select(patient => patient.Id),
             logger,
             async patient =>
             {
-                foreach (var changes in await FindChangesAsync(database, patient.Id, now, logger, cancellationToken))
+                var current = await PatientState.LoadAsync(database, [patient.Id], now, cancellationToken);
+                foreach (var changes in await PlanAsync(database, current, now, logger, cancellationToken))
                 {
                     await ApplyAsync(database, changes, now, cancellationToken);
                 }
             },
             cancellationToken);
+        return [.. plans.Where(plan => !HasChanges(plan)).Select(plan => plan.Facts)];
     }
 
-    private static async Task<Changes[]> FindChangesAsync(
-        ZelarDbContext database, Guid? patientId, DateTimeOffset now, ILogger logger,
+    private static bool HasChanges(Changes changes) => changes.Missing.Length > 0 || changes.Stale.Length > 0;
+
+    private static async Task<Changes[]> PlanAsync(
+        ZelarDbContext database, PatientState[] states, DateTimeOffset now, ILogger logger,
         CancellationToken cancellationToken)
     {
-        var states = await PatientState.LoadAsync(database, patientId, now, cancellationToken);
         var plans = states.Select(state => PlanOf(state, now, logger)).OfType<Changes>().ToList();
         var keys = plans.SelectMany(plan => plan.Missing).Select(due => due.Notice.DedupKey).Distinct().ToList();
         var sent = (await database.InboxItems
@@ -54,7 +60,7 @@ public static class TimedNoticeJobs
                     .. plan.Missing.Where(due => due.Recipients.Any(
                         recipient => !sent.Contains((due.Notice.DedupKey, recipient)))),
                 ],
-            }).Where(plan => plan.Missing.Length > 0 || plan.Stale.Length > 0),
+            }),
         ];
     }
 
@@ -65,7 +71,7 @@ public static class TimedNoticeJobs
         {
             var facts = TimedFacts.From(state, now);
             return new(
-                state.Patient.Id,
+                facts,
                 [.. DoseNotices.Due(facts), .. ShiftNotices.Due(facts), .. DailySummary.Due(facts)],
                 StaleNotices.Of(facts));
         }

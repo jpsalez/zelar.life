@@ -9,9 +9,15 @@ import {
   respondToEmergency,
   triggerEmergency,
 } from '../../../api/emergency.ts'
+import {
+  isConnected,
+  subscribeConnection,
+  subscribeEvents,
+} from '../../../api/events.ts'
 import { hasCode } from '../../../api/http.ts'
 import { forgetIntent } from '../../../api/intent.ts'
 import { useAction } from '../../../hooks/useAction.ts'
+import { useSyncChange } from '../../../offline/useOffline.ts'
 
 const ENDED_MS = 5000
 const POLL_MS = 5000
@@ -57,13 +63,18 @@ export function useEmergency(patientId: string) {
     }
   }, [patientId])
 
-  // Uma busca de cada vez, parada enquanto a aba está oculta.
+  // Busca a cada evento. Sem a conexão de pé, ou se a busca falhar, pergunta de
+  // novo a cada 5 s: a emergência não pode ficar muda. Parada com a aba oculta.
   useEffect(() => {
     let run = 0
     let timer: ReturnType<typeof setTimeout>
     async function poll(own: number) {
-      await refresh()
-      if (own === run) timer = setTimeout(poll, POLL_MS, own)
+      const asked = generation.current + 1
+      const found = await refresh()
+      // Outra resposta passou na frente desta: a mudança pode não ter entrado.
+      const overtaken = generation.current !== asked
+      const again = overtaken || found === undefined || !isConnected()
+      if (own === run && again) timer = setTimeout(poll, POLL_MS, own)
     }
     function restart() {
       run += 1
@@ -72,12 +83,20 @@ export function useEmergency(patientId: string) {
     }
     restart()
     document.addEventListener('visibilitychange', restart)
+    const unsubscribeEvents = subscribeEvents('emergency', restart, patientId)
+    const unsubscribeConnection = subscribeConnection(() => {
+      if (!isConnected()) restart()
+    })
     return () => {
       run += 1
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', restart)
+      unsubscribeEvents()
+      unsubscribeConnection()
     }
-  }, [refresh])
+  }, [refresh, patientId])
+  // A que espera envio muda sem o servidor saber.
+  useSyncChange(() => void refresh())
 
   // Trocar de paciente abandona o toque que não chegou a ser confirmado.
   useEffect(() => () => forgetIntent(emergencyIntent(patientId)), [patientId])

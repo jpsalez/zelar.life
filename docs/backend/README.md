@@ -67,7 +67,7 @@ Detalhe: `06-avisos.md` (4.1, 4.2, 4.4), `07-emergencia.md` (4.3, 4.5)
 - [x] 4.2 Agendador dos avisos da tabela, incluindo o resumo das 20 h montado por regra.
 - [x] 4.3 Emergência: disparar, atender, encerrar e ficha.
 - [x] 4.4 Notificação push no Android.
-- [x] 4.5 SMS ou ligação após 2 minutos sem resposta.
+- [x] 4.5 E-mail após 2 minutos sem resposta.
 
 ### Fase 5: assistente (contrato 8)
 Detalhe: `09-assistente.md`
@@ -131,7 +131,7 @@ Ordenadas por urgência. "Trava" é a tarefa em que a resposta passa a fazer fal
 | 11 | 3.3 | Marcar "não será feito" na passagem registra a tarefa como não feita? "Li e assumo" já confirma que viu a mudança de remédio? | Sim para as duas. |
 | 12 | 4.3 | Quais frases no assistente disparam a emergência sozinhas? | Queda, caí, caiu, falta de ar, não respira, dor no peito, desmaio e desmaiou. Aceitar alarme falso, que se encerra com "Foi engano". |
 | 13 | 4.3 e 4.5 | Se o único responsável é quem pediu ajuda, ou não há ninguém em turno, avisamos mais alguém? Emergência esquecida aberta se encerra sozinha? | Não avisar contatos de fora nem cuidadores fora de turno, e mostrar na tela que ninguém mais foi avisado. Não encerrar sozinha. |
-| 14 | 4.4 e 4.5 | Abrir conta no Firebase (aviso no celular) e contratar fornecedor de SMS, que é pago? | SMS, sem ligação automática. Até contratar, envio falso, registrado no log do servidor. |
+| 14 | 4.4 e 4.5 | Abrir conta no Firebase (aviso no celular)? E o que sai após 2 min sem resposta? | E-mail, sem SMS nem ligação. |
 | 15 | 5.1 | Chave da API do Claude, qual modelo, e há limite de uso por pessoa? | Ver "Modelo e custo da IA". Limite de 100 mensagens por pessoa por dia. Confirmar com o advogado a retenção de 30 dias na Anthropic. |
 | 16 | 5.3 | Quando um relato é apagado, o que sobra dele? | O histórico de ações e a auditoria não guardam o texto; a conversa com o assistente fica como está, por até 12 meses. Confirmar com o advogado. |
 | 17 | 5.7 | A API do Claude não recebe áudio. Usar o reconhecimento do próprio aparelho ou um serviço pago? | Um só caminho no chat e nos motivos, testado no app Android. Se for serviço externo, citá-lo no texto do consentimento. |

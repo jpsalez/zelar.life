@@ -7,6 +7,8 @@ namespace Zelar.Api.Modules.Inbox;
 /// <summary>Os envios de push da fila.</summary>
 public static class PushOutbox
 {
+    // Cada envio pode levar 10 s: mais que isto passaria da reserva, e outra instância os repetiria.
+    private const int BatchSize = 10;
     private const int MaxAttempts = 5;
     // Com 10 s entre elas, o alarme atravessa uns 5 minutos de provedor fora.
     private const int MaxUrgentAttempts = 30;
@@ -19,7 +21,8 @@ public static class PushOutbox
         ZelarDbContext database, IPushSender sender, TimeProvider clock, ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (await DeliveryQueue.ClaimAsync(database, DeliveryChannel.Push, clock.GetUtcNow(), cancellationToken)
+        while (await DeliveryQueue.ClaimAsync(
+            database, DeliveryChannel.Push, BatchSize, clock.GetUtcNow(), cancellationToken)
             is { Count: > 0 } claimed)
         {
             var sendable = await SendableAsync(database, claimed, cancellationToken);

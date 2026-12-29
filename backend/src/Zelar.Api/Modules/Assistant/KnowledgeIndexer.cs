@@ -5,27 +5,45 @@ using Zelar.Api.Data;
 namespace Zelar.Api.Modules.Assistant;
 
 /// <summary>
-/// Mantém os vetores iguais aos textos: calcula os novos e os mudados e tira os apagados. Fora do laço dos trabalhos
-/// agendados, que tem os minutos da emergência contados.
+/// Mantém os vetores iguais aos textos: calcula os novos e os mudados e tira os apagados, um paciente por
+/// vez, quando um texto dele muda. Fora do laço dos trabalhos agendados, que tem os minutos da emergência contados.
 /// </summary>
 public class KnowledgeIndexer(
-    IServiceScopeFactory scopes, IEmbedder embedder, TimeProvider clock, ILogger<KnowledgeIndexer> logger)
+    IServiceScopeFactory scopes, IEmbedder embedder, ChangeFeed feed, ILogger<KnowledgeIndexer> logger)
     : BackgroundService
 {
     // Pequeno, para a pergunta de alguém não esperar muito atrás de um lote.
     private const int BatchSize = 8;
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+    private const long Turn = 0x5645544F52;
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(15);
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    /// <param name="patientId">Nulo para todos.</param>
+    public async Task RunAsync(Guid? patientId, CancellationToken cancellationToken)
     {
-        await IndexAsync(KnowledgeSource.Fact, KnowledgeTexts.Facts, KnowledgeText.Of, cancellationToken);
-        await IndexAsync(KnowledgeSource.Record, KnowledgeTexts.Records, KnowledgeText.Of, cancellationToken);
-        await IndexAsync(KnowledgeSource.Handoff, KnowledgeTexts.Handoffs, KnowledgeText.Of, cancellationToken);
-        await IndexAsync(KnowledgeSource.HandoffNote, KnowledgeTexts.Notes, KnowledgeText.Of, cancellationToken);
+        // Uma instância por vez: a seguinte já encontra os vetores prontos, em vez de calcular os mesmos.
+        await using var scope = scopes.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>().Database;
+        await database.OpenConnectionAsync(cancellationToken);
+        await database.ExecuteSqlAsync($"SELECT pg_advisory_lock({Turn})", cancellationToken);
+        try
+        {
+            await IndexAsync(
+                patientId, KnowledgeSource.Fact, KnowledgeTexts.Facts, KnowledgeText.Of, cancellationToken);
+            await IndexAsync(
+                patientId, KnowledgeSource.Record, KnowledgeTexts.Records, KnowledgeText.Of, cancellationToken);
+            await IndexAsync(
+                patientId, KnowledgeSource.Handoff, KnowledgeTexts.Handoffs, KnowledgeText.Of, cancellationToken);
+            await IndexAsync(
+                patientId, KnowledgeSource.HandoffNote, KnowledgeTexts.Notes, KnowledgeText.Of, cancellationToken);
+        }
+        finally
+        {
+            await database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({Turn})", CancellationToken.None);
+        }
     }
 
     private async Task IndexAsync<T>(
-        KnowledgeSource source, Func<ZelarDbContext, IQueryable<T>> textsOf, Func<T, KnowledgeText> read,
+        Guid? patientId, KnowledgeSource source, Func<ZelarDbContext, IQueryable<T>> textsOf, Func<T, KnowledgeText> read,
         CancellationToken cancellationToken)
         where T : class
     {
@@ -37,6 +55,12 @@ public class KnowledgeIndexer(
             var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
             var texts = textsOf(database);
             var vectors = database.KnowledgeVectors.Where(vector => vector.Source == source);
+            if (patientId is not null)
+            {
+                texts = texts.Where(text => EF.Property<Guid>(text, "PatientId") == patientId);
+                vectors = vectors.Where(vector => vector.PatientId == patientId);
+            }
+
             var outdated = await texts
                 .Where(text => !vectors.Any(vector => vector.SourceId == EF.Property<Guid>(text, "Id")
                     && vector.SourceVersion == EF.Property<uint>(text, "Version")))
@@ -88,19 +112,37 @@ public class KnowledgeIndexer(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval, clock);
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
-            // O serviço fora do ar não derruba a API: a busca segue por palavras, e a próxima rodada tenta de novo.
+            // O serviço fora do ar não derruba a API: a busca segue por palavras, e a próxima volta tenta de novo.
             try
             {
-                await RunAsync(stoppingToken);
+                await FollowAsync(stoppingToken);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning("Falha ao calcular os vetores: {Reason}", exception.GetType().Name);
+                await Task.Delay(Retry, stoppingToken);
             }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>Tudo uma vez e, daí em diante, só o que muda; até falhar ou perder alguma mudança.</summary>
+    private async Task FollowAsync(CancellationToken stoppingToken)
+    {
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        try
+        {
+            var changes = feed.Subscribe(change => change.Topic == ChangeTopics.Knowledge, end.Token);
+            await RunAsync(null, stoppingToken);
+            await foreach (var change in changes.ReadAllAsync(stoppingToken))
+            {
+                await RunAsync(change.PatientId, stoppingToken);
+            }
+        }
+        finally
+        {
+            await end.CancelAsync();
+        }
     }
 }

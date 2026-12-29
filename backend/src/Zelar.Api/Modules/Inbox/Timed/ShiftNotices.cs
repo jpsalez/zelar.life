@@ -7,10 +7,10 @@ namespace Zelar.Api.Modules.Inbox;
 public static class ShiftNotices
 {
     public static readonly TimeSpan LateStart = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan CaregiverConfirmation = TimeSpan.FromHours(24);
-    private static readonly TimeSpan ResponsibleConfirmation = TimeSpan.FromHours(12);
-    private static readonly TimeSpan Reminder = TimeSpan.FromHours(1);
-    private static readonly TimeSpan VacancyNotice = TimeSpan.FromHours(24);
+    public static readonly TimeSpan CaregiverConfirmation = TimeSpan.FromHours(24);
+    public static readonly TimeSpan ResponsibleConfirmation = TimeSpan.FromHours(12);
+    public static readonly TimeSpan Reminder = TimeSpan.FromHours(1);
+    public static readonly TimeSpan VacancyNotice = TimeSpan.FromHours(24);
 
     public static IEnumerable<DueNotice> Due(TimedFacts facts) =>
         !facts.State.IsActive
@@ -77,7 +77,7 @@ public static class ShiftNotices
     private static IEnumerable<DueNotice> Vacant(TimedFacts facts)
     {
         var patient = facts.State.Patient;
-        foreach (var vacancy in facts.Vacancies.Where(gap => gap.Start - facts.Now < VacancyNotice))
+        foreach (var vacancy in facts.Vacancies.Where(gap => gap.Start - facts.Now <= VacancyNotice))
         {
             var id = VacancyId(patient.Id, vacancy.Start);
             yield return new(

@@ -165,7 +165,7 @@ Exemplo, coerente com 04 e 09: Dona Maria (responsável): "Joana se prontificou"
 
 ## Fora desta entrega
 
-- Envio real de push, ligação ou SMS da emergência sem resposta e sons (back-end, specs 10 e 15).
+- Envio real de push e do e-mail da emergência sem resposta e sons (back-end, specs 10 e 15).
 - Geração real das notificações e regras de atraso (no simulado o conjunto é fixo e muda só pelas ações).
 - Remoção após 30 dias: o simulado só filtra.
 - "Registrar agora" do atraso pelo Assistente; sugestão de alteração do plano.

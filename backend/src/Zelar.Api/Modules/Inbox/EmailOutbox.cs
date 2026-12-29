@@ -6,22 +6,28 @@ using Zelar.Api.Modules.Team;
 
 namespace Zelar.Api.Modules.Inbox;
 
-/// <summary>Os envios de SMS da fila. Hoje só a emergência sem resposta manda SMS.</summary>
-public static class SmsOutbox
+/// <summary>Os envios de e-mail da fila. Hoje só a emergência sem resposta passa por ela.</summary>
+public static class EmailOutbox
 {
-    private const int MaxAttempts = 3;
-    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(10);
+    // Uns cinco minutos, para passar por uma queda curta do servidor de e-mail.
+    private const int MaxAttempts = 10;
+    private static readonly TimeSpan Retry = TimeSpan.FromSeconds(30);
 
-    private record Outgoing(Delivery Delivery, string Phone, string Text);
+    // Cada envio pode levar 30 s: mais que isto passaria da reserva, e outra instância os repetiria.
+    private const int BatchSize = 3;
+
+    private const string Subject = "Emergência sem resposta no Zelar";
+
+    private record Outgoing(Delivery Delivery, string To, string Body);
 
     public static async Task SendDueAsync(
-        ZelarDbContext database, ISmsSender sender, TimeProvider clock, ILogger logger,
+        ZelarDbContext database, IEmailSender sender, string? webUrl, TimeProvider clock, ILogger logger,
         CancellationToken cancellationToken)
     {
-        while (await DeliveryQueue.ClaimAsync(database, DeliveryChannel.Sms, clock.GetUtcNow(), cancellationToken)
+        while (await DeliveryQueue.ClaimAsync(database, DeliveryChannel.Email, BatchSize, clock.GetUtcNow(), cancellationToken)
             is { Count: > 0 } claimed)
         {
-            var sendable = await SendableAsync(database, claimed, cancellationToken);
+            var sendable = await SendableAsync(database, claimed, webUrl, cancellationToken);
             await DeliveryQueue.CancelAsync(
                 database, [.. claimed.Except(sendable.Select(outgoing => outgoing.Delivery.Id))], cancellationToken);
             foreach (var outgoing in sendable)
@@ -34,10 +40,11 @@ public static class SmsOutbox
     }
 
     /// <summary>
-    /// Confere de novo na hora de enviar: o disparo ainda sem resposta e quem recebe ainda responsável.
+    /// Confere de novo na hora de enviar: o disparo ainda sem resposta e quem recebe ainda responsável. O e-mail
+    /// não precisa estar confirmado: a emergência não espera por isso.
     /// </summary>
     private static async Task<List<Outgoing>> SendableAsync(
-        ZelarDbContext database, List<Guid> claimed, CancellationToken cancellationToken)
+        ZelarDbContext database, List<Guid> claimed, string? webUrl, CancellationToken cancellationToken)
     {
         var unanswered = database.Unanswered();
         var rows = await (
@@ -50,26 +57,24 @@ public static class SmsOutbox
                 equals new { member.PatientId, member.UserId }
             where member.RemovedAt == null
                 && unanswered.Any(sent => item.DedupKey == Notifier.EmergencyKeyPrefix + sent.Id.ToString())
-            select new { delivery, item.HappenedAt, patient.Nickname, patient.TimeZone, user.Phone, member.Roles })
+            select new { delivery, item.HappenedAt, patient.Nickname, patient.TimeZone, user.Email, member.Roles })
             .ToListAsync(cancellationToken);
         return
         [
             .. rows.Where(row => row.Roles.Contains(Role.Responsible)).Select(row => new Outgoing(
-                row.delivery, row.Phone,
-                SmsText.UnansweredEmergency(row.Nickname, PatientTime.Clock(row.HappenedAt, row.TimeZone)))),
+                row.delivery, row.Email,
+                Body(row.Nickname, PatientTime.Clock(row.HappenedAt, row.TimeZone), webUrl))),
         ];
     }
 
-    private static async Task<string?> SendAsync(
-        ISmsSender sender, Outgoing outgoing, CancellationToken cancellationToken)
-    {
-        // O cadastro já exige o celular com DDD; isto protege de um dado que chegou por outro caminho.
-        if (outgoing.Phone.Length is not (10 or 11) || !outgoing.Phone.All(char.IsAsciiDigit))
-        {
-            return "invalid_phone";
-        }
+    // O apelido fica fora do assunto, que aparece no log do envio simulado.
+    private static string Body(string nickname, string time, string? webUrl) =>
+        $"{nickname}: emergência às {time} sem resposta.\n\nAbra o Zelar ou ligue.\n{webUrl}";
 
-        await sender.SendAsync(new(outgoing.Delivery.Id, outgoing.Phone, outgoing.Text), cancellationToken);
+    private static async Task<string?> SendAsync(
+        IEmailSender sender, Outgoing outgoing, CancellationToken cancellationToken)
+    {
+        await sender.SendAsync(outgoing.To, Subject, outgoing.Body, cancellationToken);
         return null;
     }
 }

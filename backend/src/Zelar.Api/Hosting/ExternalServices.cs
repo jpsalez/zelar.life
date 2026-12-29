@@ -14,7 +14,6 @@ public static class ExternalServices
         services.AddPush(configuration.GetSection("Push"));
         services.AddTranscriber(configuration["Transcription:Url"]);
         services.AddEmbedder(configuration["Embeddings:Url"]);
-        services.AddSingleton<ISmsSender, FakeSmsSender>();
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration settings)

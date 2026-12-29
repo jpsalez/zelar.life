@@ -42,12 +42,12 @@ public record PatientState(
         return onShift.Length > 0 ? onShift : ProfessionalsOrResponsibles();
     }
 
-    /// <summary>Lê tudo de uma vez, para todos os pacientes ou só um. Só os avisos abertos são rastreados.</summary>
+    /// <summary>Lê de uma vez tudo dos pacientes pedidos. Só os avisos abertos são rastreados.</summary>
     public static async Task<PatientState[]> LoadAsync(
-        ZelarDbContext database, Guid? only, DateTimeOffset now, CancellationToken cancellationToken)
+        ZelarDbContext database, IReadOnlyCollection<Guid> only, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var patients = await database.Patients.AsNoTracking()
-            .Where(patient => only == null || patient.Id == only)
+            .Where(patient => only.Contains(patient.Id))
             .ToListAsync(cancellationToken);
         var ids = patients.Select(patient => patient.Id).ToList();
         var consented = await database.Consents.Active()

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Zelar.Api.Common;
 using Zelar.Api.Data;
 using Zelar.Api.Modules.Auth;
@@ -6,66 +5,57 @@ using Zelar.Api.Modules.Emergency;
 using Zelar.Api.Modules.Inbox;
 using Zelar.Api.Modules.Patients;
 using Zelar.Api.Modules.Records;
-using Zelar.Api.Modules.Shifts;
 
 namespace Zelar.Api.Jobs;
 
-/// <summary>Laço único dos trabalhos agendados. Cada um precisa poder rodar duas vezes sem repetir o efeito.</summary>
+/// <summary>
+/// Os trabalhos por horário. Dorme até a próxima hora marcada, e uma mudança num paciente o acorda. Cada trabalho
+/// precisa poder rodar duas vezes, inclusive em duas instâncias ao mesmo tempo, sem repetir o efeito.
+/// </summary>
 public class ScheduledJobs(
-    IServiceScopeFactory scopes, IFileStore files, DeliveryBell bell, TimeProvider clock,
+    IServiceScopeFactory scopes, IFileStore files, EmailBell email, ScheduleBell bell, TimeProvider clock,
     ILogger<ScheduledJobs> logger)
     : BackgroundService
 {
-    public const long InstanceLock = 0x5A454C4152;
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PurgeInterval = TimeSpan.FromHours(1);
 
-    public async Task RunAsync(CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        await RunAsync(scope.ServiceProvider.GetRequiredService<ZelarDbContext>(), cancellationToken);
-    }
+    private DateTimeOffset _nextPurge;
 
-    /// <summary>
-    /// A rodada do laço. Uma segunda instância, no ar por engano, não roda ao mesmo tempo: a trava é da sessão do
-    /// banco e cai com ela. Uma depois da outra, as rodadas já não repetem efeito.
-    /// </summary>
-    /// <returns>Se rodou.</returns>
-    public async Task<bool> RunAloneAsync(CancellationToken cancellationToken)
+    /// <returns>A próxima hora marcada, de qualquer instância.</returns>
+    public async Task<DateTimeOffset?> RunAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
-        await database.Database.OpenConnectionAsync(cancellationToken);
-        if (!await database.Database
-            .SqlQuery<bool>($"""SELECT pg_try_advisory_lock({InstanceLock}) AS "Value" """)
-            .SingleAsync(cancellationToken))
+        bool more;
+        do
         {
-            return false;
+            // Primeiro, e entre um lote e outro: é o único com os minutos contados.
+            if (await EmergencyEscalation.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken))
+            {
+                email.Ring();
+            }
+
+            more = await PatientSchedule.RunDueAsync(database, clock.GetUtcNow(), logger, cancellationToken);
+        }
+        while (more);
+
+        if (clock.GetUtcNow() >= _nextPurge)
+        {
+            await PurgeAsync(database, cancellationToken);
+            _nextPurge = clock.GetUtcNow() + PurgeInterval;
         }
 
-        try
-        {
-            await RunAsync(database, cancellationToken);
-            return true;
-        }
-        finally
-        {
-            await database.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_unlock({InstanceLock})", CancellationToken.None);
-        }
+        DateTimeOffset?[] next =
+        [
+            await EmergencyEscalation.NextAsync(database, cancellationToken),
+            await PatientSchedule.NextAsync(database, cancellationToken),
+        ];
+        return next.Min();
     }
 
-    private async Task RunAsync(ZelarDbContext database, CancellationToken cancellationToken)
+    private async Task PurgeAsync(ZelarDbContext database, CancellationToken cancellationToken)
     {
-        // Primeiro: é o único com os minutos contados.
-        if (await EmergencyEscalation.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken))
-        {
-            bell.Ring();
-        }
-
         await PatientDataEndpoints.PurgeDueAsync(database, files, clock.GetUtcNow(), logger, cancellationToken);
-        await ShiftJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
-        // Depois das transições de turno, para avisar já sobre o que elas deixaram.
-        await TimedNoticeJobs.RunAsync(database, clock.GetUtcNow(), logger, cancellationToken);
         await DeliveryQueue.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AssistantJobs.PurgeAsync(database, clock.GetUtcNow(), cancellationToken);
         await AccountRules.PurgeTextAsync(database, clock.GetUtcNow(), cancellationToken);
@@ -76,22 +66,20 @@ public class ScheduledJobs(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval, clock);
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
+            var sleep = Schedule.Retry;
             // Uma falha passageira (banco fora) não pode derrubar a API; a próxima rodada tenta de novo.
             try
             {
-                if (!await RunAloneAsync(stoppingToken))
-                {
-                    logger.LogError("Outra instância rodava as tarefas agendadas nesta hora: publique uma só.");
-                }
+                sleep = Schedule.SleepUntil(await RunAsync(stoppingToken), clock.GetUtcNow());
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(exception, "Falha nas tarefas agendadas.");
             }
+
+            await bell.WaitAsync(sleep, stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

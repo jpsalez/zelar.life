@@ -6,8 +6,8 @@ namespace Zelar.Tests;
 public class SimulatedServicesTests(ApiFactory factory)
 {
     [Theory]
-    [InlineData("Production", "", "e-mail,push,SMS,transcrição de voz,modelo do assistente")]
-    [InlineData("Production", "chave", "e-mail,push,SMS,transcrição de voz")]
+    [InlineData("Production", "", "e-mail,push,transcrição de voz,modelo do assistente")]
+    [InlineData("Production", "chave", "e-mail,push,transcrição de voz")]
     [InlineData("Development", "", "")]
     public void Fora_de_Development_cada_servico_simulado_avisa_ao_subir(
         string environment, string apiKey, string expected)

@@ -70,6 +70,10 @@ async function request(path: string, options: Options) {
   })
 }
 
+// Resposta lida aos poucos: quem chama lê o corpo e encerra pelo `signal`.
+export const openStream = (path: string, signal: AbortSignal) =>
+  request(path, { signal })
+
 // Resposta pedida por uma conta e chegada depois de ela sair não é entregue.
 async function forSameUser<T>(work: () => Promise<T>) {
   syncUser()

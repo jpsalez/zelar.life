@@ -104,7 +104,7 @@ public static partial class Notifier
             && (kind == null || item.Kind == kind));
 
     /// <summary>
-    /// O push que ainda estava na fila não sai mais. O SMS confere a emergência na hora de sair: o aviso substituído
+    /// O push que ainda estava na fila não sai mais. O e-mail confere a emergência na hora de sair: o aviso substituído
     /// por um toque novo não o cancela.
     /// </summary>
     public static async Task CloseAsync(

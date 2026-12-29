@@ -18,7 +18,7 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229005431_KnowledgeVectors";
+    public override string LastMigrationId => "20261229022211_PatientChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -588,6 +588,9 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("MergedIntoId");
+
+                b.HasIndex("ReceivedAt")
+                    .HasFilter("\"ClosedAt\" IS NULL AND \"EscalatedAt\" IS NULL");
 
                 b.HasIndex("TriggeredByUserId");
 
@@ -1227,6 +1230,21 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"DeleteAt\" IS NOT NULL");
 
                 b.ToTable("Patients");
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.PatientCheck", b =>
+            {
+                b.Property<Guid>("PatientId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("PatientId");
+
+                b.HasIndex("DueAt");
+
+                b.ToTable("PatientChecks");
             });
 
         modelBuilder.Entity("Zelar.Api.Modules.Plan.CareNote", b =>
@@ -2473,6 +2491,15 @@ partial class ZelarDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
                     .WithMany()
                     .HasForeignKey("PatientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Zelar.Api.Modules.Patients.PatientCheck", b =>
+            {
+                b.HasOne("Zelar.Api.Modules.Patients.Patient", null)
+                    .WithOne()
+                    .HasForeignKey("Zelar.Api.Modules.Patients.PatientCheck", "PatientId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

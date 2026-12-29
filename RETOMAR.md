@@ -20,7 +20,8 @@
    - **Logo nova e regras de remédio fora do plano (28/12, local):** com a IA real, 5/5 (US$ 0,08; `~/.local/share/zelar-testes/2026-12-28-remedio-plano`).
    - **Busca pelo sentido (RAG vetorial, 28/12, local):** pgvector + EmbeddingGemma num contêiner próprio (`vetores`), junto com a busca por palavras. Em 45 perguntas com outras palavras, de 17 para 42 certas. Com a IA real: aprendizado 9/9 com os vetores; consulta 10/10, rodada só por palavras (US$ 0,35 no total; arquivos em `~/.local/share/zelar-testes/2026-12-28-busca`). A avaliação só usa os vetores com `ZELAR_EMBEDDINGS_URL` definido. Desenho em `docs/backend/09-assistente.md`, "Base de conhecimento". **Ao publicar:** `deploy/baixar-modelo-de-vetores.sh` antes do `up`; a migração `KnowledgeVectors` cria a extensão. VPS conferida: 8 GB, 6,5 livres.
    - **Decidido pelo usuário:** "convulsão" só dispara quando está acontecendo; "não acorda" e "engasgo" seguem disparando sempre.
-   - **E-mail e SMS:** recomendados Resend (só configurar o `.env`) e SMSDev (falta a classe `ISmsSender`; perguntar se aceita CPF e se a rota serve para alerta). Conta no Resend criada e SMTP testado em 28/12; domínio `zelar.life` verificado; falta gerar chave nova só de envio (a testada passou pelo chat: apagar) e preencher o `.env` da VPS. SMSDev: sem resposta.
+   - **E-mail (decisão do usuário em 28/12: sem SMS, só e-mail e notificações):** Resend com o domínio `zelar.life` verificado e SMTP testado; falta gerar chave nova só de envio (a testada passou pelo chat: apagar) e preencher o `.env` da VPS. Agora o e-mail também é o segundo aviso da emergência sem resposta em 2 min.
+   - **Eventos no lugar das rotinas de 30 s (28/12, local):** o servidor só olha o paciente que mudou ou cuja hora chegou, e o app recebe as mudanças na hora (`docs/backend/00-arquitetura.md`, "Tarefas agendadas e eventos"). Provado com duas instâncias: `~/.local/share/zelar-testes/2026-12-28-eventos/rodar.sh`. **Ao publicar:** migração `PatientChanges`.
 2. Testar a voz num iPhone.
 3. Push do `backend`, junção na `main` e publicação pelo `deploy/README.md`.
 
@@ -73,7 +74,6 @@ Acrescentada pela sessão orquestradora, a pedido do usuário, porque o terminal
 - **Provas:** suíte inteira verde; ponta a ponta com as quatro contas em 390, 1000, 1440 e 1920; turno inteiro sem internet; ensaio do deploy com cópia e restauração (`deploy/README.md`, seção 10).
 - **Falta provar:** a última mudança de `Instructions.md` ("está passando mal, o que eu faço?" responde primeiro a quem recorrer) não foi avaliada com o modelo real: o crédito da chave acabou. Repetir a avaliação (`docs/backend/09-assistente.md`). Antes dela, só `nivel4` ficou fora da meta (11 de 12).
 - **Nunca testado:** celular de verdade (iPhone, Android), push num aparelho, som da emergência, fornecedor real de e-mail, domínio real.
-- **Sem código:** SMS da emergência (só simulado).
 - **Sem barreira no banco entre pacientes:** o isolamento da base de conhecimento é feito no código, por filtro de paciente e com testes, sem RLS.
 - **Regra do `CLAUDE.md` a rever com o usuário:** a ordem da Passagem mudou (observações primeiro, com áudio); o texto de lá descreve a anterior.
 - **Fica como está:** depois de "Está certo", Tarefas ainda diz "Dois registros: confira", porque os dois registros existem.
@@ -170,7 +170,7 @@ Onde a doc trazia uma recomendação, segui a recomendação. Abaixo, o que deci
 - Série de plantões gera um aviso só; a confirmação fica guardada na série e os dias gerados depois nascem confirmados; pela Caixa, o lembrete de um dia de série oferece "confirmar este e os seguintes".
 - Um aviso pendente por turno e pessoa.
 - Atraso de dose avisa por 24 h; lembrete de turno 2 h antes; "Me prontifico" recusado a menos de 6 h do turno.
-- Push de emergência: 30 tentativas a cada 10 s. SMS de emergência depois de 2 min, só GSM-7, 160 caracteres, 5 por hora.
+- Push de emergência: 30 tentativas a cada 10 s. E-mail de emergência depois de 2 min, 10 tentativas a cada 30 s, 5 por hora por responsável.
 - 10 aparelhos por conta; entregas limpas em 30 dias.
 - Resumo da passagem por IA: 5 a cada 10 min por pessoa.
 - "Sem cuidador fixo" virou campo do paciente (`noCoverage`): sem vagos e sem aviso de falta de cobertura.
@@ -318,7 +318,7 @@ dotnet build && dotnet test && dotnet format Zelar.sln --verify-no-changes
 
 - **Aprovado:** .NET 11, PostgreSQL 17 e a seção 14 do contrato, **menos a 14.2**.
 - **Convite vale só pelo link** (nada de casar conta por e-mail ou telefone enquanto não houver verificação de contato).
-- E-mail, push e SMS simulados até haver fornecedor. Reposição é a última fase (8).
+- E-mail e push simulados até haver fornecedor. Reposição é a última fase (8).
 - Front: "Ficha e família" virou dois itens de menu, **Ficha** (`/ficha`, com "Privacidade e dados" em `/ficha/dados`) e **Família e cuidadores** (`/familia`).
 - O usuário quer documentação **concisa**; o resumo de 2 páginas (`docs/backend/resumo.md`) foi o formato que ele pediu. PDFs gerados em `~/Documents/zelar-backend-resumo.pdf` e `zelar-plano-backend.pdf` (71 páginas, referência).
 

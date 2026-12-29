@@ -10,22 +10,28 @@ namespace Zelar.Api.Modules.Shifts;
 /// <summary>As transições por horário. Cada paciente é tratado travado, e rodar duas vezes não repete nada.</summary>
 public static class ShiftJobs
 {
-    public static async Task RunAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
+    /// <returns>Os pacientes em que algo falhou.</returns>
+    public static async Task<List<Guid>> RunAsync(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
     {
-        await CloseOverdueAsync(database, now, logger, cancellationToken);
-        await ExpireRequestsAsync(database, now, logger, cancellationToken);
-        await ExtendSeriesAsync(database, now, logger, cancellationToken);
+        return
+        [
+            .. await CloseOverdueAsync(database, patientIds, now, logger, cancellationToken),
+            .. await ExpireRequestsAsync(database, patientIds, now, logger, cancellationToken),
+            .. await ExtendSeriesAsync(database, patientIds, now, logger, cancellationToken),
+        ];
     }
 
     /// <summary>Encerra os turnos esquecidos (contrato 5.3).</summary>
-    private static Task CloseOverdueAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
+    private static Task<List<Guid>> CloseOverdueAsync(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
     {
         var (plannedEndLimit, startLimit) = (now - ShiftRules.AfterPlannedEnd, now - ShiftRules.WithoutPlannedEnd);
-        var overdue = database.Shifts.Active().Where(shift => shift.PlannedEnd != null
+        var overdue = database.Shifts.Active().Where(shift => patientIds.Contains(shift.PatientId) && (shift.PlannedEnd != null
             ? shift.PlannedEnd <= plannedEndLimit
-            : shift.StartedAt <= startLimit);
+            : shift.StartedAt <= startLimit));
         return PatientJobs.ForEachAsync(
             database, overdue.Select(shift => shift.PatientId), logger,
             async patient =>
@@ -42,11 +48,13 @@ public static class ShiftJobs
             cancellationToken);
     }
 
-    private static Task ExpireRequestsAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
+    private static Task<List<Guid>> ExpireRequestsAsync(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
     {
         var due = database.ShiftRequests.Where(
-            request => request.Status == ShiftRequestStatus.Pending && request.ExpiresAt <= now);
+            request => patientIds.Contains(request.PatientId) && request.Status == ShiftRequestStatus.Pending
+                && request.ExpiresAt <= now);
         return PatientJobs.ForEachAsync(
             database, due.Select(request => request.PatientId), logger,
             async patient =>
@@ -72,12 +80,13 @@ public static class ShiftJobs
     }
 
     /// <summary>Uma vez por dia, cada série ganha o dia que entrou no horizonte.</summary>
-    private static Task ExtendSeriesAsync(
-        ZelarDbContext database, DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
+    private static Task<List<Guid>> ExtendSeriesAsync(
+        ZelarDbContext database, List<Guid> patientIds, DateTimeOffset now, ILogger logger,
+        CancellationToken cancellationToken)
     {
         var horizon = DateOnly.FromDateTime(now.UtcDateTime).AddDays(SeriesGenerator.HorizonDays);
-        var behind = database.ShiftSeries.Where(series =>
-            series.GeneratedThrough < horizon && (series.Until == null || series.GeneratedThrough < series.Until));
+        var behind = database.ShiftSeries.Where(series => patientIds.Contains(series.PatientId)
+            && series.GeneratedThrough < horizon && (series.Until == null || series.GeneratedThrough < series.Until));
         return PatientJobs.ForEachAsync(
             database, behind.Select(series => series.PatientId), logger,
             async patient =>

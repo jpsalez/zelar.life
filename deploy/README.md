@@ -1,6 +1,6 @@
 # Publicação do Zelar
 
-Um servidor Linux com Docker, cinco contêineres: a API (que também serve o site), o PostgreSQL 17, a transcrição de voz (Whisper), os vetores da busca (llama.cpp) e o Caddy (HTTPS). **Uma instância só da API**: o laço de tarefas agendadas é único. Se uma segunda subir por engano, as duas não rodam a mesma rodada ao mesmo tempo (trava no banco; a que ficou de fora registra erro) e cada aviso continua saindo uma vez só, mas não é para existir: não suba réplicas.
+Um servidor Linux com Docker, cinco contêineres: a API (que também serve o site), o PostgreSQL 17, a transcrição de voz (Whisper), os vetores da busca (llama.cpp) e o Caddy (HTTPS). **Uma instância só da API**: as tarefas agendadas e os avisos já funcionam com várias, mas os arquivos ficam no disco e os limites de tentativa na memória de cada uma. Não suba réplicas antes de resolver isso.
 
 Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 
@@ -12,13 +12,10 @@ Nada aqui foi publicado. O que foi ensaiado e o que não foi está no fim.
 | Domínio, com o registro A apontando para o servidor. **Sem AAAA por enquanto** (ver seção 2) | HTTPS automático | não publica |
 | Destino das cópias, fora do servidor (um armazenamento de objetos ou outra máquina), guardando 30 dias | cópia diária | a cópia fica só na máquina, por 7 dias |
 | Chave do Claude | assistente, leitura de receita, texto dos relatórios | respondem indisponível |
-| Fornecedor de e-mail com SMTP (`EMAIL_*`) | nova senha e confirmação de e-mail | **a rota de nova senha responde 503** e ninguém recupera a conta; `REQUIRE_CONFIRMED_EMAIL` fica `false`; quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
-| Fornecedor de SMS (**ainda sem código**) | emergência sem resposta em 2 min | **o SMS não sai** |
+| Fornecedor de e-mail com SMTP (`EMAIL_*`) | nova senha, confirmação de e-mail e emergência sem resposta em 2 min | **a rota de nova senha responde 503** e ninguém recupera a conta; o e-mail da emergência não sai; `REQUIRE_CONFIRMED_EMAIL` fica `false`; quem tem a verificação em duas etapas e perde o celular e os códigos de recuperação **não tem como voltar à conta** |
 | Chaves de notificação (`./gerar-chaves-push.sh`, de graça) | avisos com o app fechado, no navegador e no app instalado pela tela de início | só a Caixa de entrada dentro do app |
 | Modelo de voz (`./baixar-modelo-de-voz.sh`, de graça) | falar em vez de digitar | falar responde "não deu para entender"; o resto funciona |
 | Modelo de vetores (`./baixar-modelo-de-vetores.sh`, de graça) | busca do assistente pelo sentido | a busca fica só por palavras; o resto funciona |
-
-O SMS ainda **não tem implementação real no código**, só a simulada. Escolhido o fornecedor, falta escrever a classe (`ISmsSender`) e registrar em `Hosting/ExternalServices.cs`.
 
 ## 2. Primeira publicação
 
@@ -110,7 +107,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 
 ## 7. Antes de publicar
 
-- [ ] `docker compose logs app | grep "Serviço simulado"` com, no máximo, a linha do SMS, que ainda não tem fornecedor. Qualquer outra é configuração faltando no `.env`.
+- [ ] `docker compose logs app | grep "Serviço simulado"` sem nenhuma linha. Qualquer uma é configuração faltando no `.env`.
 - [ ] Avaliação do assistente com a chave real atingindo as metas: o comando e o custo estão em `docs/backend/09-assistente.md` ("Avaliação").
 - [ ] Advogado: termo de uso e consentimento, com os fornecedores citados, os 30 dias das cópias e o servidor no Brasil.
 - [ ] Ensaio de restauração feito (seção 6).
@@ -125,7 +122,7 @@ Confira: entrar com uma conta existente, ver um paciente, abrir uma foto, baixar
 ## 8. O que vigiar
 
 - **`https://SEU-DOMINIO/health`** de fora, por um serviço de monitoramento, a cada minuto: 200 é a API e o banco de pé; 503 ou sem resposta, alarme.
-- **Laço de tarefas** (avisos, atrasos, SMS de emergência): `docker compose logs --since 15m app | grep -E "Falha nas tarefas agendadas|Falha no envio dos avisos|Outra instância"`. Linha repetida é problema; "Outra instância" quer dizer duas APIs no mesmo banco. Não há alarme automático para o laço: o `/health` não o enxerga.
+- **Tarefas agendadas** (avisos, atrasos, e-mail de emergência): `docker compose logs --since 15m app | grep -E "Falha nas tarefas agendadas|Falha no envio dos avisos|Falha ao ouvir as mudanças"`. Linha repetida é problema. Não há alarme automático para elas: o `/health` não as enxerga.
 - **Disco**: `df -h` e `docker system df`. Fotos e banco só crescem; a pasta local das cópias guarda 7 dias.
 - **Cópias**: `systemctl list-timers zelar-backup.timer`, o resultado da última rodada (`journalctl -u zelar-backup.service`) e se o arquivo de hoje está no destino.
 - **Certificado**: o Caddy renova sozinho; `docker compose logs caddy | grep -i error`.
@@ -169,4 +166,4 @@ Em 25/12/2026, com a versão anterior: restauração do `.tar` já decifrado, vo
 - Restauração numa máquina fisicamente separada, e com volume de dados real (fotos, banco grande).
 - O teto de memória sob carga (1 GB para a API: gerar PDF grande ou muitas fotos de uma vez não foi medido).
 - O service worker sob o Caddy: o certificado do ensaio é próprio e o navegador recusa o script.
-- Fornecedor real de e-mail, SMS e push num aparelho. O envio de e-mail foi conferido só com um servidor SMTP local; o assistente, com a chave real, fora do contêiner.
+- Fornecedor real de e-mail e push num aparelho. O envio de e-mail foi conferido só com um servidor SMTP local; o assistente, com a chave real, fora do contêiner.

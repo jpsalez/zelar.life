@@ -26,6 +26,7 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
     public DbSet<SignInFailure> SignInFailures => Set<SignInFailure>();
     public DbSet<TwoFactor> TwoFactors => Set<TwoFactor>();
     public DbSet<Patient> Patients => Set<Patient>();
+    public DbSet<PatientCheck> PatientChecks => Set<PatientCheck>();
     public DbSet<CoverageWindow> CoverageWindows => Set<CoverageWindow>();
     public DbSet<Consent> Consents => Set<Consent>();
     public DbSet<Membership> Memberships => Set<Membership>();
@@ -80,6 +81,12 @@ public partial class ZelarDbContext(DbContextOptions<ZelarDbContext> options) : 
             patient.Property(entity => entity.Nickname).HasMaxLength(60);
             patient.Property(entity => entity.Version).IsRowVersion();
             patient.HasIndex(entity => entity.DeleteAt).HasFilter("\"DeleteAt\" IS NOT NULL");
+        });
+        modelBuilder.Entity<PatientCheck>(check =>
+        {
+            check.HasKey(entity => entity.PatientId);
+            check.HasOne<Patient>().WithOne().HasForeignKey<PatientCheck>(entity => entity.PatientId);
+            check.HasIndex(entity => entity.DueAt);
         });
         modelBuilder.Entity<CoverageWindow>()
             .HasOne<Patient>().WithMany().HasForeignKey(window => window.PatientId);

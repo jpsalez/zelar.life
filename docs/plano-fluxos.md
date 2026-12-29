@@ -52,7 +52,6 @@ Pedido do usuário. Prevalece sobre o contrato de regras, as specs e as docs de 
 - E-mail por SMTP quando `Email:Host` estiver configurado; sem ele, simulado.
 - Notificação com o app fechado por Web Push (VAPID) quando as chaves estiverem configuradas.
 - Transcrição por um servidor próprio do Whisper (`Transcription:Url`, multipart `file`, `language=pt`, `response_format=json`, resposta `{ text }`), sem fornecedor externo; sem a URL, simulada.
-- SMS continua simulado: depende de contratar um fornecedor.
 
 ## 8. Falar em cada tela
 

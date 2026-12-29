@@ -36,7 +36,7 @@ public static class EmergencyEndpoints
     private static void WakeDelivery(RouteHandlerBuilder route) => route.AddEndpointFilter(async (context, next) =>
     {
         var result = await next(context);
-        context.HttpContext.RequestServices.GetRequiredService<DeliveryBell>().Ring();
+        context.HttpContext.RequestServices.GetRequiredService<PushBell>().Ring();
         return result;
     });
 

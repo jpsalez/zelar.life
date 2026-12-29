@@ -6,8 +6,8 @@ namespace Zelar.Api.Common;
 public static class SimulatedServices
 {
     /// <summary>
-    /// Fora de Development, cada serviço ainda simulado é avisado ao subir. E-mail e SMS como erro: sem eles a
-    /// nova senha não chega (a rota responde indisponível) e a emergência sem resposta não alcança ninguém.
+    /// Fora de Development, cada serviço ainda simulado é avisado ao subir. E-mail como erro: sem ele a
+    /// nova senha não chega (a rota responde indisponível) e a emergência sem resposta só conta com o push.
     /// </summary>
     public static void WarnAboutSimulatedServices(this WebApplication app)
     {
@@ -21,7 +21,6 @@ public static class SimulatedServices
         [
             ("e-mail", services.GetRequiredService<IEmailSender>() is FakeEmailSender, LogLevel.Error),
             ("push", services.GetRequiredService<IPushSender>() is FakePushSender, LogLevel.Warning),
-            ("SMS", services.GetRequiredService<ISmsSender>() is FakeSmsSender, LogLevel.Error),
             ("transcrição de voz", services.GetRequiredService<ITranscriber>() is FakeTranscriber, LogLevel.Warning),
             ("modelo do assistente",
                 string.IsNullOrWhiteSpace(services.GetRequiredService<IOptions<AiOptions>>().Value.ApiKey),

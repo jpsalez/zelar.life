@@ -6,7 +6,7 @@ import FormError from '../../../components/FormError.tsx'
 import StatusMessage from '../../../components/StatusMessage.tsx'
 import UndoToast from '../../../components/UndoToast.tsx'
 import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
-import { useMinuteRefresh } from '../../../hooks/useMinuteRefresh.ts'
+import { useDisconnectedRefresh } from '../../../hooks/useDisconnectedRefresh.ts'
 import { formatLongDay } from '../../../utils/date.ts'
 import AssistantBar from '../assistant/AssistantBar.tsx'
 import RecordSheet from '../records/RecordSheet.tsx'
@@ -21,6 +21,7 @@ import TasksWorkspace from './TasksWorkspace.tsx'
 import { useArrivedRecord } from './useArrivedRecord.ts'
 import { useDayQuery } from './useDayQuery.ts'
 import { useDayRecording } from './useDayRecording.ts'
+import { useTaskClock } from './useTaskClock.ts'
 
 export default function TasksPage() {
   const { patient, today, revision, refreshSummary, raiseEmergency } =
@@ -53,7 +54,8 @@ export default function TasksPage() {
   } = useDayQuery(getTasks, patient.id, date, revision)
 
   recording.follow(tasks)
-  useMinuteRefresh(refreshSummary) // o "Agora" e as atrasadas andam com o relógio
+  useTaskClock(tasks, refreshSummary) // o "Agora" e as atrasadas
+  useDisconnectedRefresh(refreshSummary, failed)
   useArrivedRecord(arrivedRecordId, tasks, recording, setPicked)
 
   const state = failed ? (

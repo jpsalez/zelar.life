@@ -17,7 +17,7 @@ public record TimedFacts(
     private static readonly TimeSpan Recovery = TimeSpan.FromHours(2);
 
     /// <summary>A janela mais a tolerância passam de 24 h; três dias cobrem as duas com folga.</summary>
-    private static readonly TimeSpan DoseLookBack = TimeSpan.FromDays(3);
+    public static readonly TimeSpan DoseLookBack = TimeSpan.FromDays(3);
 
     /// <summary>O gatilho acabou de acontecer.</summary>
     public bool IsDue(DateTimeOffset trigger) => Now >= trigger && Now - trigger < Recovery;

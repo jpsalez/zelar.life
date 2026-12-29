@@ -20,7 +20,7 @@ import StatusMessage from '../../../components/StatusMessage.tsx'
 import UndoToast from '../../../components/UndoToast.tsx'
 import { useAction } from '../../../hooks/useAction.ts'
 import { useIsDesktop } from '../../../hooks/useIsDesktop.ts'
-import { useMinuteRefresh } from '../../../hooks/useMinuteRefresh.ts'
+import { useDisconnectedRefresh } from '../../../hooks/useDisconnectedRefresh.ts'
 import { useTabReturn } from '../../../hooks/useTabReturn.ts'
 import { useSyncChange } from '../../../offline/useOffline.ts'
 import PageHead from '../patient/PageHead.tsx'
@@ -61,7 +61,7 @@ export default function SuppliesPage() {
   const sheetOpen = !isDesktop && open !== undefined
   const marked = isDesktop ? open?.id : undoable?.supply.id
 
-  useMinuteRefresh(refreshSummary) // sobe a `revision`, e o `useLoad` busca
+  useDisconnectedRefresh(refreshSummary, failed) // sobe a `revision`, e o `useLoad` busca
   useSyncChange(() => void reload())
   useTabReturn(() => void reload())
 

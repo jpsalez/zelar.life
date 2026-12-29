@@ -10,7 +10,7 @@ namespace Zelar.Api.Modules.Inbox;
 /// </summary>
 public static class DailySummary
 {
-    private static readonly TimeOnly Time = new(20, 0);
+    public static readonly TimeOnly Time = new(20, 0);
 
     public static IEnumerable<DueNotice> Due(TimedFacts facts)
     {

@@ -4,55 +4,45 @@ using Zelar.Api.Modules.Inbox;
 
 namespace Zelar.Api.Jobs;
 
-/// <summary>Acorda o envio logo depois do commit de quem não pode esperar a próxima volta.</summary>
-public sealed class DeliveryBell : IDisposable
-{
-    private readonly SemaphoreSlim _rang = new(0, 1);
-
-    public void Ring()
-    {
-        try
-        {
-            _rang.Release();
-        }
-        catch (SemaphoreFullException)
-        {
-            // Já há um toque esperando.
-        }
-    }
-
-    /// <returns>Se tocou antes do prazo.</returns>
-    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
-        _rang.WaitAsync(timeout, cancellationToken);
-
-    public void Dispose() => _rang.Dispose();
-}
-
-/// <summary>Envio de push e SMS, à parte do laço dos avisos para a emergência não esperar por ele.</summary>
+/// <summary>
+/// Envio de push e de e-mail, à parte das tarefas agendadas para a emergência não esperar por elas, e um à parte do
+/// outro para um servidor de e-mail lento não segurar os alarmes.
+/// </summary>
 public class DeliveryDispatcher(
-    IServiceScopeFactory scopes, IPushSender push, ISmsSender sms, DeliveryBell bell, TimeProvider clock,
-    ILogger<DeliveryDispatcher> logger)
+    IServiceScopeFactory scopes, IPushSender push, IEmailSender email, IConfiguration configuration,
+    PushBell pushBell, EmailBell emailBell, TimeProvider clock, ILogger<DeliveryDispatcher> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
+        RunAsync(
+            DeliveryChannel.Push, pushBell,
+            database => PushOutbox.SendDueAsync(database, push, clock, logger, stoppingToken), stoppingToken),
+        RunAsync(
+            DeliveryChannel.Email, emailBell,
+            database => EmailOutbox.SendDueAsync(
+                database, email, configuration["App:WebUrl"], clock, logger, stoppingToken),
+            stoppingToken));
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private async Task RunAsync(
+        DeliveryChannel channel, Bell bell, Func<ZelarDbContext, Task> send, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            var sleep = Schedule.Retry;
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var database = scope.ServiceProvider.GetRequiredService<ZelarDbContext>();
-                await PushOutbox.SendDueAsync(database, push, clock, logger, stoppingToken);
-                await SmsOutbox.SendDueAsync(database, sms, clock, logger, stoppingToken);
+                await send(database);
+                sleep = Schedule.SleepUntil(
+                    await DeliveryQueue.NextAttemptAsync(database, channel, stoppingToken), clock.GetUtcNow());
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(exception, "Falha no envio dos avisos.");
+                logger.LogError(exception, "Falha no envio dos avisos ({Channel}).", channel);
             }
 
-            await bell.WaitAsync(Interval, stoppingToken);
+            await bell.WaitAsync(sleep, stoppingToken);
         }
     }
 }

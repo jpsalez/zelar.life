@@ -56,7 +56,7 @@ export type Emergency = {
   triggeredBy: string
   startedAt: string; receivedAt?: string
   responders: EmergencyResponder[]
-  escalatedAt?: string // ligação ou SMS após 2 min
+  escalatedAt?: string // e-mail após 2 min
   closed?: { outcome: 'resolved' | 'mistake'; by: string; at: string }
 }
 export type EmergencySheetData = { address: string; allergies: string[]; medications: string[]; contacts: Contact[] }
@@ -68,7 +68,7 @@ getEmergencySheet(patientId: string): Promise<EmergencySheetData>
 isEmergencyText(text: string): boolean
 ```
 
-`sounds.ts`, sem arquivo de áudio: `playEmergency()` (tom alternado a cada 2 s e vibração), `playAttention()`, `playInfo()`, `stopEmergency()`, `getSoundsStatus(): 'on' | 'not_enabled' | 'blocked'`. No simulado, `useEmergency` consulta a cada 5 s. Exemplo: Seu José, "Queda registrada às 14:10".
+`sounds.ts`, sem arquivo de áudio: `playEmergency()` (tom alternado a cada 2 s e vibração), `playAttention()`, `playInfo()`, `stopEmergency()`, `getSoundsStatus(): 'on' | 'not_enabled' | 'blocked'`. `useEmergency` busca quando o servidor avisa e, sem a conexão, a cada 5 s. Exemplo: Seu José, "Queda registrada às 14:10".
 
 ## Interações
 
@@ -94,7 +94,7 @@ isEmergencyText(text: string): boolean
 **Estados e validações**
 - Ativa (tocando) → atendida → encerrada (`resolved` ou `mistake`). O responsável pode encerrar direto da ativa.
 - O som repete até alguém tocar "Estou vendo"; não se silencia, e o item não sai por "Marcar tudo como lido".
-- Sem resposta em 2 min: ligação automática ou SMS para os responsáveis.
+- Sem resposta em 2 min: e-mail aos responsáveis.
 - Tudo fica registrado: disparo, origem, respostas, escalonamento e encerramento.
 - Push com o app fechado.
 
@@ -117,7 +117,7 @@ isEmergencyText(text: string): boolean
 
 ## Fora desta entrega
 
-Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e SMS automáticos e escuta em tempo real (back-end; aqui simulados); iPhone (versão Apple depois).
+Push e alarme com o app fechado no Android (`15-offline-e-android`); e-mail automático e escuta em tempo real (back-end; aqui simulados); iPhone (versão Apple depois).
 
 ## Pronto quando
 
@@ -133,7 +133,7 @@ Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e
 1. Botão sempre visível, para todos (antes, só cuidador em turno).
 2. Disparo por regra fixa: botão, sinal crítico ou termos graves.
 3. "Estou vendo" encerra o som de todos.
-4. Sem resposta em 2 min, ligação ou SMS aos responsáveis.
+4. Sem resposta em 2 min, e-mail aos responsáveis.
 5. Quem atendeu encerra com "Resolvida" ou "Foi engano"; o responsável encerra mesmo sem ninguém ter atendido; quem disparou pode marcar "Foi engano" e vê a tela reduzida.
 6. Ficha de emergência; o app não aciona socorro sozinho.
 7. "Avisar família" não existe: o disparo já avisa.
@@ -141,7 +141,7 @@ Push e alarme com o app fechado no Android (`15-offline-e-android`); ligação e
 ## Perguntas em aberto
 
 1. O botão dispara com um toque ou com confirmação? Mantida a confirmação.
-2. Após 2 min: ligação ou SMS? E se ninguém responder à ligação?
+2. Após 2 min: **decidido:** e-mail, sem SMS nem ligação.
 3. Disparo com outra emergência do mesmo paciente já ativa: junta na mesma?
 4. "Estou indo" (do planejamento) não está no contrato; mantido como resposta que também conta como visto.
 5. **Decidido (28/12/2026):** os termos graves são os de `EmergencyTerms.cs`, ampliados além dos cinco listados.

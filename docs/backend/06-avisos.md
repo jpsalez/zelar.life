@@ -30,7 +30,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md`.
 
 Único `(RecipientUserId, DedupKey)`. Índices: `(RecipientUserId, ResolvedAt, CreatedAt desc)`, `(SubjectType, SubjectId)`. `actions` não se grava: é calculado na leitura, pelo tipo e pelo papel atual.
 
-**Delivery**: Id, InboxItemId, Channel (`push|sms|email`), DeviceId?, Signal (`notice|stopAlarm|emergencyClosed`), Status (`queued|sent|failed|canceled`), Attempts, NextAttemptAt, SentAt?, Error?. Único `(InboxItemId, Channel, DeviceId, Signal)`, com nulos não distintos. Sai junto com o item. Sem chave estrangeira para o aparelho: o envio de um aparelho removido é cancelado.
+**Delivery**: Id, InboxItemId, Channel (`push|email`), DeviceId?, Signal (`notice|stopAlarm|emergencyClosed`), Status (`queued|sent|failed|canceled`), Attempts, NextAttemptAt, SentAt?, Error?. Único `(InboxItemId, Channel, DeviceId, Signal)`, com nulos não distintos. Sai junto com o item. Sem chave estrangeira para o aparelho: o envio de um aparelho removido é cancelado.
 
 **Device**: Id, UserId, PushToken (único), Platform (`android`), AppVersion, LastSeenAt, RevokedAt?.
 
@@ -173,7 +173,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 ### Decisões tomadas na 4.4
 
 - O título do push é só o tipo do aviso e o apelido do paciente ("Hora do remédio: Dona Maria"), montado do `Kind`, nunca do título ou detalhe do item. O corpo fica vazio; o detalhe o app busca autenticado.
-- A fila sai por um serviço próprio (`Jobs/DeliveryDispatcher`, que desde a 4.5 também manda o SMS), a cada 10 s, e é acordada depois das rotas de emergência. Cada envio é reservado por 2 min antes de sair (`SKIP LOCKED`): duas instâncias não repetem, e uma queda no meio só atrasa. Queda entre o envio e a gravação repete o push, que a *tag* substitui no aparelho.
+- A fila sai por um serviço próprio (`Jobs/DeliveryDispatcher`, que desde a 4.5 também manda o e-mail da emergência; push e e-mail em laços separados), acordada quando algo entra na fila e na hora de cada nova tentativa. Cada envio é reservado por 2 min antes de sair (`SKIP LOCKED`): duas instâncias não repetem, e uma queda no meio só atrasa. Queda entre o envio e a gravação repete o push, que a *tag* substitui no aparelho.
 - Na hora de enviar confere de novo: item não resolvido, aparelho ativo e ainda da pessoa, e acesso ao paciente. O que não passa é cancelado.
 - Falha passageira: até 5 tentativas, com 30 s, 2 min, 8 min e 32 min entre elas. Na emergência, até 30 tentativas a cada 10 s (cerca de 5 min).
 - Alarme calado não volta a tocar: se o aviso já tem `stopAlarm`, a nova tentativa sai sem `alarm`.
@@ -187,7 +187,7 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 
 ### Decisões tomadas na 4.2
 
-- O agendador roda no laço de 30 s, depois das transições de turno. Uma passada sem travas compara o que deveria existir com o que existe; só o paciente com diferença é travado, relido e gravado.
+- O agendador só olha o paciente que mudou ou cuja hora chegou (`PatientSchedule`, arquitetura 4), depois das transições de turno. Uma passada sem travas compara o que deveria existir com o que existe; só o paciente com diferença é travado, relido e gravado. **Marco novo numa regra por horário entra também em `NextCheck`**; esquecido, o efeito atrasa até 6 h.
 - **Recuperação:** lembrete de dose e "não iniciado" só saem até 2 h depois do gatilho; o atraso (os dois passos), até 24 h depois do horário previsto. Sem confirmação, lembrete de 1 h e turno vago valem enquanto a situação durar e o turno não começar. O resumo sai das 20:00 à meia-noite do paciente.
 - Sem consentimento ou em exclusão, nada novo é avisado, e os avisos de dose abertos saem.
 - "Sem confirmação" ao cuidador só quando o turno já existia 24 h antes (senão "Plantão escalado" já pede a resposta); ao responsável, sempre que faltarem menos de 12 h. O responsável é só informado, assim como em "não iniciado".
@@ -235,4 +235,4 @@ Testes: `C6_Push_de_relato_sem_texto`; resumo não gera push; falha é reenviada
 9. **Lido e resolvido:** a spec não diz se item informativo lido continua na lista. *Recomendo:* continua por 30 dias.
 10. A spec 05 cita `getSummary(patientId).unread` e `refreshSummary()`, que não existem no front. *Recomendo:* usar `getPendingCount`.
 11. Dúvida sem consentimento: o contrato fala em "registro". *Recomendo:* bloquear (`consent_required`), pois o texto costuma ter dado de saúde.
-12. **Latência:** o laço de 30 s (arquitetura 4) atrasa o push em até 30 s; aceitável aqui, não na emergência (ver `07-emergencia.md`).
+12. **Latência:** o agendador acorda na hora do aviso; se o anúncio do banco se perder, em até 1 min.
