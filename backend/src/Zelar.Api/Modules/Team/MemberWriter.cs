@@ -132,7 +132,7 @@ public static class MemberWriter
         {
             throw new ApiError(
                 409, "last_responsible",
-                "Sempre precisa haver um familiar responsável. Passe o papel a outra pessoa ou exclua o paciente.");
+                "Sempre precisa haver alguém que organize o cuidado. Passe essa função a outra pessoa ou exclua o paciente.");
         }
 
         var sent = await database.Invitations.Pending()

@@ -14,9 +14,9 @@ export default function NoPatient({ children, onSignOut }: NoPatientProps) {
       {children || (
         <>
           <h1>Você não cuida de ninguém agora</h1>
-          <p>Adicione um familiar ou peça um convite a quem organiza.</p>
+          <p>Adicione um paciente ou peça um convite a quem organiza.</p>
           <Link to="/pacientes/novo" className="button">
-            Adicionar familiar
+            Adicionar paciente
           </Link>
           <button type="button" className={styles.signOut} onClick={onSignOut}>
             Sair da conta

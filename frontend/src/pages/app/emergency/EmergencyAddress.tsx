@@ -18,7 +18,9 @@ export default function EmergencyAddress({ address }: { address?: string }) {
       <div>
         <h3 className="label">Endereço para o 192</h3>
         {address && <strong>{address}</strong>}
-        {address === '' && <p>Endereço não cadastrado. Peça ao responsável.</p>}
+        {address === '' && (
+          <p>Endereço não cadastrado. Peça a quem organiza o cuidado.</p>
+        )}
       </div>
       {/* Fora de contexto seguro (IP na rede local) não há `clipboard`. */}
       {address && navigator.clipboard && (

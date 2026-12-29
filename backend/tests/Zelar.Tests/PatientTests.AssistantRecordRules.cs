@@ -75,7 +75,7 @@ public sealed partial class PatientTests
             team.Caregiver, team.PatientId, "record_care", CareInput("hygiene", status: "notDone"));
         var allowed = await RunToolAsync(team.Owner, team.PatientId, "record_care", old);
 
-        Assert.Contains("só o responsável", refused.Result);
+        Assert.Contains("só quem organiza o cuidado", refused.Result);
         Assert.Contains("futuro", future.Result);
         Assert.Contains("motivo", reasonless.Result);
         Assert.False(allowed.IsError, allowed.Result);

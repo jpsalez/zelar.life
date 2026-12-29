@@ -27,13 +27,13 @@ export default function NoPermissionCard({
   })
 
   if (resolved === 'sent') {
-    return <Outcome>Enviei ao responsável.</Outcome>
+    return <Outcome>Enviei a quem organiza o cuidado.</Outcome>
   }
 
   if (resolved === 'asking') {
     return (
       <section className={styles.card}>
-        <h2>Posso enviar sua pergunta ao responsável?</h2>
+        <h2>Posso enviar sua pergunta a quem organiza o cuidado?</h2>
         <p className={styles.quote}>{suggestion}</p>
         <FormError message={send.error} />
         <div className={styles.actions}>
@@ -70,7 +70,7 @@ export default function NoPermissionCard({
           className={'button button-secondary'}
           onClick={() => onResolve('asking')}
         >
-          Sugerir ao responsável
+          Enviar sugestão
         </button>
       </div>
     </section>

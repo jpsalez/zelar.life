@@ -10,14 +10,14 @@
 
 ## Intenção
 
-A fonte da verdade do cuidado: dela saem tarefas, lembretes, atrasos e respostas. A ação principal do responsável é adicionar medicação; a de quem só lê é achar um remédio ou contato e, se preciso, ligar ou **Sugerir ao responsável**.
+A fonte da verdade do cuidado: dela saem tarefas, lembretes, atrasos e respostas. A ação principal do responsável é adicionar medicação; a de quem só lê é achar um remédio ou contato e, se preciso, ligar ou **Enviar sugestão**.
 
 ## Layout
 
 Desenho do Penpot, fundação (direção A) e paleta do `CLAUDE.md`. A tela fica dentro do `DayLayout`, com o contexto do paciente.
 
 ### Celular (base)
-Casca móvel (spec 00) e abas (`Segmented` em pílula, rola na horizontal): Medicações, Rotinas, Cuidados, Contatos e, só para o responsável, Histórico. Uma linha por item (nome, até duas linhas de apoio, seta). Medicações em "Ativas", "Se necessário" e "Suspensas" (recolhida). Tocar abre o detalhe em folha de baixo. A barra fixa mostra as ações do responsável (**+ Medicação** e **Foto da receita**; nas outras abas com formulário, o botão da aba; em Histórico, Cuidados e Contatos não há barra). Para quem só lê, volta o cartão "próxima tarefa" e, no pé da lista, **Sugerir ao responsável**. Formulários em folha de 88dvh com pé fixo ("Como vai ficar" e **Salvar**).
+Casca móvel (spec 00) e abas (`Segmented` em pílula, rola na horizontal): Medicações, Rotinas, Cuidados, Contatos e, só para o responsável, Histórico. Uma linha por item (nome, até duas linhas de apoio, seta). Medicações em "Ativas", "Se necessário" e "Suspensas" (recolhida). Tocar abre o detalhe em folha de baixo. A barra fixa mostra as ações do responsável (**+ Medicação** e **Foto da receita**; nas outras abas com formulário, o botão da aba; em Histórico, Cuidados e Contatos não há barra). Para quem só lê, volta o cartão "próxima tarefa" e, no pé da lista, **Enviar sugestão**. Formulários em folha de 88dvh com pé fixo ("Como vai ficar" e **Salvar**).
 
 ### Tablet (600 a 999px)
 Igual ao celular, em coluna de 40rem; folha de 32rem.
@@ -101,7 +101,7 @@ Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metform
 
 - Aba é estado da página, não da URL.
 - **Nova medicação:** só **Nome**, **Dose** e **Horários** (com o "Quando"); o resto (forma, via, dias, condição, duração, tolerância, quem prescreveu, observação, "Vale a partir de") fica em **Mais opções**, com os valores padrão.
-- **Sugerir ao responsável** (cuidador e familiar; entra junto com a Caixa de entrada, onde se responde): campo de texto e **Enviar**; cria uma `Question`. Depois: "Enviei ao responsável. Você recebe a resposta na Caixa de entrada." Precisa de internet.
+- **Enviar sugestão** (cuidador e familiar; entra junto com a Caixa de entrada, onde se responde): campo de texto e **Enviar**; cria uma `Question`. Depois: "Enviei a quem organiza o cuidado. Você recebe a resposta na Caixa de entrada." Precisa de internet.
 - Salvar fecha o formulário, mostra o item e devolve o foco à linha. "Vale a partir de" (padrão: agora) em todo formulário e na suspensão e reativação.
 - "Quando" é `Segmented` (Horários fixos / A cada X horas / Se necessário); o digitado permanece ao voltar. A prévia atualiza a cada tecla.
 - Tolerância já vem preenchida: 60 min para medicação, 30 min para rotina.
@@ -125,7 +125,7 @@ Exemplo (Dona Maria): Losartana 50 mg 08:00 e 20:00, tolerância 60 min; Metform
 | Criar, editar, suspender, reativar, excluir, foto da receita | sim | não | não |
 | Ver o Histórico | sim | não | não |
 | "Está acabando" | sim | sim | sim |
-| Sugerir ao responsável | | sim | sim |
+| Enviar sugestão | | sim | sim |
 | Responder sugestão | sim | não | não |
 
 Cuidador e familiar apenas sugerem (`Question`, que avisa o responsável, spec 05). A IA só propõe mudança no plano, com antes e depois, e o responsável confirma.

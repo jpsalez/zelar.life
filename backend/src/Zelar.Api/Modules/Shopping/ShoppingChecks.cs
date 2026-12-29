@@ -79,7 +79,7 @@ public static class ShoppingChecks
     {
         if (item.CreatedByUserId != userId && !roles.Contains(Role.Responsible))
         {
-            throw new ApiError(403, "forbidden", "Só quem pediu o item ou o responsável pode mudá-lo.");
+            throw new ApiError(403, "forbidden", "Só quem pediu o item ou quem organiza o cuidado pode mudá-lo.");
         }
     }
 

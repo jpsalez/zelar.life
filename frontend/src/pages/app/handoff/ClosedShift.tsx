@@ -32,7 +32,7 @@ export default function ClosedShift({
   useEffect(() => dialog.current?.showModal(), [])
 
   const endedAt = queuedAt ?? handoff?.shiftEnd
-  const receiver = handoff?.to ?? 'o responsável'
+  const receiver = handoff?.to ?? 'quem organiza o cuidado'
   const rows = handoff && [
     ['Turno', `${clock(handoff.shiftStart)} às ${clock(handoff.shiftEnd)}`],
     [

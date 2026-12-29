@@ -16,7 +16,7 @@ export const STATUS_LABELS: Record<ShiftStatus, string> = {
   in_progress: 'Em andamento',
   canceled: 'Cancelado',
   done: 'Concluído',
-  awaiting_approval: 'Aguardando aprovação do responsável',
+  awaiting_approval: 'Aguardando aprovação',
 }
 
 export const STATUS_ICONS: Record<ShiftStatus, LucideIcon> = {

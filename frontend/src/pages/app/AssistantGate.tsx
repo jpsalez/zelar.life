@@ -17,7 +17,7 @@ export default function AssistantGate() {
         O assistente com IA está desligado para {patient.name}. O resto do app
         funciona normalmente.
       </p>
-      {!canTurnOn && <p>Quem liga é o responsável.</p>}
+      {!canTurnOn && <p>Só quem organiza o cuidado pode ligar.</p>}
       <Link to={canTurnOn ? '/ficha/dados' : '/tarefas'} className="button">
         {canTurnOn ? 'Ligar o assistente' : 'Ver as tarefas'}
       </Link>

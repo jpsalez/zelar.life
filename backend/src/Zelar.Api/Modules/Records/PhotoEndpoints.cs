@@ -93,7 +93,7 @@ public static class PhotoEndpoints
         var roles = await PatientAccess.RolesAsync(database, userId, patientId, cancellationToken);
         if (record.AuthorUserId != userId && !roles.Contains(Role.Responsible))
         {
-            throw new ApiError(403, "forbidden", "Só quem registrou ou o responsável pode anexar foto.");
+            throw new ApiError(403, "forbidden", "Só quem registrou ou quem organiza o cuidado pode anexar foto.");
         }
     }
 
@@ -166,13 +166,13 @@ public static class PhotoEndpoints
 
         if (photo.UploadedByUserId != userId)
         {
-            throw new ApiError(403, "forbidden", "Só quem enviou ou o responsável pode apagar esta foto.");
+            throw new ApiError(403, "forbidden", "Só quem enviou ou quem organiza o cuidado pode apagar esta foto.");
         }
 
         if (now - photo.ReceivedAt > UploaderWindow)
         {
             throw new ApiError(
-                409, "correction_window_closed", "Depois de 24 horas, só o responsável pode apagar a foto.");
+                409, "correction_window_closed", "Depois de 24 horas, só quem organiza o cuidado pode apagar a foto.");
         }
     }
 }

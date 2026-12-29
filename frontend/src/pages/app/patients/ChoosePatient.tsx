@@ -1,6 +1,6 @@
 import { Clock, Eye, UserPlus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
-import { canAddPatient, type Patient, ROLE_LABELS } from '../../../api/care.ts'
+import { canAddPatient, describeWho, type Patient } from '../../../api/care.ts'
 import { formatDay } from '../patient/format.ts'
 import { useAppContext } from '../useAppContext.ts'
 import styles from './ChoosePatient.module.css'
@@ -53,7 +53,7 @@ export default function ChoosePatient() {
                 </p>
               )}
               <p className={styles.role}>
-                Você é {ROLE_LABELS[patient.role].toLowerCase()}
+                Você é {describeWho(patient.roles).toLowerCase()}
               </p>
               {patient.id === current.id && (
                 <p className={styles.status}>
@@ -121,7 +121,7 @@ export default function ChoosePatient() {
           className={`button button-secondary ${styles.add}`}
         >
           <UserPlus size={20} aria-hidden />
-          Adicionar familiar
+          Adicionar paciente
         </Link>
       )}
     </section>

@@ -12,7 +12,8 @@ import { useAppContext } from '../useAppContext.ts'
 import styles from './Handoff.module.css'
 import HandoffContent from './HandoffContent.tsx'
 
-const title = ({ from, to }: Handoff) => `${from} para ${to ?? 'o responsável'}`
+const title = ({ from, to }: Handoff) =>
+  `${from} para ${to ?? 'quem organiza o cuidado'}`
 
 type HandoffHistoryProps = {
   sideBySide: boolean // computador: a passagem abre ao lado
@@ -61,7 +62,7 @@ export default function HandoffHistory({
       return (
         <StatusMessage
           kind="empty"
-          message="Esta tela é para quem cuida e para o responsável."
+          message="Esta tela é para quem cuida e para quem organiza o cuidado."
         />
       )
     }

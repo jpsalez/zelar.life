@@ -103,7 +103,7 @@ public static partial class FactRules
     {
         if (!CanChange(fact, userId, roles))
         {
-            throw new ApiError(403, "forbidden", "Só quem anotou ou o responsável pode mudar isso.");
+            throw new ApiError(403, "forbidden", "Só quem anotou ou quem organiza o cuidado pode mudar isso.");
         }
     }
 

@@ -195,7 +195,7 @@ Topo: nome do paciente (com seletor), papel atual e botão "Iniciar/Encerrar tur
 | Gravando | Microfone vermelho pulsando, com tempo (0:12); tocar para parar |
 | Transcrevendo / pensando | Três pontinhos com "Ouvindo…" / "Pensando…"; campo bloqueado |
 | Cuidador fora de turno pede registro | Cartão "Você não está em turno. [Iniciar turno] [Só tirar dúvida]" |
-| Sem permissão | Explica que só o responsável pode e oferece "Sugerir ao responsável" |
+| Sem permissão | Explica que só o responsável pode e oferece "Enviar sugestão" |
 | Erro de rede/IA | Mensagem "Não enviada · Tentar de novo"; o texto não se perde |
 | Microfone negado | Aviso curto de como liberar; o texto continua funcionando |
 | Emergência | Faixa vermelha fixa no topo: [Ligar 192] [Avisar família] |

@@ -99,7 +99,7 @@ export default function DeliverHandoff({ onSent }: DeliverHandoffProps) {
 
   const offline = !online || draft.local
   const receiver =
-    draft.to ?? (draft.local ? 'quem vem depois' : 'o responsável')
+    draft.to ?? (draft.local ? 'quem vem depois' : 'quem organiza o cuidado')
   function confirm() {
     setOutdated('')
     const field = document.querySelector<HTMLElement>('[data-missing] textarea')
@@ -116,7 +116,7 @@ export default function DeliverHandoff({ onSent }: DeliverHandoffProps) {
         {!draft.local &&
           (draft.to
             ? `Para ${draft.to}. `
-            : 'Sem ninguém escalado; vai para o responsável. ')}
+            : 'Sem ninguém escalado; vai para quem organiza o cuidado. ')}
         Você está em turno desde {activeShift?.startedAt}.
         {offline && ' A passagem será enviada quando houver internet.'}
       </p>

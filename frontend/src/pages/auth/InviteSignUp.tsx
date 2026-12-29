@@ -82,7 +82,11 @@ export default function InviteSignUp() {
         <p>
           <strong>{invite.invitedBy}</strong> convidou você para o Zelar
           <br />
-          <span className={styles.role}>{describeWho(invite.roles)}</span>
+          <span className={styles.role}>
+            {describeWho(invite.roles)}
+            {invite.roles.includes('responsible') &&
+              ', vai organizar o cuidado'}
+          </span>
         </p>
       </div>
       <div className={styles.heading}>

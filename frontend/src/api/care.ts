@@ -16,19 +16,11 @@ type PatientItem = {
 
 export type Patient = PatientItem & { role: Role }
 
-export const ROLE_LABELS: Record<Role, string> = {
-  caregiver: 'Cuidador',
-  responsible: 'Responsável',
-  family: 'Familiar',
-}
-
-// Todo familiar também é cuidador; sem `family`, a pessoa é profissional.
+// Cada pessoa é uma coisa só. Organizar o cuidado é uma permissão a mais.
 export const describeWho = (roles: Role[]) =>
-  `${roles.includes('family') ? 'Da família' : 'Profissional'}${
-    roles.includes('responsible') ? ', organiza o cuidado' : ''
-  }`
+  roles.includes('family') ? 'Familiar' : 'Cuidador'
 
-// Com papéis somados: quem organiza, quem é da família ou o profissional.
+// Com papéis somados: quem organiza, quem é da família ou quem só cuida.
 const mainRole = (roles: Role[]): Role =>
   (['responsible', 'family'] as const).find((role) => roles.includes(role)) ??
   'caregiver'

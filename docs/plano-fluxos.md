@@ -8,7 +8,7 @@ Pedido do usuário. Prevalece sobre o contrato de regras, as specs e as docs de 
 - Quem tem `family` é da família; quem só tem `caregiver` é profissional; `responsible` organiza. Todos podem entrar na escala, iniciar turno e se oferecer; todos veem passagens recebidas e fotos.
 - Regras que olhavam "só familiar" (`roles is [Role.Family]`) somem. `ByFamily` = tem `family` e não tem `responsible`.
 - Não aumentar ruído: dose atrasada sem ninguém em turno avisa os profissionais e, sem profissional, o responsável (como hoje). Aviso de horário vago não existe quando o paciente só tem uma pessoa. Avisos de jornada só para profissional.
-- Tela: convite pergunta "Quem é?" (Da família | Profissional), parentesco, contato e "Também organiza o cuidado". A lista separa Família e Profissionais.
+- Tela: convite pergunta "Quem é?" (Familiar | Cuidador), parentesco, contato e "Também organiza o cuidado". A lista separa Familiares e Cuidadores.
 
 ## 2. Adicionar tarefa
 

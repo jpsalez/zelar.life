@@ -33,7 +33,7 @@ export default function NewPatient() {
   return (
     // `data-choose-patient`: esconde o nome do paciente atual na barra.
     <div className={`${styles.page} ${styles.centered}`} data-choose-patient>
-      <h1 className={styles.heading}>Adicionar familiar</h1>
+      <h1 className={styles.heading}>Adicionar paciente</h1>
       <div className={styles.narrow}>
         <ol className={styles.steps}>
           {STEPS.map((label, index) => (

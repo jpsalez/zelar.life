@@ -27,8 +27,8 @@ export default function EmergencyConfirm({
     >
       <div className={styles.body}>
         <p>
-          Os familiares, quem está em turno e os responsáveis serão avisados com
-          som alto.
+          Os familiares, quem está em turno e quem organiza o cuidado serão
+          avisados com som alto.
         </p>
         {failed && (
           <>

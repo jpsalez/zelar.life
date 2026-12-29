@@ -200,7 +200,7 @@ public static class ShiftRequestWriter
         return expiresAt <= now
             ? throw new ApiError(
                 409, "request_too_late",
-                "Faltam menos de 6 horas. Combine direto com o responsável, que pode escalar você.")
+                "Faltam menos de 6 horas. Combine direto com quem organiza o cuidado, que pode escalar você.")
             : new()
             {
                 Id = id,

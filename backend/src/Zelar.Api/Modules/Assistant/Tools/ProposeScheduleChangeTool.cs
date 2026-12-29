@@ -89,7 +89,7 @@ public class ProposeScheduleChangeTool(ZelarDbContext database, Proposer propose
             ScheduleOperation.Volunteer => Task.FromResult(Confirmation(
                 "Me prontificar", "Horário vago",
                 $"{Label(new(command.Input!.Start, command.Input.End), context)}: "
-                + "esperando o responsável aprovar")),
+                + "esperando aprovação")),
             ScheduleOperation.Approve or ScheduleOperation.Reject =>
                 PreviewAnswerAsync(command, context, cancellationToken),
             _ => PreviewShiftAsync(command, context, cancellationToken),

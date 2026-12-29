@@ -198,10 +198,6 @@ public class ProposeAccessChangeTool(ZelarDbContext database, Proposer proposer,
     }
 
     private static string Names(Role[] roles) =>
-        string.Join(", ", roles.Order().Select(role => role switch
-        {
-            Role.Responsible => "responsável",
-            Role.Caregiver => "cuidador",
-            _ => "familiar",
-        }));
+        (roles.Contains(Role.Family) ? "familiar" : "cuidador")
+        + (roles.Contains(Role.Responsible) ? ", organiza o cuidado" : "");
 }

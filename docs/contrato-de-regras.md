@@ -10,7 +10,7 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 
 ## 1. Pessoas, papéis e consentimento
 
-1. Uma conta por pessoa. Papéis por paciente, acumuláveis: responsável, cuidador, familiar. Todo familiar e todo responsável também é cuidador; quem só tem cuidador é profissional. Quem cria o paciente fica com os três.
+1. Uma conta por pessoa. Papéis por paciente, acumuláveis: responsável, cuidador, familiar. Todo familiar e todo responsável também é cuidador; quem só tem cuidador é profissional. Quem cria o paciente fica com os três. **Nas telas e mensagens** (28/12/2026) cada pessoa é só **Familiar** ou **Cuidador**; "responsável" é a permissão interna, escrita como "quem organiza o cuidado".
 2. Só o responsável convida, edita papéis, edita o plano e monta a escala. Pode haver vários; o último não sai sem transferir o papel ou excluir o paciente.
 3. Toda permissão é conferida no servidor, em cada operação e em cada ferramenta da IA.
 4. Convite vale 7 dias, é de uso único e vale para a conta que abrir o link, seja o contato e-mail ou telefone ★.
@@ -21,7 +21,7 @@ Marca ★: regra nova ou diferente do que as specs dizem hoje.
 ## 2. Plano de cuidados e medicação
 
 1. O plano é a fonte da verdade de tarefas, lembretes, atrasos e respostas.
-2. Só o responsável altera. Os demais sugerem pelo botão "Sugerir ao responsável" ★, que cria uma dúvida; o responsável responde.
+2. Só o responsável altera. Os demais sugerem pelo botão "Enviar sugestão" ★, que cria uma dúvida; o responsável responde.
 3. Toda mudança tem "vale a partir de", autor, antes e depois. O histórico não se reescreve.
 4. A mudança afeta só tarefas pendentes a partir da vigência. O que foi registrado não muda.
 5. "A cada X horas" conta a partir do primeiro horário e atravessa a meia-noite.
@@ -199,4 +199,4 @@ Valem como as demais, **menos a 2**, adiada até existir verificação de e-mail
 8. **Emergência sem internet:** quem disparou vê também "Mandar SMS".
 9. **Cartão urgente do assistente:** um só, na ordem atraso, convite, sons; "instalar o app" vai para o menu da conta.
 10. **Ler e corrigir relatos:** o autor vê e, em até 24 h, corrige ou apaga os seus pedindo ao assistente; o responsável lê pelo aviso na Caixa de entrada e ao montar o relatório da família. Sem internet, sem IA ou sem consentimento de IA não há como registrar relato.
-11. **"Sugerir ao responsável":** entra junto com a Caixa de entrada, onde a resposta é dada.
+11. **"Enviar sugestão":** entra junto com a Caixa de entrada, onde a resposta é dada.

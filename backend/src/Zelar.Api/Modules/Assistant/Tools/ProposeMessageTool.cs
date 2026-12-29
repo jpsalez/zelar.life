@@ -65,7 +65,7 @@ public class ProposeMessageTool(ZelarDbContext database, Proposer proposer) : Pr
         }
 
         return question is null
-            ? Confirmation("Enviar ao responsável", "Ainda não enviado", command.Rewritten)
+            ? Confirmation("Enviar a quem organiza o cuidado", "Ainda não enviado", command.Rewritten)
             : Confirmation("Responder a dúvida", question.Text, command.Rewritten);
     }
 

@@ -9,7 +9,7 @@ Nomes e padrões: `00-arquitetura.md`. Regras: `../contrato-de-regras.md` (citad
 - **Front:** `frontend/src/api/plan.ts`.
 - **Módulo:** `Plan`.
 - **Depende de:** 0.3 e 1.1 a 1.3 (conta, paciente, `PatientAccess`, consentimento, auditoria).
-- **Fica para depois:** tarefas do dia (2.2); versão do plano no registro offline (2.4); "Sugerir ao responsável" e avisos (4.1); "Está acabando" (8.1); "Vi a mudança" (3.3, `05-passagem.md`); proposta pela IA (5.4); foto da receita (5.6).
+- **Fica para depois:** tarefas do dia (2.2); versão do plano no registro offline (2.4); "Enviar sugestão" e avisos (4.1); "Está acabando" (8.1); "Vi a mudança" (3.3, `05-passagem.md`); proposta pela IA (5.4); foto da receita (5.6).
 
 ## 2. Entidades
 

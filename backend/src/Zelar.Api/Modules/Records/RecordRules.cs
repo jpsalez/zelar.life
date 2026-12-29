@@ -89,7 +89,7 @@ public static class RecordRules
         if (createdAt - at > AuthorWindow && !roles.Contains(Role.Responsible))
         {
             throw new ApiError(
-                409, "retroactive_limit", "Depois de 24 horas, só o responsável pode fazer este lançamento.");
+                409, "retroactive_limit", "Depois de 24 horas, só quem organiza o cuidado pode fazer este lançamento.");
         }
     }
 
@@ -116,12 +116,12 @@ public static class RecordRules
 
         if (record.AuthorUserId != userId)
         {
-            throw new ApiError(403, "forbidden", "Só quem registrou ou o responsável pode mudar este registro.");
+            throw new ApiError(403, "forbidden", "Só quem registrou ou quem organiza o cuidado pode mudar este registro.");
         }
 
         if (createdAt - record.CreatedAt > AuthorWindow)
         {
-            throw new ApiError(409, code, "Depois de 24 horas, só o responsável pode mudar este registro.");
+            throw new ApiError(409, code, "Depois de 24 horas, só quem organiza o cuidado pode mudar este registro.");
         }
     }
 

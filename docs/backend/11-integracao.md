@@ -158,7 +158,7 @@ Uma por vez, combinada antes, nesta ordem:
 |---|---|---|
 | Aceitar convite já logado; nova senha; confirmar e-mail | 09; 01 | 01 |
 | Minha agenda do cuidador, confirmar plantão, aprovar pedido | 04, 09 | 04 (a Escala atual usa GET `schedule`, negado a quem só é cuidador) |
-| Caixa de entrada e "Sugerir ao responsável" | 05, 03 | 06 |
+| Caixa de entrada e "Enviar sugestão" | 05, 03 | 06 |
 | Passagem e "Vi a mudança" | 06 | 05 |
 | Relatório | 07 | 10 |
 | Revogar consentimento e auditoria; ações da IA; "Jeito dela" | 09 | 01, 09 |

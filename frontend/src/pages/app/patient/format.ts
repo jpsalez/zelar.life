@@ -35,9 +35,12 @@ export function relationLabel(roles: Role[], relation: string) {
   const known = (list: string[]) =>
     relation !== OTHER && list.includes(relation)
   if (!roles.includes('family')) {
-    return known(PROFESSIONAL_RELATIONS) ? relation : 'Profissional'
+    return known(PROFESSIONAL_RELATIONS) ? relation : 'Cuidador'
   }
-  return known(PROFESSIONAL_RELATIONS) ? 'Da família' : relation
+  // "Família" é o que se grava de quem cadastrou o paciente.
+  return known(PROFESSIONAL_RELATIONS) || relation === 'Família'
+    ? 'Familiar'
+    : relation
 }
 
 // Os papéis que o convite e o detalhe mandam.
@@ -72,19 +75,13 @@ export function formatShift({ start, end }: UpcomingShift) {
   }
 }
 
-// O que vem depois do parentesco, se houver: o turno de agora, o de mais tarde
-// ou quem organiza.
-export function describePresence(
-  roles: Role[],
-  current?: Shift,
-  next?: UpcomingShift,
-) {
+// O turno de agora ou o de mais tarde, se houver.
+export function describePresence(current?: Shift, next?: UpcomingShift) {
   if (current?.unscheduled) return 'em turno'
   if (current) return `em turno até ${formatClock(new Date(current.end))}`
   if (next && toISODate(new Date(next.start)) === todayISO()) {
     return `entra às ${formatClock(new Date(next.start))}`
   }
-  return roles.includes('responsible') ? 'organiza o cuidado' : undefined
 }
 
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`

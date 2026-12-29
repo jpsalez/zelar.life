@@ -61,7 +61,7 @@ public static partial class EmergencyRules
         var closing = request.Outcome == EmergencyOutcome.Mistake ? addressed : target;
         if (!MayClose(closing, userId, roles, request.Outcome))
         {
-            throw new ApiError(403, "forbidden", "Só quem atendeu ou o responsável pode encerrar.");
+            throw new ApiError(403, "forbidden", "Só quem atendeu ou quem organiza o cuidado pode encerrar.");
         }
 
         var alreadyClosed = closing.ClosedAt is not null;

@@ -21,7 +21,7 @@ public class ToolLoop(
 {
     private const int MaxCalls = 8;
     private const string Refusal =
-        "Não posso ajudar com isso. Fale com o responsável ou o médico. Em caso grave, ligue 192.";
+        "Não posso ajudar com isso. Fale com quem organiza o cuidado ou o médico. Em caso grave, ligue 192.";
 
     public async Task<TurnEnd> RunAsync(Turn turn, CancellationToken cancellationToken)
     {

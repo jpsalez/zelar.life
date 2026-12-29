@@ -29,10 +29,10 @@ export default function RoleFields({
         <Segmented
           label="Quem é?"
           options={[
-            { value: 'family', label: 'Da família' },
-            { value: 'professional', label: 'Profissional' },
+            { value: 'family', label: 'Familiar' },
+            { value: 'caregiver', label: 'Cuidador' },
           ]}
-          value={family ? 'family' : 'professional'}
+          value={family ? 'family' : 'caregiver'}
           onChange={(value) => onChange(toRoles(value === 'family', organizes))}
         />
       </div>

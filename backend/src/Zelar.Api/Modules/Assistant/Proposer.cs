@@ -70,7 +70,7 @@ public class Proposer(ZelarDbContext database, TimeProvider clock)
         {
             Closing = new()
             {
-                Text = "Você não pode fazer essa mudança, mas pode sugerir ao responsável.",
+                Text = "Você não pode fazer essa mudança, mas pode enviar uma sugestão a quem organiza o cuidado.",
                 Kind = ReplyKind.NoPermission,
                 Suggestion = personText,
             },

@@ -1,7 +1,7 @@
 import { Check, ChevronDown, UserPlus } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { Link } from 'react-router'
-import { canAddPatient, type Patient, ROLE_LABELS } from '../../api/care.ts'
+import { canAddPatient, describeWho, type Patient } from '../../api/care.ts'
 import Avatar from '../../components/Avatar.tsx'
 import { initial } from '../../utils/initials.ts'
 import styles from './PatientSwitcher.module.css'
@@ -13,9 +13,9 @@ type PatientSwitcherProps = {
   className?: string
 }
 
-// O papel é de quem usa, não do paciente: "Você é familiar responsável".
+// O papel é de quem usa, não do paciente: "Você é familiar".
 const yourRole = (patient: Patient) =>
-  `Você é ${ROLE_LABELS[patient.role].toLowerCase()}`
+  `Você é ${describeWho(patient.roles).toLowerCase()}`
 
 export default function PatientSwitcher({
   patients,
@@ -68,7 +68,7 @@ export default function PatientSwitcher({
             onClick={() => list.current?.hidePopover()}
           >
             <UserPlus size={20} aria-hidden />
-            Adicionar familiar
+            Adicionar paciente
           </Link>
         )}
       </div>

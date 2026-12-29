@@ -82,12 +82,11 @@ export default function CarePage() {
   }
 
   const { members, invitations, shifts, current } = data
-  // Todo familiar é cuidador; o outro grupo é o dos profissionais.
   const family = members.filter(({ roles }) => roles.includes('family'))
   const groups = [
-    { title: 'Família', people: family },
+    { title: 'Familiares', people: family },
     {
-      title: 'Profissionais',
+      title: 'Cuidadores',
       people: members.filter((person) => !family.includes(person)),
     },
   ].filter(({ people }) => people.length > 0)
@@ -101,7 +100,8 @@ export default function CarePage() {
   const describe = (person: Member) =>
     [
       relationLabel(person.roles, person.relation),
-      describePresence(person.roles, onShift(person), shifts[person.id]?.[0]),
+      person.roles.includes('responsible') && 'organiza o cuidado',
+      describePresence(onShift(person), shifts[person.id]?.[0]),
     ]
       .filter(Boolean)
       .join(', ')

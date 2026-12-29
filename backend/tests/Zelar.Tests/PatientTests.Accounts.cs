@@ -22,7 +22,7 @@ public sealed partial class PatientTests
         var card = Assert.Single(run.Reply["saved"]!.AsArray())!;
         Assert.Equal("note", Text(card, "kind"));
         Assert.Contains(Story, Text(card, "detail"));
-        Assert.Contains("Só você e o responsável veem", Text(card, "detail"));
+        Assert.Contains("Só você e quem organiza o cuidado veem", Text(card, "detail"));
         foreach (var client in new[] { team.Family, team.Owner })
         {
             var account = Assert.Single(await AccountsAsync(client, team.PatientId));

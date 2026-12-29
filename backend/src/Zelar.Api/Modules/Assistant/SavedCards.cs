@@ -70,7 +70,7 @@ public static class SavedCards
         string?[] parts =
         [
             allergy is null ? null
-                : $"A ficha registra alergia a {allergy}: avise agora o responsável ou o médico",
+                : $"A ficha registra alergia a {allergy}: avise agora quem organiza o cuidado ou o médico",
             recent is null ? null : $"Confira a dose: {recent}",
             $"{StatusText(record.Status)} em {Local(record.At, zone)}",
             DoseTime(record),
@@ -106,7 +106,7 @@ public static class SavedCards
             what,
             Local(account.OccurredAt, zone),
             what is null || account.Involved is null ? null : $"envolvido: {account.Involved}",
-            what is null ? null : "Só você e o responsável veem",
+            what is null ? null : "Só você e quem organiza o cuidado veem",
         ];
         return new("note", title, Join(parts));
     }

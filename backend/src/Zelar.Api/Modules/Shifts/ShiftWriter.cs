@@ -73,7 +73,7 @@ public static class ShiftWriter
         var shift = await FindAsync(database, patientId, shiftId, cancellationToken) ?? throw ApiError.NotFound();
         if (shift.UserId != userId && (removedAt is not null || !roles.Contains(Role.Responsible)))
         {
-            throw new ApiError(403, "forbidden", "Só o responsável encerra o turno de outra pessoa.");
+            throw new ApiError(403, "forbidden", "Só quem organiza o cuidado encerra o turno de outra pessoa.");
         }
 
         if (shift.EndCreatedAt == createdAt

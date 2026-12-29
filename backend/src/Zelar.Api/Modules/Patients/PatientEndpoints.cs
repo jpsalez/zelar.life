@@ -58,7 +58,7 @@ public static class PatientEndpoints
             .ToListAsync(cancellationToken);
         if (memberships.Count > 0 && !memberships.Any(membership => membership.Roles.Contains(Role.Responsible)))
         {
-            throw new ApiError(403, "forbidden", "Só o familiar responsável cadastra um paciente.");
+            throw new ApiError(403, "forbidden", "Só quem organiza o cuidado cadastra um paciente.");
         }
 
         if (request.Id is { } id && await FindCreatedAsync(database, userId, id, cancellationToken) is { } existing)

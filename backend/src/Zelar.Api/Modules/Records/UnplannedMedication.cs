@@ -57,7 +57,7 @@ public static class UnplannedMedication
         string?[] reasons =
         [
             allergy is null ? null
-                : $"A ficha registra alergia a {allergy}. Se já foi dado, avise agora o responsável ou o médico.",
+                : $"A ficha registra alergia a {allergy}. Se já foi dado, avise agora quem organiza o cuidado ou o médico.",
             planned is null ? null
                 : $"O plano tem {PlanText.Title(planned)}. Se for o mesmo remédio, registre pela tarefa dele, "
                     + "para ninguém dar de novo.",

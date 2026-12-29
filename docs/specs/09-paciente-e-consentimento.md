@@ -60,7 +60,7 @@ Casca móvel (spec 00).
 - No paciente do turno: **Continuar** e **Encerrar turno** (pede confirmação, spec 06).
 - Nos demais, durante um turno: só **Só olhar**, com "Encerre o turno atual para cuidar."
 
-No fim, para quem pode cadastrar, **Adicionar familiar** (`/pacientes/novo`).
+No fim, para quem pode cadastrar, **Adicionar paciente** (`/pacientes/novo`).
 
 **Ficha** (`/ficha`) e **Família e cuidadores** (`/familia`) mostram o paciente escolhido; para trocar, "Trocar paciente" no menu. Cada uma tem o seu título na página. Cada bloco é uma sequência de linhas com rótulo em `--ink-soft` acima do valor, sem tabela.
 
@@ -149,7 +149,7 @@ Frases dos papéis: Cuidador, "Faz plantões e registra o cuidado"; Familiar res
 4. Para trocar de paciente, **Trocar paciente** no menu volta a "Escolher paciente".
 
 **Responsável**
-1. Mesma tela, mais **Adicionar familiar**.
+1. Mesma tela, mais **Adicionar paciente**.
 2. Na ficha, **Editar** em cada bloco, **Salvar**; o bloco mostra o novo valor e "Salvo" por 5 s.
 3. Em Privacidade e dados: ver, alterar IA e Fotos, revogar, ver a auditoria, baixar os dados ou excluir.
 4. Cadastro novo: dados, consentimento, "Agora monte o plano".

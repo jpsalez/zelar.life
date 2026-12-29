@@ -168,7 +168,7 @@ export default function RecordForm({
       <div className={styles.fields}>
         {warning && (
           <Notice tone="warning" title={warning}>
-            Registre só se a dose já foi dada. O familiar responsável vai ser
+            Registre só se a dose já foi dada. Quem organiza o cuidado vai ser
             avisado.
           </Notice>
         )}
